@@ -881,7 +881,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 <div id="toast"></div>
 
 <script>
-const VERSION = '2026.12.01-4';   // change this with every published change: it is how an open copy notices a newer one
+const VERSION = '2026.12.01-5';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -987,6 +987,7 @@ function load() {
   state.materials = state.materials || [];
   if (!state.siteSeeded) { seedSite(); save(); }
   if (!state.logSeeded && !state.log.length) { seedLog(); save(); }
+  if (!state.seenSeeded) { state.jobs.forEach(j => j.clientSeenAt = j.clientSeenAt || Date.now()); state.seenSeeded = true; save(); }   // what is already there counts as seen
 }
 function seedLog() {
   const samples = [
@@ -2232,7 +2233,7 @@ $('#importFile').onchange = async e => {
 };
 $('#resetBtn').onclick = () => {
   if (!confirm('Replace all jobs, customers, materials, quotes, photos, appointments and sent emails with the sample data? Settings are kept.')) return;
-  Object.assign(state, seed(), {log: [], quotes: [], updates: [], materials: [], dms: []}); seedCustomers(); seedSite(); seedLog(); DB.clear().catch(() => {}); urlCache.clear(); custId = null; save(); toast('Sample data restored');
+  Object.assign(state, seed(), {log: [], quotes: [], updates: [], materials: [], dms: []}); seedCustomers(); seedSite(); seedLog(); state.jobs.forEach(j => j.clientSeenAt = Date.now()); DB.clear().catch(() => {}); urlCache.clear(); custId = null; save(); toast('Sample data restored');
 };
 
 /* ---------- worker: today ---------- */
@@ -2300,9 +2301,12 @@ function awaiting(j) {   // the client's messages since the office last wrote to
   const lastOut = Math.max(0, ...state.dms.filter(d => d.jobId === j.id && d.from === 'office').map(d => d.at), ...state.log.filter(l => l.address === j.address && !l.crew).map(l => l.at));
   return state.dms.filter(d => d.jobId === j.id && d.from === 'client' && d.at > lastOut && !d.handledAt);
 }
+/* what the client has not seen yet: anything the office sent since they last opened their Messages tab */
+const clientUnread = j => { const t = j.clientSeenAt || 0; return state.dms.filter(d => d.jobId === j.id && d.from === 'office' && d.at > t).length + state.log.filter(l => l.address === j.address && !l.crew && l.at > t).length; };
 function navBadges() {
   const p = persona(), n = {};
   if (p === 'admin') n.cust = state.jobs.filter(j => awaiting(j).length).length;
+  if (p === 'customer') n.cmsg = clientUnread(custJob());
   if (p === 'customer') n.cquo = state.quotes.filter(q => q.jobId === state.settings.personaJobId && q.status === 'sent').length;
   document.querySelectorAll('#nav [data-nb]').forEach(b => { const k = n[b.dataset.nb] || 0; b.hidden = !k; b.textContent = k; });
 }
@@ -2315,7 +2319,7 @@ function renderHome() {
   const row = t => `<div class="hstep ${t.status}"><span class="st ${t.status}" style="cursor:default">${t.status === 'done' ? '✓' : LABEL[t.status]}</span><b class="grow">${esc(t.title)}</b>${s.showCrew && t.who ? `<span class="sub">${esc(t.who)}</span>` : t.status === 'done' && t.doneAt ? `<span class="sub">${fmtDay(t.doneAt)}</span>` : ''}</div>`;
   const group = (title, list) => list.length ? `<div class="hgroup">${title}</div>${list.map(row).join('')}` : '';
   const vRow = a => { const d = fromYmd(a.date), ty = TYPES[a.type] || TYPES.visit; return `<li><div class="dblock"><span>${d.toLocaleDateString(undefined, {month: 'short'}).toUpperCase()}</span><b>${d.getDate()}</b></div><div class="grow"><b class="ellip">${esc(a.title)}</b><span class="sub ellip">${a.date === today ? 'Today · ' : ''}${fmtClock(a.time)} · ${ty[0]}</span></div><i class="tdot" style="background:${ty[1]}"></i></li>`; };
-  const waiting = state.quotes.filter(q => q.jobId === j.id && q.status === 'sent').length;
+  const waiting = state.quotes.filter(q => q.jobId === j.id && q.status === 'sent').length, fresh = clientUnread(j);
   const who = s.senderName || s.company, box = $('#home');
   box.innerHTML = `<div class="panel hero" style="animation:rise .4s var(--ease)">
       <p class="sub">${esc(s.company)} · ${esc(j.address)}</p>
@@ -2323,6 +2327,7 @@ function renderHome() {
       ${bar('h' + j.id, pct)}
       <div class="jr-top"><b>${b.done.length} of ${total} steps complete</b><span>${pct}%</span></div>
       <p class="sub" style="margin-top:6px">${b.next[0] || b.todo[0] ? 'Next: ' + esc((b.next[0] || b.todo[0]).title) : total ? 'All the scheduled work is complete.' : 'Your schedule is being put together.'}</p>
+      ${fresh ? `<button class="btn" data-view="cmsg" style="margin:14px 8px 0 0">${fresh === 1 ? 'You have a new message' : `You have ${fresh} new messages`}</button>` : ''}
       ${waiting ? `<button class="btn" data-view="cquo" style="margin-top:14px">${waiting === 1 ? 'A quote is' : waiting + ' quotes are'} waiting for your answer</button>` : ''}
     </div>
     <div class="cgrid">
@@ -2346,6 +2351,7 @@ function renderCUpd() {
 }
 function renderCMsg() {
   const j = custJob(), box = $('#cmsg');
+  if (persona() === 'customer' && clientUnread(j)) { j.clientSeenAt = Date.now(); save(); }
   box.innerHTML = chead('Messages', `Every email and text from ${esc(state.settings.company)}, and anything you write to us.`) + `<div class="panel">${thread(j, 'client')}${compose('Write a message to ' + (state.settings.senderName || state.settings.company) + '…')}</div>`;
   endThread(box);
 }
