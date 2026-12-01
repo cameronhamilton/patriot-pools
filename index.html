@@ -516,7 +516,6 @@ a.btn{text-decoration:none}
 .pchip u{color:var(--brand);text-decoration:none}
 .pchip[hidden]{display:none}
 body:not([data-persona=admin]) #gear,body:not([data-persona=admin]) [data-new]{display:none}
-body[data-persona=customer] nav{display:none}
 body[data-persona=worker] .mat,body[data-persona=worker] .nrow{cursor:default}
 body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{background:none}
 .step.ro .s-title{padding:5px 6px;font-size:16px}
@@ -538,6 +537,16 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 .list.flat li:hover{background:none}
 .qbtns{display:flex;gap:8px;margin:2px 0 10px}
 .qbtns .btn{flex:1;justify-content:center}
+.thread{display:flex;flex-direction:column;gap:10px;max-height:56vh;overflow-y:auto;padding:2px}
+.bub{max-width:84%;padding:10px 13px;border-radius:14px 14px 14px 4px;background:var(--grey-bg);align-self:flex-start;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:3px}
+.bub.me{align-self:flex-end;background:var(--brand);color:#fff;border-radius:14px 14px 4px 14px}
+.bub small{font-size:11.5px;font-weight:700;opacity:.7}
+.bub em{font-style:normal;font-size:13px;opacity:.75}
+.bub a{font-weight:700;font-size:13.5px;cursor:pointer;color:var(--brand)}
+.bub.me a{color:#fff;text-decoration:underline}
+.bub .clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.compose{display:flex;gap:8px;margin-top:14px;align-items:flex-end}
+.compose textarea{flex:1;resize:none;min-width:0}
 @media (max-width:860px){.pchip{margin-left:auto;flex:0 1 auto}.logo{min-width:0;flex:0 1 auto;overflow:hidden}#brandName{overflow:hidden;text-overflow:ellipsis}}
 @media (max-width:640px){.pchip i{display:none}.top-in{flex-wrap:nowrap}.pchip b{min-width:0}}
 </style>
@@ -560,6 +569,9 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 
   <!-- CUSTOMER: MY PROJECT -->
   <section id="view-home" hidden><div id="home"></div></section>
+  <section id="view-cupd" hidden><div id="cupd"></div></section>
+  <section id="view-cmsg" hidden><div id="cmsg"></div></section>
+  <section id="view-cquo" hidden><div id="cquo"></div></section>
 
   <!-- DASHBOARD -->
   <section id="view-dash">
@@ -859,7 +871,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 <div id="toast"></div>
 
 <script>
-const VERSION = '2026.12.01-2';   // change this with every published change: it is how an open copy notices a newer one
+const VERSION = '2026.12.01-3';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -923,6 +935,9 @@ function seedCustomers() {
     x[1].forEach(([title, amount, status, d]) => state.quotes.push({id: uid(), jobId: j.id, title, amount, status, date: ymd(addDays(d)), notes: '', fileId: '', fileName: '', fileType: ''}));
     x[2].forEach(([d, text]) => state.updates.push({id: uid(), jobId: j.id, at: now - d * D - 5 * 36e5, sentAt: now - d * D - 4 * 36e5, text, photos: []}));
   });
+  const dj = state.jobs.find(j => info[j.address]);
+  if (dj && !state.dms.length) state.dms.push({id: uid(), jobId: dj.id, at: now - 2 * D - 2 * 36e5, from: 'client', body: 'Hi, will the tile crew need to get into the garage on install day?', readAt: now - 2 * D},
+    {id: uid(), jobId: dj.id, at: now - 2 * D - 36e5, from: 'office', body: 'No need. The side gate is all they will use. We will text you when they are on the way.', readAt: null});
   state.custSeeded = true;
 }
 
@@ -956,7 +971,8 @@ function load() {
   try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
   if (!state || !Array.isArray(state.jobs)) state = {settings: {}, log: [], ...seed()};
   state.settings = {...DEFAULTS, ...state.settings};
-  state.log = state.log || []; state.appts = state.appts || []; state.quotes = state.quotes || []; state.updates = state.updates || [];
+  state.log = state.log || []; state.appts = state.appts || []; state.quotes = state.quotes || []; state.updates = state.updates || []; state.dms = state.dms || [];
+  state.dms = state.dms || [];
   if (!state.custSeeded) { seedCustomers(); save(); }
   state.materials = state.materials || [];
   if (!state.siteSeeded) { seedSite(); save(); }
@@ -986,8 +1002,8 @@ const job = id => state.jobs.find(j => j.id === id);
 const PERSONAS = {
   admin: {label: 'Admin', home: 'dash', views: ['dash', 'jobs', 'cust', 'cal', 'log', 'settings']},
   worker: {label: 'Worker', home: 'today', views: ['today', 'jobs', 'cal']},
-  customer: {label: 'Customer', home: 'home', views: ['home']}};
-const NAV_LABEL = {dash: 'Dashboard', jobs: 'Jobs', cust: 'Customers', cal: 'Calendar', log: 'Sent', settings: 'Settings', today: 'Today', home: 'My project'};
+  customer: {label: 'Customer', home: 'home', views: ['home', 'cupd', 'cmsg', 'cquo']}};
+const NAV_LABEL = {dash: 'Dashboard', jobs: 'Jobs', cust: 'Customers', cal: 'Calendar', log: 'Sent', settings: 'Settings', today: 'Today', home: 'Project', cupd: 'Updates', cmsg: 'Messages', cquo: 'Quotes'};
 const crewNames = () => [...new Set(state.jobs.flatMap(j => j.tasks.map(t => t.who)).filter(Boolean))].sort();
 function persona() {
   const s = state.settings;
@@ -1035,6 +1051,8 @@ function attention() {
     else if (open && !b.next.length) out.push({c: '#f59e0b', t: j.address + ': no next step set', s: 'First open task: ' + b.todo[0].title, act: 'next', id: j.id, label: 'Set next step'});
     if (!j.email) out.push({c: '#94a3b8', t: j.address + ': no client email', s: 'Add one so updates can be sent', act: 'edit', id: j.id, label: 'Add'});
     const cu = state.updates.filter(u => u.jobId === j.id && u.by && !u.sentAt);
+    const um = unreadDms(j);
+    if (um.length) out.push({c: '#2563eb', t: `${j.address}: ${um.length === 1 ? 'new message' : um.length + ' new messages'} from ${j.client || 'the client'}`, s: um[um.length - 1].body, act: 'cust', id: j.id, label: 'Reply'});
     if (cu.length) out.push({c: '#0369a1', t: j.address + ': update from the crew', s: `${cu[0].by} posted ${cu.length === 1 ? 'an update' : cu.length + ' updates'}. Send it on to the client`, act: 'cust', id: j.id, label: 'Review'});
   });
   state.quotes.filter(q => q.answeredAt && !q.ackAt && job(q.jobId)).forEach(q => out.unshift({c: q.status === 'accepted' ? '#15803d' : '#b91c1c', t: `${job(q.jobId).address}: quote ${q.status} by the client`, s: [q.title, money(q.amount)].filter(Boolean).join(' · '), act: 'qans', id: q.id, label: 'Open'}));
@@ -1331,7 +1349,7 @@ $('#jobDelete').onclick = () => {
   if (!editing || !confirm(`Delete "${editing.address}" with all its steps, materials, notes, quotes and photo updates? This cannot be undone.`)) return;
   state.jobs = state.jobs.filter(j => j !== editing);
   const gone = state.updates.filter(u => u.jobId === editing.id).flatMap(u => u.photos).concat(state.quotes.filter(q => q.jobId === editing.id && q.fileId).map(q => q.fileId));
-  state.updates = state.updates.filter(u => u.jobId !== editing.id); state.quotes = state.quotes.filter(q => q.jobId !== editing.id); state.materials = state.materials.filter(m => m.jobId !== editing.id);
+  state.updates = state.updates.filter(u => u.jobId !== editing.id); state.quotes = state.quotes.filter(q => q.jobId !== editing.id); state.materials = state.materials.filter(m => m.jobId !== editing.id); state.dms = state.dms.filter(d => d.jobId !== editing.id);
   dropFiles(gone); if (custId === editing.id) custId = null;
   state.appts.forEach(a => { if (a.jobId === editing.id) a.jobId = ''; });
   save(); closeDlg($('#jobDlg')); refresh();
@@ -1520,7 +1538,7 @@ ${e.attach ? `<tr><td style="padding:0 32px 22px;${font}font-size:14px;color:#0f
 }
 async function showSent(entry) {
   if (!entry) return;
-  shown = entry;
+  shown = entry; $('#sentNote').hidden = !isAdmin();
   const urls = (await Promise.all((entry.photos || []).map(id => fileUrl(id)))).filter(Boolean);
   $('#mPrev').srcdoc = entry.html ? emailDoc(entry.html) : entry.kind === 'text' ? textDoc(entry, urls) : emailDoc(plainEmailHtml(entry, urls));
   $('#sentSubject').textContent = entry.subject || (entry.crew ? 'Job sheet to ' + (entry.to || 'the crew') : 'Text to ' + (entry.toName || entry.to));
@@ -1664,7 +1682,7 @@ function renderCustDetail() {
   const quotes = state.quotes.filter(q => q.jobId === j.id).sort((a, b) => b.date.localeCompare(a.date));
   const ups = state.updates.filter(u => u.jobId === j.id).sort((a, b) => b.at - a.at);
   const acc = quotes.filter(q => q.status === 'accepted').reduce((t, q) => t + (+q.amount || 0), 0);
-  const na = upcoming().find(a => a.jobId === j.id);
+  const na = upcoming().find(a => a.jobId === j.id), um = unreadDms(j);
   box.innerHTML = `<button class="back" data-c="back">${svg('back')}All customers</button>
   <div class="panel" style="animation:rise .4s var(--ease)">
     <div class="chead"><span class="av lg" style="--h:${hue(j.client || j.address)}">${esc(initials(j.client || j.address))}</span><div class="grow"><h1>${esc(name)}</h1><p class="sub">${esc(j.address)}${j.archived ? ' · Finished job' : ''}</p></div><button class="btn ghost sm" data-c="edit">Edit</button></div>
@@ -1703,16 +1721,24 @@ function renderCustDetail() {
         <button class="btn ghost" style="width:100%;margin-top:10px" data-c="quote">+ Add a quote</button>
       </div>
     </div>
+    <div class="col">
+    <div class="panel" style="animation:rise .4s .08s var(--ease) backwards"><div class="panel-h"><h2>Messages</h2>${um.length ? `<span class="cnt">${um.length} new</span>` : ''}</div>
+      ${thread(j, 'office')}${compose('Reply to ' + (firstName(j) || 'the client') + '…')}
+    </div>
     <div class="panel" style="animation:rise .4s .1s var(--ease) backwards"><div class="panel-h"><h2>Project updates</h2><button class="btn sm" data-c="post">+ Post update</button></div>
       ${ups.length ? `<div class="tl">${ups.map(updCard).join('')}</div>` : `<div class="empty">No updates yet. Post one with photos from the site, then send it to ${esc(firstName(j) || 'the client')}.</div>`}
     </div>
+    </div>
   </div>`;
-  hydrate(box); growBars(box);
+  hydrate(box); growBars(box); endThread(box);
+  if (um.length) { um.forEach(d => d.readAt = Date.now()); save(); }
 }
 $('#custDetail').addEventListener('click', e => {
   const j = job(custId); if (!j) return;
   const c = e.target.closest('[data-c]')?.dataset.c, q = e.target.closest('[data-quote]'), ph = e.target.closest('[data-photo]');
   const us = e.target.closest('[data-ushare]'), ud = e.target.closest('[data-updel]'), ap = e.target.closest('[data-appt]');
+  const tl = e.target.closest('[data-tlog]');
+  if (tl) return showSent(state.log[+tl.dataset.tlog]);
   if (c === 'back') return custBack();
   if (c === 'edit') return openJob(j);
   if (c === 'text' || c === 'email') return openMsg(j.id, c);
@@ -1736,6 +1762,12 @@ $('#custDetail').addEventListener('click', e => {
     if (!confirm(`Delete this update${u.photos.length ? ' and its photos' : ''}? This cannot be undone.`)) return;
     state.updates = state.updates.filter(x => x !== u); dropFiles(u.photos); save(); renderCust(); toast('Update deleted');
   }
+});
+
+$('#custDetail').addEventListener('submit', e => {
+  if (!e.target.matches('[data-dm]')) return;
+  e.preventDefault();
+  if (sendDm(job(custId), 'office', e.target.body.value)) { renderCust(); toast('Message sent'); }
 });
 
 /* ---------- text / email a customer ---------- */
@@ -2168,7 +2200,7 @@ $('#importFile').onchange = async e => {
     const d = JSON.parse(await file.text());
     if (!Array.isArray(d.jobs)) throw 0;
     if (confirm('Replace everything in this app with the backup?')) {
-      state = {settings: {...DEFAULTS, ...d.settings}, jobs: d.jobs, appts: d.appts || [], log: d.log || [], quotes: d.quotes || [], updates: d.updates || [], materials: d.materials || [], custSeeded: true, logSeeded: true, siteSeeded: true};
+      state = {settings: {...DEFAULTS, ...d.settings}, jobs: d.jobs, appts: d.appts || [], log: d.log || [], quotes: d.quotes || [], updates: d.updates || [], materials: d.materials || [], dms: d.dms || [], custSeeded: true, logSeeded: true, siteSeeded: true};
       await DB.clear().catch(() => {}); urlCache.clear();
       for (const [id, f] of Object.entries(d.files || {})) await DB.put(id, {name: f.name, type: f.type, blob: await (await fetch(f.data)).blob()});
       custId = null; save(); renderChrome(); renderSettings(); toast('Backup imported');
@@ -2178,7 +2210,7 @@ $('#importFile').onchange = async e => {
 };
 $('#resetBtn').onclick = () => {
   if (!confirm('Replace all jobs, customers, materials, quotes, photos, appointments and sent emails with the sample data? Settings are kept.')) return;
-  Object.assign(state, seed(), {log: [], quotes: [], updates: [], materials: []}); seedCustomers(); seedSite(); seedLog(); DB.clear().catch(() => {}); urlCache.clear(); custId = null; save(); toast('Sample data restored');
+  Object.assign(state, seed(), {log: [], quotes: [], updates: [], materials: [], dms: []}); seedCustomers(); seedSite(); seedLog(); DB.clear().catch(() => {}); urlCache.clear(); custId = null; save(); toast('Sample data restored');
 };
 
 /* ---------- worker: today ---------- */
@@ -2221,16 +2253,38 @@ $('#view-today').addEventListener('click', e => {
   if (id) { show('jobs'); flashJob(id); }
 });
 
-/* ---------- customer: my project ---------- */
+/* ---------- messages: one conversation per job (emails and texts sent from the app, plus direct messages) ---------- */
+function thread(j, viewer) {
+  const s = state.settings, office = s.senderName || s.company, client = firstName(j) || 'Client';
+  const items = [
+    ...state.log.map((l, i) => l.address === j.address && !l.crew ? {at: l.at, from: 'office', kind: l.kind === 'text' ? 'Text' : 'Email', subject: l.subject, body: l.body || l.text || '', log: i, photos: (l.photos || []).length, attach: l.attach} : null).filter(Boolean),
+    ...state.dms.filter(d => d.jobId === j.id).map(d => ({at: d.at, from: d.from, kind: 'Message', body: d.body}))
+  ].sort((a, b) => a.at - b.at);
+  if (!items.length) return `<div class="empty">${viewer === 'client' ? `No messages yet. Emails and texts from ${esc(s.company)} will appear here, and you can write to us below.` : 'No messages yet. Emails, texts and direct messages with this client will appear here.'}</div>`;
+  return `<div class="thread">${items.map(m => {
+    const me = m.from === viewer, who = me ? 'You' : m.from === 'office' ? office : client;
+    return `<div class="bub${me ? ' me' : ''}"><small>${esc(who)} · ${m.kind} · ${fmtTime(m.at)}</small>${m.subject ? `<b>${esc(m.subject)}</b>` : ''}<span class="${m.log != null ? 'clamp' : ''}">${esc(m.body.trim())}</span>${m.photos ? `<em>${m.photos} photo${m.photos > 1 ? 's' : ''} attached</em>` : ''}${m.attach ? `<em>Attached: ${esc(m.attach)}</em>` : ''}${m.log != null ? `<a data-tlog="${m.log}">Open the ${m.kind.toLowerCase()}</a>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+const compose = ph => `<form class="compose" data-dm><textarea class="in" name="body" rows="2" placeholder="${esc(ph)}" required></textarea><button class="btn">Send</button></form>`;
+function sendDm(j, from, body) {
+  body = body.trim();
+  const ok = from === 'client' ? persona() === 'customer' && custJob() === j : isAdmin();
+  if (!j || !body || !ok) return false;
+  state.dms.push({id: uid(), jobId: j.id, at: Date.now(), from, body, readAt: null}); save(); return true;
+}
+const endThread = root => root.querySelectorAll('.thread').forEach(t => t.scrollTop = t.scrollHeight);
+const unreadDms = j => state.dms.filter(d => d.jobId === j.id && d.from === 'client' && !d.readAt);
+
+/* ---------- customer: my project, updates, messages, quotes ---------- */
+const chead = (title, sub) => `<div class="head"><div><h1>${title}</h1><p>${sub}</p></div></div>`;
 function renderHome() {
   const j = custJob(), s = state.settings, b = buckets(j), total = j.tasks.length, pct = total ? Math.round(b.done.length / total * 100) : 0;
   const today = ymd(new Date()), visits = state.appts.filter(a => a.jobId === j.id && a.date >= today).sort(byWhen).slice(0, 4);
-  const ups = state.updates.filter(u => u.jobId === j.id && u.sentAt).sort((a, b) => b.at - a.at);
-  const quotes = state.quotes.filter(q => q.jobId === j.id && q.status !== 'draft').sort((a, b) => b.date.localeCompare(a.date));
   const row = t => `<div class="hstep ${t.status}"><span class="st ${t.status}" style="cursor:default">${t.status === 'done' ? '✓' : LABEL[t.status]}</span><b class="grow">${esc(t.title)}</b>${s.showCrew && t.who ? `<span class="sub">${esc(t.who)}</span>` : t.status === 'done' && t.doneAt ? `<span class="sub">${fmtDay(t.doneAt)}</span>` : ''}</div>`;
   const group = (title, list) => list.length ? `<div class="hgroup">${title}</div>${list.map(row).join('')}` : '';
   const vRow = a => { const d = fromYmd(a.date), ty = TYPES[a.type] || TYPES.visit; return `<li><div class="dblock"><span>${d.toLocaleDateString(undefined, {month: 'short'}).toUpperCase()}</span><b>${d.getDate()}</b></div><div class="grow"><b class="ellip">${esc(a.title)}</b><span class="sub ellip">${a.date === today ? 'Today · ' : ''}${fmtClock(a.time)} · ${ty[0]}</span></div><i class="tdot" style="background:${ty[1]}"></i></li>`; };
-  const qRowC = q => { const st = QST[q.status] || QST.sent; return `<li><div class="qic${q.fileId ? ' has' : ''}">${svg(q.fileId ? 'clip' : 'file')}</div><div class="grow"><b class="ellip">${esc(q.title)}</b><span class="sub ellip">${fromYmd(q.date).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'})}${q.fileId ? ` · <a data-qfile="${q.id}" style="color:var(--brand);font-weight:600;cursor:pointer">View the quote</a>` : ''}</span></div><div class="qr"><b>${money(q.amount)}</b><span class="st ${st[1]}" style="cursor:default">${q.status === 'sent' ? 'Awaiting your answer' : st[0]}</span></div></li>${q.status === 'sent' ? `<li class="none" style="padding:0 8px"><div class="qbtns grow"><button class="btn" data-qans="${q.id}:accepted">Accept</button><button class="btn ghost" data-qans="${q.id}:declined">Decline</button></div></li>` : ''}`; };
+  const waiting = state.quotes.filter(q => q.jobId === j.id && q.status === 'sent').length;
   const who = s.senderName || s.company, box = $('#home');
   box.innerHTML = `<div class="panel hero" style="animation:rise .4s var(--ease)">
       <p class="sub">${esc(s.company)} · ${esc(j.address)}</p>
@@ -2238,43 +2292,61 @@ function renderHome() {
       ${bar('h' + j.id, pct)}
       <div class="jr-top"><b>${b.done.length} of ${total} steps complete</b><span>${pct}%</span></div>
       <p class="sub" style="margin-top:6px">${b.next[0] || b.todo[0] ? 'Next: ' + esc((b.next[0] || b.todo[0]).title) : total ? 'All the scheduled work is complete.' : 'Your schedule is being put together.'}</p>
+      ${waiting ? `<button class="btn" data-view="cquo" style="margin-top:14px">${waiting === 1 ? 'A quote is' : waiting + ' quotes are'} waiting for your answer</button>` : ''}
     </div>
     <div class="cgrid">
       <div class="col">
         <div class="panel" style="animation:rise .4s .05s var(--ease) backwards"><div class="panel-h"><h2>Upcoming visits</h2></div><ul class="list flat">${visits.map(vRow).join('') || none('No visits are booked yet. We will let you know before anyone comes out.')}</ul></div>
-        ${quotes.length ? `<div class="panel" style="animation:rise .4s .08s var(--ease) backwards"><div class="panel-h"><h2>Your quotes</h2></div><ul class="list flat">${quotes.map(qRowC).join('')}</ul></div>` : ''}
-        <div class="panel" style="animation:rise .4s .1s var(--ease) backwards"><div class="panel-h"><h2>Questions?</h2></div><div class="info">
+        <div class="panel" style="animation:rise .4s .1s var(--ease) backwards"><div class="panel-h"><h2>Questions?</h2><a data-view="cmsg">Send a message</a></div><div class="info">
           <div>${svg('users')}<span>${esc(who)}${s.senderName ? `<small>${esc(s.company)}</small>` : ''}</span></div>
           ${s.phone ? `<div>${svg('phone')}<span><a href="tel:${digits(s.phone)}">${esc(s.phone)}</a></span></div>` : ''}
           ${s.replyTo ? `<div>${svg('mail')}<span><a href="mailto:${esc(s.replyTo)}">${esc(s.replyTo)}</a></span></div>` : ''}
-          ${s.phone || s.replyTo ? '' : '<div><span class="sub">Reply to any of our emails or texts and we will get back to you.</span></div>'}
         </div></div>
       </div>
-      <div class="col">
-        <div class="panel" style="animation:rise .4s .05s var(--ease) backwards"><div class="panel-h"><h2>The plan</h2></div>
-          ${group('Up next', b.next) + group('Still to come', b.todo) + group('Completed', [...b.done].sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0))) || '<p class="sub">No steps yet.</p>'}</div>
-        <div class="panel" style="animation:rise .4s .1s var(--ease) backwards"><div class="panel-h"><h2>Updates from the site</h2></div>
-          ${ups.length ? `<div class="tl">${ups.map(updCard).join('')}</div>` : '<div class="empty">Photos and notes from the crew will appear here as the work moves along.</div>'}</div>
-      </div>
+      <div class="panel" style="animation:rise .4s .05s var(--ease) backwards"><div class="panel-h"><h2>The plan</h2></div>
+        ${group('Up next', b.next) + group('Still to come', b.todo) + group('Completed', [...b.done].sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0))) || '<p class="sub">No steps yet.</p>'}</div>
     </div>`;
-  hydrate(box); growBars(box);
+  growBars(box);
 }
-$('#view-home').addEventListener('click', async e => {
-  const j = custJob(); if (persona() !== 'customer' || !j) return;
-  const ph = e.target.closest('[data-photo]'), qa = e.target.closest('[data-qans]'), qf = e.target.closest('[data-qfile]');
+function renderCUpd() {
+  const j = custJob(), ups = state.updates.filter(u => u.jobId === j.id && u.sentAt).sort((a, b) => b.at - a.at), box = $('#cupd');
+  box.innerHTML = chead('Updates', 'Photos and notes from the site as the work moves along.') + `<div class="panel">${ups.length ? `<div class="tl">${ups.map(updCard).join('')}</div>` : '<div class="empty">Nothing yet. Updates from the crew will appear here.</div>'}</div>`;
+  hydrate(box);
+}
+function renderCMsg() {
+  const j = custJob(), box = $('#cmsg');
+  box.innerHTML = chead('Messages', `Every email and text from ${esc(state.settings.company)}, and anything you write to us.`) + `<div class="panel">${thread(j, 'client')}${compose('Write a message to ' + (state.settings.senderName || state.settings.company) + '…')}</div>`;
+  endThread(box);
+}
+function renderCQuo() {
+  const j = custJob(), quotes = state.quotes.filter(q => q.jobId === j.id && q.status !== 'draft').sort((a, b) => (b.status === 'sent') - (a.status === 'sent') || b.date.localeCompare(a.date));
+  const qRowC = q => { const st = QST[q.status] || QST.sent; return `<li><div class="qic${q.fileId ? ' has' : ''}">${svg(q.fileId ? 'clip' : 'file')}</div><div class="grow"><b class="ellip">${esc(q.title)}</b><span class="sub ellip">${fromYmd(q.date).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'})}${q.fileId ? ` · <a data-qfile="${q.id}" style="color:var(--brand);font-weight:600;cursor:pointer">View the quote</a>` : ''}</span></div><div class="qr"><b>${money(q.amount)}</b><span class="st ${st[1]}" style="cursor:default">${q.status === 'sent' ? 'Awaiting your answer' : st[0]}</span></div></li>${q.status === 'sent' ? `<li class="none" style="padding:0 8px"><div class="qbtns grow"><button class="btn" data-qans="${q.id}:accepted">Accept</button><button class="btn ghost" data-qans="${q.id}:declined">Decline</button></div></li>` : ''}`; };
+  $('#cquo').innerHTML = chead('Quotes', 'Prices for your project and any add-ons. Accept or decline here.') + `<div class="panel"><ul class="list flat">${quotes.map(qRowC).join('') || none('No quotes yet.')}</ul></div>`;
+}
+async function custClick(e) {
+  const j = custJob(); if (persona() !== 'customer' || !j || e.target.closest('a[href]')) return;
+  const q1 = s => e.target.closest(s), ph = q1('[data-photo]'), qa = q1('[data-qans]'), qf = q1('[data-qfile]'), tl = q1('[data-tlog]'), go = q1('[data-view]');
   const own = id => state.quotes.find(x => x.id === id && x.jobId === j.id);
+  if (go) return show(go.dataset.view);
+  if (tl) { const l = state.log[+tl.dataset.tlog]; return l && l.address === j.address && !l.crew && showSent(l); }
   if (ph) { const [id, k] = ph.dataset.photo.split(':'), u = state.updates.find(u => u.id === id && u.jobId === j.id && u.sentAt); return u && openLb(u.photos, +k); }
   if (qf) { const q = own(qf.dataset.qfile), u = q && await fileUrl(q.fileId); return u && window.open(u, '_blank', 'noopener'); }
   if (qa) {
     const [id, ans] = qa.dataset.qans.split(':'), q = own(id);
     if (!q || q.status !== 'sent' || !QST[ans]) return;
-    q.status = ans; q.answeredAt = Date.now(); delete q.ackAt; save(); renderHome();
-    toast(ans === 'accepted' ? `Thank you. ${state.settings.company} has been told you accepted.` : `${state.settings.company} has been told you declined.`, () => { q.status = 'sent'; delete q.answeredAt; save(); renderHome(); });
+    q.status = ans; q.answeredAt = Date.now(); delete q.ackAt; save(); refresh();
+    toast(ans === 'accepted' ? `Thank you. ${state.settings.company} has been told you accepted.` : `${state.settings.company} has been told you declined.`, () => { q.status = 'sent'; delete q.answeredAt; save(); refresh(); });
   }
+}
+['home', 'cupd', 'cmsg', 'cquo'].forEach(v => $('#view-' + v).addEventListener('click', custClick));
+$('#view-cmsg').addEventListener('submit', e => {
+  e.preventDefault();
+  if (sendDm(custJob(), 'client', e.target.body.value)) { renderCMsg(); toast('Message sent'); }
 });
+$('#view-cmsg').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.name === 'body') e.target.form.requestSubmit(); });
 
 /* ---------- views ---------- */
-const RENDER = {dash: renderDash, jobs: renderJobs, cust: renderCust, cal: () => renderCal(), log: renderLog, settings: renderSettings, today: renderToday, home: renderHome};
+const RENDER = {dash: renderDash, jobs: renderJobs, cust: renderCust, cal: () => renderCal(), log: renderLog, settings: renderSettings, today: renderToday, home: renderHome, cupd: renderCUpd, cmsg: renderCMsg, cquo: renderCQuo};
 function refresh() { RENDER[view](); }
 function show(v) {
   const P = PERSONAS[persona()];
@@ -2287,7 +2359,8 @@ function show(v) {
 }
 const NAV_IC = {dash: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   jobs: ICON.tasks, cust: CI.users, cal: ICON.cal, log: ICON.mail, settings: '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>'};
-NAV_IC.today = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'; NAV_IC.home = ICON.jobs;
+NAV_IC.today = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'; NAV_IC.home = ICON.jobs; NAV_IC.cmsg = CI.chat; NAV_IC.cquo = CI.file;
+NAV_IC.cupd = '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6l1.5-2.5h5L16 6"/><circle cx="12" cy="13" r="3.5"/>';
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.view === 'cust') custId = null; show(b.dataset.view); };
 $('#gear').onclick = () => show('settings');
 
