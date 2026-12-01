@@ -806,6 +806,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
     <label class="f" id="msgSubjWrap">Subject<input class="in" id="msgSubj"></label>
     <label class="f">Message<textarea class="in" id="msgBody" rows="6"></textarea></label>
     <div id="msgAtt"></div>
+    <label class="check" id="msgLinkWrap" style="align-items:center"><input type="checkbox" id="msgLink" checked style="margin:0"> Add a link to their project page</label>
     <p class="tip" id="msgTip" hidden></p>
     <button class="linkbtn" type="button" id="msgDesigned">Send the full designed project update instead ›</button>
   </div>
@@ -905,7 +906,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 <div id="toast"></div>
 
 <script>
-const VERSION = '2026.12.02-1';   // change this with every published change: it is how an open copy notices a newer one
+const VERSION = '2026.12.02-2';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -1042,8 +1043,14 @@ const PERSONAS = {
   customer: {label: 'Customer', home: 'home', views: ['home', 'cupd', 'cmsg', 'cquo']}};
 const NAV_LABEL = {dash: 'Dashboard', jobs: 'Jobs', cust: 'Customers', cal: 'Calendar', log: 'Messages', settings: 'Settings', today: 'Today', home: 'Project', cupd: 'Updates', cmsg: 'Messages', cquo: 'Quotes'};
 const crewNames = () => [...new Set(state.jobs.flatMap(j => j.tasks.map(t => t.who)).filter(Boolean))].sort();
+const portalId = new URLSearchParams(location.search).get('c');   // set when the page was opened from a customer's own link
+const portalJob = () => portalId && job(portalId);
+const portalUrl = j => pageUrl + '?c=' + j.id;   // the link that goes in texts and emails
+const noDot = t => String(t || '').replace(/\.$/, '');   // 'Pools & Spa Co.' before our own full stop
+const linkify = h => h.replace(/(?:https?|file):\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;overflow-wrap:anywhere">${u}</a>`);   // for text that is already escaped
 function persona() {
   const s = state.settings;
+  if (portalJob()) return 'customer';
   if (s.persona === 'worker' && crewNames().includes(s.personaWho)) return 'worker';
   if (s.persona === 'customer' && job(s.personaJobId)) return 'customer';
   return 'admin';
@@ -1059,7 +1066,7 @@ function apptMine(a) {   // a visit is theirs when it is linked to one of their 
   const n = a.title.trim().toLowerCase(); return j.tasks.some(x => mine(x) && x.title.trim().toLowerCase() === n);
 }
 const seenAppts = () => isWorker() ? myAppts() : state.appts;
-const custJob = () => job(state.settings.personaJobId);
+const custJob = () => portalJob() || job(state.settings.personaJobId);
 
 const pulse = new Set();
 function setStatus(j, t, status) {
@@ -1170,7 +1177,7 @@ function renderChrome() {
   const p = persona(), chip = $('#pchip');
   document.body.dataset.persona = p;
   chip.hidden = p === 'admin';
-  if (p !== 'admin') chip.innerHTML = `<i style="font-style:normal">Viewing as</i><b>${esc(p === 'worker' ? s.personaWho : custJob().client || custJob().address)}</b><u>Switch</u>`;
+  if (p !== 'admin') chip.innerHTML = `<i style="font-style:normal">Viewing as</i><b>${esc(p === 'worker' ? s.personaWho : custJob().client || custJob().address)}</b><u>${portalJob() ? 'Exit' : 'Switch'}</u>`;
   $('#nav').innerHTML = PERSONAS[p].views.map(v => `<button data-view="${v}" class="${v === view ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC[v]}</svg>${p === 'worker' && v === 'jobs' ? 'My jobs' : NAV_LABEL[v]}<span class="nb" data-nb="${v}" hidden></span></button>`).join('');
   navBadges();
 }
@@ -1542,6 +1549,7 @@ ${section('On the calendar', visits)}
 ${section('Up next', b.next.map(t => row(t, '&#9654;', '#b45309')).join(''))}
 ${section('Still to come', b.todo.map(t => row(t, '&#9675;', '#94a3b8')).join(''))}
 ${o.includeDone ? section('Completed', b.done.map(t => row(t, '&#10003;', '#15803d', true)).join('')) : ''}
+<tr><td align="center" style="padding:26px 32px 0;"><a href="${esc(portalUrl(j))}" target="_blank" rel="noopener" style="display:inline-block;background:${a};color:#ffffff;${font}font-size:15px;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:9px;">Open your project page</a><div style="${font}font-size:13px;line-height:19px;color:#64748b;padding-top:8px;">Photos, your schedule, quotes and messages in one place.</div></td></tr>
 <tr><td style="padding:28px 32px 30px;${font}font-size:15px;line-height:23px;color:#0f172a;">Questions about the schedule? Just reply to this email${s.phone ? ` or call us at ${esc(s.phone)}` : ''}.<br><br>${esc(s.signoff)}<br><b>${esc(s.senderName || s.company)}</b>${s.senderName ? `<br><span style="color:#64748b;">${esc(s.company)}</span>` : ''}</td></tr>
 <tr><td style="background:#f8fafc;border-top:1px solid #e5e9f0;padding:16px 32px;${font}font-size:12px;line-height:18px;color:#94a3b8;">${esc(s.company)}${contact ? ' &nbsp;&middot;&nbsp; ' + contact : ''}<br>You are receiving this because we are working on your project at ${esc(j.address)}.</td></tr>
 </table></td></tr></table>`;
@@ -1553,7 +1561,7 @@ function emailText(j, o) {
   return `${first ? `Hi ${first},` : 'Hello,'}\n\n${o.note || 'Here is the latest progress on your pool project at ' + j.address + '.'}\n`
     + (o.includeCal ? list('ON THE CALENDAR', state.appts.filter(v => v.jobId === j.id && v.date >= ymd(new Date())).sort(byWhen).slice(0, 4).map(v => ({title: fromYmd(v.date).toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'}) + ': ' + v.title + ', ' + fmtClock(v.time)}))) : '')
     + list('NEW ON THE SCHEDULE', b.fresh) + list('UP NEXT', b.next) + list('STILL TO COME', b.todo) + (o.includeDone ? list('COMPLETED', b.done) : '')
-    + `\nProgress: ${b.done.length} of ${b.all.length} steps complete.\n\n${s.signoff}\n${s.senderName || s.company}${s.phone ? '\n' + s.phone : ''}`;
+    + `\nProgress: ${b.done.length} of ${b.all.length} steps complete.\nYour project page: ${portalUrl(j)}\n\n${s.signoff}\n${s.senderName || s.company}${s.phone ? '\n' + s.phone : ''}`;
 }
 
 /* ---------- email dialog ---------- */
@@ -1590,7 +1598,7 @@ function textDoc(e, urls) {
 <div style="align-self:center;font-size:11px;color:#94a3b8;margin-bottom:6px">Text Message · ${when}</div>
 ${urls.map(u => `<img src="${u}" alt="" style="max-width:72%;border-radius:18px;display:block">`).join('')}
 ${e.attach ? `<div style="background:#e9e9eb;border-radius:18px;padding:10px 14px;font-size:14px;color:#0f172a;max-width:78%">${clip}${esc(e.attach)}</div>` : ''}
-<div style="background:#0b84ff;color:#fff;border-radius:18px 18px 4px 18px;padding:9px 13px;max-width:82%;white-space:pre-wrap;font-size:15px;line-height:1.38;overflow-wrap:anywhere">${esc(e.body)}</div>
+<div style="background:#0b84ff;color:#fff;border-radius:18px 18px 4px 18px;padding:9px 13px;max-width:82%;white-space:pre-wrap;font-size:15px;line-height:1.38;overflow-wrap:anywhere">${linkify(esc(e.body))}</div>
 </div></div></body></html>`;
 }
 function plainEmailHtml(e, urls) {
@@ -1598,7 +1606,7 @@ function plainEmailHtml(e, urls) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f8;"><tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e9f0;">
 <tr><td style="background:${a};border-bottom:4px solid #b22234;padding:20px 32px;${font}font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#ffffff;">${esc(s.company)}</td></tr>
-<tr><td style="padding:26px 32px 18px;${font}font-size:16px;line-height:25px;color:#0f172a;">${esc(e.body).replace(/\n/g, '<br>')}</td></tr>
+<tr><td style="padding:26px 32px 18px;${font}font-size:16px;line-height:25px;color:#0f172a;">${linkify(esc(e.body)).replace(/\n/g, '<br>')}</td></tr>
 ${urls.length ? `<tr><td style="padding:0 32px 14px;">${urls.map(u => `<img src="${u}" alt="" width="262" style="width:48%;max-width:262px;border-radius:8px;margin:0 1% 8px 0;vertical-align:top;">`).join('')}</td></tr>` : ''}
 ${e.attach ? `<tr><td style="padding:0 32px 22px;${font}font-size:14px;color:#0f172a;"><span style="display:inline-block;border:1px solid #e5e9f0;border-radius:8px;padding:9px 13px;">${clip}${esc(e.attach)}</span></td></tr>` : ''}
 <tr><td style="background:#f8fafc;border-top:1px solid #e5e9f0;padding:14px 32px;${font}font-size:12px;line-height:18px;color:#94a3b8;">${esc(s.company)}${s.phone ? ' &nbsp;&middot;&nbsp; ' + esc(s.phone) : ''}</td></tr>
@@ -1883,7 +1891,7 @@ function openMsg(id, mode, tpl, body, opts) {   // the one place a message to a 
   $('#msgTitle').textContent = msg.crew ? 'Send job sheet to the crew' : 'Message ' + (j.client || j.address);
   $('#msgSubj').value = opts.subject || 'Your pool project at ' + j.address;
   $('#msgBody').value = body || tplBody(msg.tpl, j);
-  $('#msgCrewTo').value = '';
+  $('#msgCrewTo').value = ''; $('#msgLink').checked = true;
   $('#crews2').innerHTML = [...new Set(state.jobs.flatMap(x => x.tasks.map(t => t.who)).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('');
   const att = $('#msgAtt');
   att.innerHTML = (msg.photos.length ? `<div class="picks">${msg.photos.map(p => `<div class="pick"><img data-file="${p}:t" alt=""></div>`).join('')}</div>` : '')
@@ -1896,7 +1904,7 @@ function syncMsg() {
   $('#msgSeg').hidden = crew; $('#msgChipWrap').hidden = crew || !!msg.updId; $('#msgCrewWrap').hidden = !crew;
   $('#msgSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === msg.mode));
   $('#msgChips').innerHTML = Object.entries(MSG_TPL).map(([k, v]) => `<button type="button" data-tpl="${k}" class="${k === msg.tpl ? 'on' : ''}">${v}</button>`).join('');
-  $('#msgSubjWrap').hidden = text || dm;
+  $('#msgSubjWrap').hidden = text || dm; $('#msgLinkWrap').hidden = crew || dm;
   const to = crew || dm ? 'ok' : text ? j.phone : j.email;
   $('#msgTo').hidden = crew;
   $('#msgTo').textContent = dm ? `Appears under Messages when ${firstName(j) || 'the client'} opens the app. Use a text or an email if it cannot wait.` : to ? 'To ' + to : `No ${text ? 'phone number' : 'email address'} saved for this customer yet. Add one with Edit on their page.`;
@@ -1918,7 +1926,7 @@ $('#msgGo').onclick = () => {
     save(); closeDlg($('#msgDlg')); refresh(); return toast('Message sent');
   }
   const entry = {at, kind: msg.mode, address: j.address, jobId: j.id, subject: text ? '' : ($('#msgSubj').value.trim() || 'Your pool project at ' + j.address),
-    body, photos: msg.photos, attach: msg.attach, crew: msg.crew, updId: msg.updId || undefined};
+    body: !msg.crew && $('#msgLink').checked ? body + '\n\nYour project page: ' + portalUrl(j) : body, photos: msg.photos, attach: msg.attach, crew: msg.crew, updId: msg.updId || undefined};
   if (msg.crew) { entry.to = $('#msgCrewTo').value.trim() || 'Crew'; entry.toName = ''; }
   else { entry.to = text ? j.phone : j.email; entry.toName = j.client || ''; }
   state.log.unshift(entry); state.log.length = Math.min(state.log.length, 200); save();
@@ -2268,7 +2276,7 @@ $('#pSeg').onclick = e => { const b = e.target.closest('[data-p]'); if (b) setPe
 $('#pWho').onchange = e => setPersona('worker', e.target.value);
 $('#pJob').onchange = e => setPersona('customer', null, e.target.value);
 $('#pGo').onclick = () => show(PERSONAS[persona()].home);
-$('#pchip').onclick = () => show('settings');
+$('#pchip').onclick = () => portalJob() ? location.assign(pageUrl) : show('settings');
 $('#updBtn').onclick = () => checkUpdate(true);
 $('#settings').addEventListener('input', e => {
   const el = e.target; if (!el.name || !isAdmin()) return;
@@ -2380,7 +2388,7 @@ function thread(j, viewer) {
     // a summary email or a photo update is one quiet line, so the conversation itself stays readable
     if (m.cast) return `<div class="tnote">${m.cast === 'summary' ? 'Project summary emailed' : 'Photo update sent'} · ${fmtTime(m.at)} · ${m.cast === 'summary' ? `<a data-tlog="${m.log}">View</a>` : '<a data-tupd>See it under Updates</a>'}</div>`;
     const me = m.from === viewer, who = me ? 'You' : m.from === 'office' ? office : client;
-    return `<div class="bub${me ? ' me' : ''}"><small>${esc(who)} · ${m.kind} · ${fmtTime(m.at)}</small>${m.subject ? `<b>${esc(m.subject)}</b>` : ''}<span class="${m.log != null ? 'clamp' : ''}">${esc(m.body.trim())}</span>${m.attach ? `<em>Attached: ${esc(m.attach)}</em>` : ''}${m.log != null ? `<a data-tlog="${m.log}">Open the ${m.kind.toLowerCase()}</a>` : ''}</div>`;
+    return `<div class="bub${me ? ' me' : ''}"><small>${esc(who)} · ${m.kind} · ${fmtTime(m.at)}</small>${m.subject ? `<b>${esc(m.subject)}</b>` : ''}<span class="${m.log != null ? 'clamp' : ''}">${linkify(esc(m.body.trim()))}</span>${m.attach ? `<em>Attached: ${esc(m.attach)}</em>` : ''}${m.log != null ? `<a data-tlog="${m.log}">Open the ${m.kind.toLowerCase()}</a>` : ''}</div>`;
   }).join('')}</div>`;
 }
 const compose = ph => `<form class="compose" data-dm><textarea class="in" name="body" rows="2" placeholder="${esc(ph)}" required></textarea><button class="btn">Send</button></form>`;
@@ -2462,7 +2470,7 @@ function renderCUpd() {
 function renderCMsg() {
   const j = custJob(), box = $('#cmsg');
   if (persona() === 'customer' && clientUnread(j)) { j.clientSeenAt = Date.now(); save(); }
-  box.innerHTML = chead('Messages', `Your conversation with ${esc(state.settings.company)}.`) + `<div class="panel">${thread(j, 'client')}${compose('Write a message to ' + (state.settings.senderName || state.settings.company) + '…')}</div>`;
+  box.innerHTML = chead('Messages', `Your conversation with ${esc(noDot(state.settings.company))}.`) + `<div class="panel">${thread(j, 'client')}${compose('Write a message to ' + noDot(state.settings.senderName || state.settings.company) + '…')}</div>`;
   endThread(box);
 }
 let qAsk = null;   // the quote the customer is being asked to confirm an answer to: {id, ans}
@@ -2526,7 +2534,11 @@ NAV_IC.cupd = '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6l1.
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.view === 'cust') custId = null; show(b.dataset.view); };
 $('#gear').onclick = () => show('settings');
 
-load(); renderChrome(); show(PERSONAS[persona()].home); checkUpdate();
+load(); renderChrome();
+if (portalId && !portalJob()) {   // a customer link this device knows nothing about: never fall through to the office's screens
+  document.body.dataset.persona = 'customer'; $('#nav').innerHTML = ''; $('#pchip').hidden = true;
+  document.querySelector('main').innerHTML = '<div class="panel" style="max-width:520px;margin:40px auto;text-align:center"><h2>This project page is not available here</h2><p class="sub" style="margin-top:8px">This is a demonstration: a project page only opens on the device that holds the builder’s data. Please get in touch with your builder.</p></div>';
+} else { show(PERSONAS[persona()].home); checkUpdate(); }
 </script>
 </body>
 </html>
