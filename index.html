@@ -936,7 +936,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 <div id="toast"></div>
 
 <script>
-const VERSION = '2026.12.02-4';   // change this with every published change: it is how an open copy notices a newer one
+const VERSION = '2026.12.02-5';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -1136,7 +1136,6 @@ function attention() {
     const cu = state.updates.filter(u => u.jobId === j.id && u.by && !u.sentAt);
     if (cu.length) add('people', {c: '#0369a1', t: j.address + ': update from the crew', s: `${cu[0].by} posted ${cu.length === 1 ? 'an update' : cu.length + ' updates'}. Send it on to the client`, act: 'upd', id: j.id, label: 'Review'});
   });
-  state.appts.filter(a => a.date === today).sort(byWhen).forEach(a => add('today', {c: '#7c3aed', t: a.title, s: fmtClock(a.time) + (job(a.jobId) ? ' · ' + job(a.jobId).address : ''), act: 'appt', id: a.id, label: 'Open'}));
   const soon = ymd(addDays(14));
   [...state.materials].sort((a, b) => (a.needBy || '9').localeCompare(b.needBy || '9')).forEach(m => {
     const j = job(m.jobId); if (!j || j.archived || !m.needBy) return;
@@ -1224,11 +1223,11 @@ const ICON = {
 function renderDash() {
   const act = state.jobs.filter(j => !j.archived), all = act.flatMap(j => j.tasks);
   const c = {done: 0, next: 0, todo: 0}; all.forEach(t => c[t.status]++);
-  const up = upcoming(), wk = ymd(addDays(7)), week = up.filter(a => a.date < wk).length;
+  const up = upcoming(), todays = up.filter(a => a.date === ymd(new Date())), later = up.find(a => a.date > ymd(new Date()));
   $('#dashDate').textContent = new Date().toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
 
   const stats = [['jobs', 'Active jobs', act.length, 'in progress', '#1b2a4e'], ['tasks', 'Open tasks', c.next + c.todo, c.next + ' up next', '#b45309'],
-    ['cal', 'Appointments', week, 'next 7 days', '#7c3aed'], ['mail', 'Waiting on you', conversations().filter(c => c.wait.length).length + state.quotes.filter(q => q.answeredAt && !q.ackAt && job(q.jobId)).length, 'messages and quotes', '#b22234']];
+    ['cal', 'Appointments', todays.length, 'today', '#7c3aed'], ['mail', 'Waiting on you', conversations().filter(c => c.wait.length).length + state.quotes.filter(q => q.answeredAt && !q.ackAt && job(q.jobId)).length, 'messages and quotes', '#b22234']];
   const st = $('#stats');
   st.innerHTML = stats.map(([ic, a, n, sub, col], i) => `<div class="stat" data-view="${['jobs', 'jobs', 'cal', 'log'][i]}" style="--i:${i};--c:${col}"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[ic]}</svg></div><div><span>${a}</span><b data-n="${n}">${n}</b><small>${sub}</small></div></div>`).join('');
   st.classList.toggle('enter', entering);
@@ -1265,7 +1264,7 @@ function renderDash() {
       <div class="panel" style="--i:3"><div class="panel-h"><h2>Task status</h2></div><div class="donut-wrap">
         <div class="donut"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" stroke="#eef1f5"/>${segs}</svg><div><b>${pctDone}%</b><span>complete</span></div></div>
         <div class="legend"><div><i class="tdot" style="background:#15803d"></i>Complete<b>${c.done}</b></div><div><i class="tdot" style="background:#f59e0b"></i>Next up<b>${c.next}</b></div><div><i class="tdot" style="background:#cbd5e1"></i>To do<b>${c.todo}</b></div></div></div></div>
-      <div class="panel" style="--i:5"><div class="panel-h"><h2>Upcoming appointments</h2><a data-view="cal">Calendar</a></div><ul class="list">${up.slice(0, 4).map(apptRow).join('') || none('Nothing scheduled.')}</ul></div>
+      <div class="panel" style="--i:5"><div class="panel-h"><h2>Today’s appointments</h2><a data-view="cal">Calendar</a></div><ul class="list">${todays.map(apptRow).join('') || none('Nothing scheduled today.' + (later ? ` Next: ${esc(later.title)}, ${fmtDay(fromYmd(later.date))}.` : ''))}</ul></div>
       <div class="panel" style="--i:6"><div class="panel-h"><h2>Materials coming</h2></div><ul class="list">${matsDue().slice(0, 5).map(matAgendaRow).join('') || none('Nothing waiting to be ordered or delivered.')}</ul></div>
       <div class="panel" style="--i:7"><div class="panel-h"><h2>Recent conversations</h2><a data-view="log">All messages</a></div><ul class="list">${conversations().slice(0, 4).map(convRow).join('') || none('No conversations yet.')}</ul></div>
     </div>`;
