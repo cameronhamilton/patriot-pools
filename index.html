@@ -906,7 +906,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 <div id="toast"></div>
 
 <script>
-const VERSION = '2026.12.02-2';   // change this with every published change: it is how an open copy notices a newer one
+const VERSION = '2026.12.02-3';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -953,6 +953,7 @@ function seed() {
   return {jobs, appts};
 }
 
+const SAMPLE_PAD = 'asset:concrete-pad.jpg';
 function seedCustomers() {
   const D = 864e5, now = Date.now();
   const info = {
@@ -969,7 +970,7 @@ function seedCustomers() {
     const x = info[j.address]; if (!x) return;
     if (!j.phone) j.phone = x[0];
     x[1].forEach(([title, amount, status, d]) => state.quotes.push({id: uid(), jobId: j.id, title, amount, status, date: ymd(addDays(d)), notes: '', fileId: '', fileName: '', fileType: ''}));
-    x[2].forEach(([d, text]) => state.updates.push({id: uid(), jobId: j.id, at: now - d * D - 5 * 36e5, sentAt: now - d * D - 4 * 36e5, text, photos: []}));
+    x[2].forEach(([d, text]) => state.updates.push({id: uid(), jobId: j.id, at: now - d * D - 5 * 36e5, sentAt: now - d * D - 4 * 36e5, text, photos: /^Concrete pad is poured/.test(text) ? [SAMPLE_PAD] : []}));
   });
   const dj = state.jobs.find(j => info[j.address]);
   if (dj && !state.dms.length) state.dms.push({id: uid(), jobId: dj.id, at: now - 2 * D - 2 * 36e5, from: 'client', body: 'Hi, will the tile crew need to get into the garage on install day?', readAt: now - 2 * D},
@@ -1014,6 +1015,10 @@ function load() {
   if (!state.siteSeeded) { seedSite(); save(); }
   if (!state.logSeeded && !state.log.length) { seedLog(); save(); }
   if (!state.seenSeeded) { state.jobs.forEach(j => j.clientSeenAt = j.clientSeenAt || Date.now()); state.seenSeeded = true; save(); }   // what is already there counts as seen
+  if (!state.picSeeded) {   // data saved before the sample photo existed gets it too, once
+    const u = state.updates.find(u => /^Concrete pad is poured/.test(u.text) && !u.photos.length); if (u) u.photos = [SAMPLE_PAD];
+    state.picSeeded = true; save();
+  }
   state.log.forEach(l => { if (!l.jobId) { const j = state.jobs.find(x => x.address === l.address); if (j) l.jobId = j.id; } });   // sent items follow the job, not its address text
 }
 function seedLog() {
@@ -1649,6 +1654,8 @@ const DB = (() => {
 })();
 const urlCache = new Map();
 async function fileUrl(id) {
+  const sm = /^asset:(.+?)\.jpg(:t)?$/.exec(id);   // a sample photo that ships beside the page
+  if (sm) return `sample/${sm[1]}${sm[2] ? '.thumb' : ''}.jpg`;
   if (urlCache.has(id)) return urlCache.get(id);
   const f = await DB.get(id).catch(() => null); if (!f) return '';
   const u = URL.createObjectURL(f.blob); urlCache.set(id, u); return u;
