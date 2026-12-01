@@ -507,6 +507,39 @@ dialog#lb{background:#0b1220;width:min(1100px,calc(100vw - 24px));max-width:100v
 .hintbox{font-size:13.5px;padding:9px 12px;border-radius:10px;background:#f0f9ff;color:#0c4a6e;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .chip.mchip{border-left-style:dashed}
 @media (max-width:640px){.tabadd .btn{flex:1 1 auto}.mat{padding:12px 14px}.nrow{padding:12px 14px}.strip{margin:0 14px 14px}}
+
+/* ---------- personas (view as admin, worker or customer) ---------- */
+.seg.three{grid-template-columns:repeat(3,1fr)}
+a.btn{text-decoration:none}
+.pchip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center;min-width:0;max-width:100%}
+.pchip b{color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.pchip u{color:var(--brand);text-decoration:none}
+.pchip[hidden]{display:none}
+body:not([data-persona=admin]) #gear,body:not([data-persona=admin]) [data-new]{display:none}
+body[data-persona=customer] nav{display:none}
+body[data-persona=worker] .mat,body[data-persona=worker] .nrow{cursor:default}
+body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{background:none}
+.step.ro .s-title{padding:5px 6px;font-size:16px}
+.step.ro .s-who{color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.step.ro:not(.mine){opacity:.62}
+.tick:disabled{cursor:default}
+.tick:disabled:hover{border-color:#cbd5e1}
+.done .tick:disabled:hover{border-color:var(--green)}
+.panel .strip{margin:0 0 10px}
+.tstep .tick{width:40px;height:40px}
+.hero h1{font-size:24px;letter-spacing:-.02em}
+.hero .bar{height:10px;margin:14px 0 8px}
+.hstep{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.hstep:last-child{border-bottom:0}
+.hstep.done b{font-weight:400;color:var(--muted)}
+.hgroup{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 2px}
+.hgroup:first-child{margin-top:0}
+.list.flat li{cursor:default}
+.list.flat li:hover{background:none}
+.qbtns{display:flex;gap:8px;margin:2px 0 10px}
+.qbtns .btn{flex:1;justify-content:center}
+@media (max-width:860px){.pchip{margin-left:auto;flex:0 1 auto}.logo{min-width:0;flex:0 1 auto;overflow:hidden}#brandName{overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:640px){.pchip i{display:none}.top-in{flex-wrap:nowrap}.pchip b{min-width:0}}
 </style>
 </head>
 <body>
@@ -514,17 +547,20 @@ dialog#lb{background:#0b1220;width:min(1100px,calc(100vw - 24px));max-width:100v
 <header class="top"><div class="top-in">
   <div class="logo"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2.5 5-1.5M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2.5 5-1.5"/></svg></i><span id="brandName">Pools &amp; Spa Co.</span></div>
   <button class="ib" id="gear" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
-  <nav id="nav">
-    <button data-view="dash" class="on">Dashboard</button>
-    <button data-view="jobs">Jobs</button>
-    <button data-view="cust">Customers</button>
-    <button data-view="cal">Calendar</button>
-    <button data-view="log">Sent</button>
-    <button data-view="settings">Settings</button>
-  </nav>
+  <nav id="nav"></nav>
+  <button class="pchip" id="pchip" title="Change who you are viewing the app as" hidden></button>
 </div></header>
 
 <main>
+  <!-- WORKER: TODAY -->
+  <section id="view-today" hidden>
+    <div class="head"><div><h1>Today</h1><p id="todayDate"></p></div><div class="tools" id="todayTools"></div></div>
+    <div class="dash" id="today"></div>
+  </section>
+
+  <!-- CUSTOMER: MY PROJECT -->
+  <section id="view-home" hidden><div id="home"></div></section>
+
   <!-- DASHBOARD -->
   <section id="view-dash">
     <div class="head">
@@ -538,7 +574,7 @@ dialog#lb{background:#0b1220;width:min(1100px,calc(100vw - 24px));max-width:100v
   <!-- JOBS -->
   <section id="view-jobs" hidden>
     <div class="head">
-      <div><h1>Work to do</h1><p>Update progress, add the next step, and keep each client in the loop.</p></div>
+      <div><h1>Work to do</h1><p id="jobsSub">Update progress, add the next step, and keep each client in the loop.</p></div>
       <div class="tools">
         <input class="in" id="search" placeholder="Search address, task, crew…" style="width:230px">
         <label class="check" style="align-items:center"><input type="checkbox" id="hideDone" style="margin:0"> Hide completed</label>
@@ -591,7 +627,18 @@ dialog#lb{background:#0b1220;width:min(1100px,calc(100vw - 24px));max-width:100v
   <section id="view-settings" hidden>
     <div class="head"><div><h1>Settings</h1><p>Changes save automatically on this device.</p></div></div>
     <form id="settings" class="stack" onsubmit="return false">
-      <div class="panel">
+      <div class="panel" id="viewAs">
+        <div class="panel-h"><h2>View as</h2></div>
+        <p class="sub" style="margin-bottom:16px">See the app as the office, a crew on site, or a homeowner. This is a demo switch, not a login: everything stays on this device.</p>
+        <div class="seg three" id="pSeg"><button type="button" data-p="admin">Admin</button><button type="button" data-p="worker">Worker</button><button type="button" data-p="customer">Customer</button></div>
+        <div class="form" style="margin-top:14px">
+          <label class="f wide" id="pWhoWrap" hidden>Which crew or subcontractor<select class="in" id="pWho"></select></label>
+          <label class="f wide" id="pJobWrap" hidden>Which customer<select class="in" id="pJob"></select></label>
+        </div>
+        <p class="sub" id="pNote" style="margin-top:12px"></p>
+        <div class="tools" style="margin-top:12px"><button class="btn" type="button" id="pGo">Open this view</button></div>
+      </div>
+      <div class="panel" data-admin>
         <div class="panel-h"><h2>Company</h2></div>
         <p class="sub" style="margin-bottom:16px">Shown in the header, footer and sign-off of every client email.</p>
         <div class="form">
@@ -604,7 +651,7 @@ dialog#lb{background:#0b1220;width:min(1100px,calc(100vw - 24px));max-width:100v
           <label class="check wide"><input type="checkbox" name="showCrew"><span>Show crew / subcontractor names in client emails<small>Off by default: clients see the work, not who is assigned.</small></span></label>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" data-admin>
         <div class="panel-h"><h2>Automation</h2></div>
         <p class="sub" style="margin-bottom:16px">Small things the app does for you so the schedule and the client stay in step.</p>
         <div class="form">
@@ -612,7 +659,7 @@ dialog#lb{background:#0b1220;width:min(1100px,calc(100vw - 24px));max-width:100v
           <label class="f wide">Standard checklist for new jobs <span class="hint">(one step per line)</span><textarea class="in" name="template" rows="7"></textarea></label>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" data-admin>
         <div class="panel-h"><h2>Data</h2></div>
         <p class="sub" style="margin-bottom:16px">Everything is stored in this browser. Export a backup to move it to another computer.</p>
         <div class="tools">
@@ -868,7 +915,7 @@ function seedCustomers() {
     const x = info[j.address]; if (!x) return;
     if (!j.phone) j.phone = x[0];
     x[1].forEach(([title, amount, status, d]) => state.quotes.push({id: uid(), jobId: j.id, title, amount, status, date: ymd(addDays(d)), notes: '', fileId: '', fileName: '', fileType: ''}));
-    x[2].forEach(([d, text]) => state.updates.push({id: uid(), jobId: j.id, at: now - d * D - 5 * 36e5, text, photos: []}));
+    x[2].forEach(([d, text]) => state.updates.push({id: uid(), jobId: j.id, at: now - d * D - 5 * 36e5, sentAt: now - d * D - 4 * 36e5, text, photos: []}));
   });
   state.custSeeded = true;
 }
@@ -926,9 +973,33 @@ function seedLog() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Could not save: browser storage is unavailable'); } }
 const job = id => state.jobs.find(j => j.id === id);
+
+/* ---------- personas: who the app is being viewed as ----------
+   A demo switch, not security. PERSONAS says which screens each one gets; isAdmin() / can-style checks sit in both the
+   drawing code (the control is left out) and the handlers (the action is refused). */
+const PERSONAS = {
+  admin: {label: 'Admin', home: 'dash', views: ['dash', 'jobs', 'cust', 'cal', 'log', 'settings']},
+  worker: {label: 'Worker', home: 'today', views: ['today', 'jobs', 'cal']},
+  customer: {label: 'Customer', home: 'home', views: ['home']}};
+const NAV_LABEL = {dash: 'Dashboard', jobs: 'Jobs', cust: 'Customers', cal: 'Calendar', log: 'Sent', settings: 'Settings', today: 'Today', home: 'My project'};
+const crewNames = () => [...new Set(state.jobs.flatMap(j => j.tasks.map(t => t.who)).filter(Boolean))].sort();
+function persona() {
+  const s = state.settings;
+  if (s.persona === 'worker' && crewNames().includes(s.personaWho)) return 'worker';
+  if (s.persona === 'customer' && job(s.personaJobId)) return 'customer';
+  return 'admin';
+}
+const isAdmin = () => persona() === 'admin', isWorker = () => persona() === 'worker';
+const mine = t => !!t && t.who === state.settings.personaWho;
+const myJobs = () => state.jobs.filter(j => !j.archived && j.tasks.some(mine));
+const myAppts = () => { const ids = new Set(myJobs().map(j => j.id)); return state.appts.filter(a => ids.has(a.jobId)); };
+const seenAppts = () => isWorker() ? myAppts() : state.appts;
+const custJob = () => job(state.settings.personaJobId);
+
 const pulse = new Set();
 function setStatus(j, t, status) {
   t.status = status; t.doneAt = status === 'done' ? Date.now() : null; pulse.add(t.id);
+  if (status === 'done' && isWorker()) t.doneBy = state.settings.personaWho; else delete t.doneBy;
   if (status === 'done' && state.settings.autoNext && !j.tasks.some(x => x.status === 'next')) {
     const n = j.tasks.find(x => x.status === 'todo');
     if (n) { n.status = 'next'; pulse.add(n.id); toast(`Next up at ${j.address}: ${n.title}`); }
@@ -957,7 +1028,10 @@ function attention() {
     if (j.tasks.length && !open) out.push({c: '#15803d', t: j.address + ': all work complete', s: 'Archive it to clear the active list', act: 'archive', id: j.id, label: 'Archive'});
     else if (open && !b.next.length) out.push({c: '#f59e0b', t: j.address + ': no next step set', s: 'First open task: ' + b.todo[0].title, act: 'next', id: j.id, label: 'Set next step'});
     if (!j.email) out.push({c: '#94a3b8', t: j.address + ': no client email', s: 'Add one so updates can be sent', act: 'edit', id: j.id, label: 'Add'});
+    const cu = state.updates.filter(u => u.jobId === j.id && u.by && !u.sentAt);
+    if (cu.length) out.push({c: '#0369a1', t: j.address + ': update from the crew', s: `${cu[0].by} posted ${cu.length === 1 ? 'an update' : cu.length + ' updates'}. Send it on to the client`, act: 'cust', id: j.id, label: 'Review'});
   });
+  state.quotes.filter(q => q.answeredAt && !q.ackAt && job(q.jobId)).forEach(q => out.unshift({c: q.status === 'accepted' ? '#15803d' : '#b91c1c', t: `${job(q.jobId).address}: quote ${q.status} by the client`, s: [q.title, money(q.amount)].filter(Boolean).join(' · '), act: 'qans', id: q.id, label: 'Open'}));
   return out;
 }
 
@@ -980,13 +1054,18 @@ function apptRow(a) {
   return `<li data-appt="${a.id}"><div class="dblock"><span>${d.toLocaleDateString(undefined, {month: 'short'}).toUpperCase()}</span><b>${d.getDate()}</b></div>
     <div class="grow"><b class="ellip">${esc(a.title)}</b><span class="sub ellip">${rel}${fmtClock(a.time)} · ${ty[0]}${j ? ' · ' + esc(j.address) : ''}</span></div><i class="tdot" style="background:${ty[1]}"></i></li>`;
 }
-const upcoming = () => state.appts.filter(a => a.date >= ymd(new Date())).sort(byWhen);
+const upcoming = () => seenAppts().filter(a => a.date >= ymd(new Date())).sort(byWhen);
 const none = msg => `<li class="none">${msg}</li>`;
 
 function renderChrome() {
   const s = state.settings;
   document.documentElement.style.setProperty('--brand', s.accent || DEFAULTS.accent);
   $('#brandName').textContent = document.title = s.company || 'Pools & Spa Co.';
+  const p = persona(), chip = $('#pchip');
+  document.body.dataset.persona = p;
+  chip.hidden = p === 'admin';
+  if (p !== 'admin') chip.innerHTML = `<i style="font-style:normal">Viewing as</i><b>${esc(p === 'worker' ? s.personaWho : custJob().client || custJob().address)}</b><u>Switch</u>`;
+  $('#nav').innerHTML = PERSONAS[p].views.map(v => `<button data-view="${v}" class="${v === view ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC[v]}</svg>${p === 'worker' && v === 'jobs' ? 'My jobs' : NAV_LABEL[v]}</button>`).join('');
 }
 
 /* ---------- dashboard ---------- */
@@ -1052,6 +1131,8 @@ $('#view-dash').addEventListener('click', e => {
     if (act === 'matorder' || act === 'matdel') { setMat(state.materials.find(m => m.id === id), act === 'matorder' ? 'ordered' : 'delivered'); return renderDash(); }
     if (act === 'appt') return openAppt(state.appts.find(a => a.id === id));
     if (act === 'mail') return openMail(id);
+    if (act === 'cust') return openCustomer(id);
+    if (act === 'qans') { const qq = state.quotes.find(x => x.id === id); qq.ackAt = Date.now(); save(); return openCustomer(qq.jobId); }
     if (act === 'edit') return openJob(j);
     if (act === 'archive') { j.archived = true; toast(j.address + ' archived'); }
     if (act === 'next') { const n = j.tasks.find(x => x.status === 'todo'); n.status = 'next'; toast('Next up: ' + n.title); }
@@ -1073,7 +1154,16 @@ $('#view-dash').addEventListener('click', e => {
 let popId = null;
 const openJobs = new Set();
 const CAL_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+function taskRowRO(t) {
+  const ap = state.appts.find(a => a.taskId === t.id), done = t.status === 'done', me = mine(t);
+  const label = me ? (done ? 'Mark as not done' : 'Mark as done') : 'Assigned to another crew';
+  return `<li class="step ${t.status} ro${me ? ' mine' : ''}" data-task="${t.id}">
+    <button class="tick${pulse.has(t.id) ? ' pulse' : ''}" data-act="tick" aria-pressed="${done}" aria-label="${label}" title="${label}"${me ? '' : ' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <div class="s-main"><span class="s-title">${esc(t.title)}</span></div><span></span>
+    <div class="s-meta">${done ? '' : `<span class="st ${t.status}" style="cursor:default">${LABEL[t.status]}</span>`}<span class="s-who grow">${me ? 'You' : esc(t.who || 'Not assigned')}</span>${ap ? `<span class="sch on" style="cursor:default">${CAL_IC}${fromYmd(ap.date).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</span>` : ''}</div></li>`;
+}
 function taskRow(t) {
+  if (!isAdmin()) return taskRowRO(t);
   const fresh = !t.notified && t.status !== 'done', ap = state.appts.find(a => a.taskId === t.id), done = t.status === 'done';
   const flag = done ? '' : t.status === 'next' ? '<button class="st next" data-act="unnext" title="Tap to remove the Next up flag">Next up</button>' : '<button class="st todo" data-act="next" title="Tap to flag this as the next step">Make next</button>';
   return `<li class="step ${t.status}${t.id === popId ? ' pop' : ''}" data-task="${t.id}">
@@ -1085,8 +1175,10 @@ function taskRow(t) {
 }
 function jobCard(j, i) {
   const total = j.tasks.length, done = j.tasks.filter(t => t.status === 'done').length, pct = total ? Math.round(done / total * 100) : 0;
-  const fresh = j.tasks.filter(t => !t.notified && t.status !== 'done').length;
-  const who = [j.client, j.email].filter(Boolean).map(esc).join(' · ');
+  const adm = isAdmin(), fresh = adm ? j.tasks.filter(t => !t.notified && t.status !== 'done').length : 0;
+  const who = adm ? [j.client, j.email].filter(Boolean).map(esc).join(' · ') : esc(j.client || '');
+  const actions = adm ? `<button class="btn ghost sm" data-act="cust">Customer</button><button class="btn ghost sm" data-act="edit">Edit job</button><button class="btn sm" data-act="mail">Email update${fresh ? `<span class="dot">${fresh} new</span>` : ''}</button>`
+    : `<a class="btn ghost sm" href="${mapUrl(j.address)}" target="_blank" rel="noopener">Directions</a>${j.phone ? `<a class="btn ghost sm" href="tel:${digits(j.phone)}">Call ${esc(firstName(j) || 'client')}</a>` : ''}<button class="btn sm" data-act="post">Post update</button>`;
   const hide = state.settings.hideDone && done, rows = j.tasks.filter(t => !hide || t.status !== 'done' || t.id === popId || pulse.has(t.id));
   const nx = j.tasks.find(t => t.status === 'next') || j.tasks.find(t => t.status === 'todo');
   const open = openJobs.has(j.id) || !!$('#search').value.trim();
@@ -1098,28 +1190,31 @@ function jobCard(j, i) {
     </button>
     <div class="prog">${bar('j' + j.id, pct)}<span>${done} of ${total} complete</span></div>
     <div class="body"><div>
-    <div class="card-actions"><button class="btn ghost sm" data-act="cust">Customer</button><button class="btn ghost sm" data-act="edit">Edit job</button><button class="btn sm" data-act="mail">Email update${fresh ? `<span class="dot">${fresh} new</span>` : ''}</button></div>
+    <div class="card-actions">${actions}</div>
     ${strip(j)}
     ${cardTabs(j)}
     ${(jobTab.get(j.id) || 'steps') === 'steps' ? `<div class="tabpane"><ul class="tasks">${hide ? `<li class="hid">${done} completed ${done === 1 ? 'task' : 'tasks'} hidden</li>` : ''}${rows.map(taskRow).join('') || (hide ? '' : '<li class="empty">No work scheduled yet.</li>')}</ul>
-    <form class="add">
+    ${adm ? `<form class="add">
       <input class="in t-new" name="title" placeholder="Type the next step here…" required>
       <input class="in" name="who" placeholder="Who?" list="crews">
       <button class="btn">Add</button>
       <label class="check"><input type="checkbox" name="notify"${state.settings.autoEmail ? ' checked' : ''}> Email the client about this</label>
-    </form></div>` : jobTab.get(j.id) === 'mats' ? matsPane(j) : notesPane(j)}
+    </form>` : ''}</div>` : jobTab.get(j.id) === 'mats' ? matsPane(j) : notesPane(j)}
     </div></div>
   </article>`;
 }
 const jobsEl = $('#jobs');
 function renderJobs() {
   const q = $('#search').value.trim().toLowerCase(), arch = $('#show').value === 'archived';
-  const list = state.jobs.filter(j => !!j.archived === arch).filter(j => !q ||
+  const adm = isAdmin();
+  $('#show').hidden = !adm;
+  $('#jobsSub').textContent = adm ? 'Update progress, add the next step, and keep each client in the loop.' : 'Jobs with a step assigned to you. Tick your steps as you finish them.';
+  const list = (adm ? state.jobs.filter(j => !!j.archived === arch) : myJobs()).filter(j => !q ||
     [j.address, j.client, j.email, j.phone, ...j.tasks.flatMap(t => [t.title, t.who]), ...(j.notesList || []).map(n => n.text), ...state.materials.filter(m => m.jobId === j.id).map(m => m.name + ' ' + m.supplier)].join(' ').toLowerCase().includes(q));
   const crews = [...new Set(state.jobs.flatMap(j => j.tasks.map(t => t.who)).filter(Boolean))].sort();
   jobsEl.classList.toggle('enter', entering);
   jobsEl.innerHTML = `<datalist id="crews">${crews.map(c => `<option value="${esc(c)}">`).join('')}</datalist>` +
-    (list.map(jobCard).join('') || `<div class="blank">${q ? 'No jobs match your search.' : arch ? 'No archived jobs.' : 'No active jobs yet. Click “New job” to add one.'}</div>`);
+    (list.map(jobCard).join('') || `<div class="blank">${q ? 'No jobs match your search.' : !adm ? 'No jobs have a step assigned to you right now.' : arch ? 'No archived jobs.' : 'No active jobs yet. Click “New job” to add one.'}</div>`);
   growBars(jobsEl); popId = null; pulse.clear();
   $('#hideDone').checked = !!state.settings.hideDone; syncExp();
 }
@@ -1132,7 +1227,7 @@ $('#expAll').onclick = () => {
 $('#search').oninput = renderJobs; $('#show').onchange = renderJobs;
 $('#hideDone').onchange = e => { state.settings.hideDone = e.target.checked; save(); renderJobs(); };
 jobsEl.addEventListener('change', e => {
-  const f = e.target.dataset.f; if (!f) return;
+  const f = e.target.dataset.f; if (!f || !isAdmin()) return;
   const j = job(e.target.closest('[data-job]').dataset.job), t = j.tasks.find(t => t.id === e.target.closest('[data-task]').dataset.task);
   if (f === 'status') { setStatus(j, t, e.target.value); renderJobs(); } else { t[f] = e.target.value.trim(); save(); }
 });
@@ -1142,6 +1237,11 @@ jobsEl.addEventListener('click', e => {
   if (act === 'toggle') {
     const c = e.target.closest('.card'), o = c.classList.toggle('open');
     openJobs[o ? 'add' : 'delete'](j.id); c.querySelector('.card-h').setAttribute('aria-expanded', o); return syncExp();
+  }
+  if (!isAdmin()) {   // a worker may tick their own steps and nothing else here
+    const t = act === 'tick' && isWorker() && j.tasks.find(t => t.id === e.target.closest('[data-task]').dataset.task);
+    if (t && mine(t)) { setStatus(j, t, t.status === 'done' ? 'todo' : 'done'); renderJobs(); }
+    return;
   }
   if (act === 'edit') openJob(j);
   if (act === 'cust') openCustomer(j.id);
@@ -1165,7 +1265,7 @@ jobsEl.addEventListener('click', e => {
 jobsEl.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, j = job(f.closest('[data-job]').dataset.job), title = f.title.value.trim(), notify = f.notify.checked;
-  if (!title) return;
+  if (!title || !isAdmin()) return;
   const t = {id: uid(), title, who: f.who.value.trim(), status: 'todo', createdAt: Date.now(), doneAt: null, notified: false};
   j.tasks.push(t); popId = t.id; state.settings.autoEmail = notify;
   save(); renderJobs();
@@ -1175,6 +1275,7 @@ jobsEl.addEventListener('submit', e => {
 /* ---------- job dialog ---------- */
 let editing = null, newFromCust = false;
 function openJob(j, fromCust) {
+  if (!isAdmin()) return;
   editing = j || null; newFromCust = !j && !!fromCust;
   const f = $('#jobForm');
   $('#jobDlgTitle').textContent = j ? (view === 'cust' ? 'Edit customer' : 'Edit job') : newFromCust ? 'New customer' : 'New job';
@@ -1217,8 +1318,9 @@ let calSel = null;
 function renderCal(dir) {
   const first = new Date(cal.y, cal.m, 1), start = first.getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
   const cells = Math.ceil((start + days) / 7) * 7, today = ymd(new Date()), by = {};
-  state.appts.forEach(a => (by[a.date] = by[a.date] || []).push(a));
-  const mby = {}; state.materials.filter(m => m.needBy && m.status !== 'delivered' && job(m.jobId)).forEach(m => (mby[m.needBy] = mby[m.needBy] || []).push(m));
+  const adm = isAdmin(), mineIds = new Set(myJobs().map(j => j.id));
+  seenAppts().forEach(a => (by[a.date] = by[a.date] || []).push(a));
+  const mby = {}; state.materials.filter(m => m.needBy && m.status !== 'delivered' && job(m.jobId) && (adm || mineIds.has(m.jobId))).forEach(m => (mby[m.needBy] = mby[m.needBy] || []).push(m));
   let h = '';
   for (let i = 0; i < cells; i++) {
     const d = new Date(cal.y, cal.m, i - start + 1), k = ymd(d), list = (by[k] || []).sort(byWhen), ml = mby[k] || [], room = Math.max(0, 3 - list.length);
@@ -1234,8 +1336,8 @@ function renderCal(dir) {
   const day = calSel && isPhone();
   $('#agendaTitle').textContent = day ? fromYmd(calSel).toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'}) : 'Upcoming';
   $('#agendaAll').hidden = !day;
-  $('#agenda').innerHTML = day ? ((by[calSel] || []).sort(byWhen).map(apptRow).join('') + (mby[calSel] || []).map(matAgendaRow).join('') || none('Nothing scheduled this day.')) + `<li class="none" style="padding:8px"><button class="btn" data-add="${calSel}" style="width:100%">+ Add appointment</button></li>`
-    : [...upcoming().map(a => [a.date + (a.time || ''), apptRow(a)]), ...matsDue().filter(m => m.needBy >= ymd(new Date())).map(m => [m.needBy + '~', matAgendaRow(m)])]
+  $('#agenda').innerHTML = day ? ((by[calSel] || []).sort(byWhen).map(apptRow).join('') + (mby[calSel] || []).map(matAgendaRow).join('') || none('Nothing scheduled this day.')) + (adm ? `<li class="none" style="padding:8px"><button class="btn" data-add="${calSel}" style="width:100%">+ Add appointment</button></li>` : '')
+    : [...upcoming().map(a => [a.date + (a.time || ''), apptRow(a)]), ...matsDue().filter(m => m.needBy >= ymd(new Date()) && (adm || mineIds.has(m.jobId))).map(m => [m.needBy + '~', matAgendaRow(m)])]
       .sort((a, b) => a[0].localeCompare(b[0])).slice(0, 10).map(x => x[1]).join('') || none('Nothing scheduled.');
 }
 const calMove = n => { const d = new Date(cal.y, cal.m + n, 1); cal.y = d.getFullYear(); cal.m = d.getMonth(); renderCal(n); };
@@ -1244,6 +1346,13 @@ $('#calToday').onclick = () => { const n = new Date(); cal.y = n.getFullYear(); 
 $('#view-cal').addEventListener('click', e => {
   const a = e.target.closest('[data-appt]'), d = e.target.closest('[data-date]');
   const add = e.target.closest('[data-add]'), mt = e.target.closest('[data-mat]');
+  if (!isAdmin()) {   // read-only: a visit or a delivery opens its job; on a phone a day shows its agenda
+    const ap = a && state.appts.find(x => x.id === a.dataset.appt), m = mt && state.materials.find(x => x.id === mt.dataset.mat), jid = (ap || m || {}).jobId;
+    if (e.target.closest('#agendaAll')) { calSel = null; return renderCal(); }
+    if (jid && (!isPhone() || !e.target.closest('.chip'))) { show('jobs'); return flashJob(jid); }
+    if (d && isPhone()) { calSel = d.dataset.date; renderCal(); $('#agendaPanel').scrollIntoView({behavior: 'smooth', block: 'nearest'}); }
+    return;
+  }
   if (mt && (!isPhone() || !mt.matches('.chip'))) return openMat(state.materials.find(m => m.id === mt.dataset.mat));
   if (e.target.closest('#agendaAll')) { calSel = null; return renderCal(); }
   if (add) return openAppt(null, add.dataset.add);
@@ -1253,6 +1362,7 @@ $('#view-cal').addEventListener('click', e => {
 
 let editingAppt = null, apptTask = '';
 function openAppt(a, date, link) {
+  if (!isAdmin()) return;
   editingAppt = a || null; apptTask = a?.taskId || link?.taskId || '';
   const f = $('#apptForm');
   f.type.innerHTML = Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('');
@@ -1339,6 +1449,7 @@ function mailState(sent) {
   $('#mailTitle').textContent = sent ? (shown && shown.kind === 'text' ? 'Text sent' : 'Email sent') : 'Email update to client';
 }
 function openMail(id) {
+  if (!isAdmin()) return;
   mailJob = job(id);
   const b = buckets(mailJob), btn = $('#mSend');
   $('#mRcpt').textContent = [mailJob.client, mailJob.address].filter(Boolean).join(' · ');
@@ -1469,6 +1580,7 @@ function lastContact(j) {
 
 let custId = null;
 function openCustomer(id) {
+  if (!isAdmin()) return;
   custId = id;
   try { history.pushState({cust: id}, ''); } catch (e) {}
   if (view !== 'cust') show('cust'); else { renderCust(); scrollTo(0, 0); }
@@ -1508,11 +1620,11 @@ function qRow(q) {
     <div class="qr"><b>${money(q.amount)}</b><span class="st ${st[1]}">${st[0]}</span></div></li>`;
 }
 function updCard(u, i) {
-  const n = u.photos.length;
-  return `<article class="upd" style="animation-delay:${entering ? i * 60 : 0}ms"><div class="upd-h"><b>${fmtDay(u.at)}</b><span class="sub">${new Date(u.at).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}</span>${u.sentAt ? `<span class="sentmark">Sent ${ago(u.sentAt)}</span>` : ''}<button class="x" data-updel="${u.id}" title="Delete update" aria-label="Delete update">×</button></div>
+  const n = u.photos.length, adm = isAdmin();
+  return `<article class="upd" style="animation-delay:${entering ? i * 60 : 0}ms"><div class="upd-h"><b>${fmtDay(u.at)}</b><span class="sub">${new Date(u.at).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}</span>${adm && u.by ? `<span class="pill">From ${esc(u.by)}</span>` : ''}${adm && u.sentAt ? `<span class="sentmark">Sent ${ago(u.sentAt)}</span>` : ''}${adm ? `<button class="x" data-updel="${u.id}" title="Delete update" aria-label="Delete update">×</button>` : ''}</div>
     <p>${esc(u.text)}</p>
     ${n ? `<div class="pgrid">${u.photos.map((id, k) => `<button class="ph" data-photo="${u.id}:${k}" aria-label="Open photo ${k + 1}"><img data-file="${id}:t" alt=""></button>`).join('')}</div>` : ''}
-    <div class="upd-f"><button class="btn sm" data-ushare="${u.id}">${svg('share')}Send to client${n ? ` (${n} photo${n > 1 ? 's' : ''})` : ''}</button></div></article>`;
+    ${adm ? `<div class="upd-f"><button class="btn sm" data-ushare="${u.id}">${svg('share')}Send to client${n ? ` (${n} photo${n > 1 ? 's' : ''})` : ''}</button></div>` : ''}</article>`;
 }
 function renderCustDetail() {
   $('#custList').hidden = true;
@@ -1614,6 +1726,7 @@ function tplBody(k, j) {
   }[k];
 }
 function openMsg(id, mode, tpl, body, opts) {
+  if (!isAdmin()) return;
   const j = job(id); opts = opts || {};
   msg = {id, mode: mode === 'email' ? 'email' : 'text', tpl: tpl || (body ? '' : 'progress'), photos: opts.photos || [], attach: opts.attach || '', updId: opts.updId || '', quoteId: opts.quoteId || '', crew: !!opts.crew};
   $('#msgTitle').textContent = msg.crew ? 'Send job sheet to the crew' : 'Message ' + (j.client || j.address);
@@ -1665,9 +1778,10 @@ function shareUpdate(u) {
 }
 
 /* ---------- post an update ---------- */
-let picked = [];
-function openUpd() {
-  const j = job(custId); picked.forEach(p => URL.revokeObjectURL(p.url)); picked = [];
+let picked = [], updJob = null;
+function openUpd(jobId) {
+  const j = job(jobId || custId); if (!j || (!isAdmin() && !(isWorker() && myJobs().includes(j)))) return;
+  updJob = j.id; picked.forEach(p => URL.revokeObjectURL(p.url)); picked = [];
   $('#updForm').reset(); $('#updFor').textContent = (j.client || 'Customer') + ' · ' + j.address; drawPicks();
   const b = $('#updSave'); b.disabled = false; b.classList.remove('loading'); b.textContent = 'Post update';
   $('#updDlg').showModal();
@@ -1681,15 +1795,18 @@ $('#updForm').onsubmit = async e => {
   b.disabled = true; b.classList.add('loading'); b.textContent = picked.length ? 'Saving photos' : 'Posting';
   try {
     const photos = []; for (const p of picked) photos.push(await savePhoto(p.file));
-    state.updates.push({id: uid(), jobId: custId, at: Date.now(), text, photos}); save();
+    const u = {id: uid(), jobId: updJob, at: Date.now(), text, photos}, w = isWorker();
+    if (w) u.by = state.settings.personaWho;
+    state.updates.push(u); save();
     picked.forEach(p => URL.revokeObjectURL(p.url)); picked = [];
-    closeDlg($('#updDlg')); renderCust(); toast('Update posted. Tap “Send to client” to share it.');
+    closeDlg($('#updDlg')); refresh(); toast(w ? 'Update posted. The office will pass it on to the client.' : 'Update posted. Tap “Send to client” to share it.');
   } catch (err) { toast('Could not save the photos: ' + (err.message || err)); b.disabled = false; b.classList.remove('loading'); b.textContent = 'Post update'; }
 };
 
 /* ---------- quotes ---------- */
 let editQ = null, qFile = null, qRemove = false, qShareFile = null;
 function openQuote(q) {
+  if (!isAdmin()) return;
   editQ = q || null; qFile = null; qRemove = false; qShareFile = null;
   const f = $('#quoteForm');
   $('#quoteTitle').textContent = q ? 'Quote' : 'New quote';
@@ -1753,7 +1870,8 @@ function needText(m) {
 function matRow(m) {
   const t = m.taskId && job(m.jobId)?.tasks.find(x => x.id === m.taskId);
   return `<div class="mat" data-mat="${m.id}"><b class="ellip">${esc(m.name)}${m.qty ? ` <span class="sub" style="font-weight:400">· ${esc(m.qty)}</span>` : ''}</b>
-    <button class="mst ${m.status}${pulse.has(m.id) ? ' pulse' : ''}" data-mnext="${m.id}" title="Tap to change">${MST[m.status]}</button>
+    ${isAdmin() ? `<button class="mst ${m.status}${pulse.has(m.id) ? ' pulse' : ''}" data-mnext="${m.id}" title="Tap to change">${MST[m.status]}</button>`
+      : m.status === 'ordered' ? `<button class="mst ordered" data-msite="${m.id}" title="Tap when it has arrived">Mark on site</button>` : `<span class="mst ${m.status}${pulse.has(m.id) ? ' pulse' : ''}" style="cursor:default">${MST[m.status]}</span>`}
     <span class="sub">${needText(m)}${m.supplier ? ' · ' + esc(m.supplier) : ''}${t ? ' · for ' + esc(t.title.toLowerCase()) : ''}</span></div>`;
 }
 function matAgendaRow(m) {
@@ -1762,7 +1880,7 @@ function matAgendaRow(m) {
     <div class="grow"><b class="ellip">${esc(m.name)}</b><span class="sub ellip">${MST[m.status]} · ${esc(j ? j.address : '')}${m.supplier ? ' · ' + esc(m.supplier) : ''}</span></div><span class="mst ${m.status}" style="pointer-events:none">${m.status === 'order' ? 'Order' : 'Arriving'}</span></li>`;
 }
 function noteRow(n) {
-  return `<div class="nrow" data-note="${n.id}"><span class="ntag ${n.kind}">${n.kind === 'req' ? 'Customer wants' : 'Crew'}</span><span class="grow">${n.important ? '<b class="imp">Important: </b>' : ''}${esc(n.text)}</span></div>`;
+  return `<div class="nrow" data-note="${n.id}"><span class="ntag ${n.kind}">${n.kind === 'req' ? 'Customer wants' : 'Crew'}</span><span class="grow">${n.important ? '<b class="imp">Important: </b>' : ''}${esc(n.text)}${n.by ? ` <span class="sub">· from ${esc(n.by)}</span>` : ''}</span></div>`;
 }
 function strip(j) {
   const imp = (j.notesList || []).filter(n => n.important);
@@ -1777,11 +1895,14 @@ function cardTabs(j) {
 }
 function matsPane(j) {
   const ms = state.materials.filter(m => m.jobId === j.id).sort(matSort);
+  if (!isAdmin()) return `<div class="tabpane">${ms.map(matRow).join('') || '<div class="empty">No materials listed for this job.</div>'}</div>`;
   return `<div class="tabpane">${ms.map(matRow).join('') || '<div class="empty">No materials yet. Add anything that has to be ordered for this job.</div>'}
     <div class="tabadd"><button class="btn sm" data-act="addmat">+ Add material</button></div></div>`;
 }
 function notesPane(j) {
   const ns = [...(j.notesList || [])].sort((a, b) => b.important - a.important || (a.kind === 'crew' ? -1 : 1));
+  if (!isAdmin()) return `<div class="tabpane">${ns.map(noteRow).join('') || '<div class="empty">No requirements or crew instructions yet.</div>'}
+    <div class="tabadd"><button class="btn sm" data-act="addcrew">+ Note for the crew</button></div></div>`;
   return `<div class="tabpane">${ns.map(noteRow).join('') || '<div class="empty">No requirements or crew instructions yet.</div>'}
     <div class="tabadd"><button class="btn sm" data-act="addreq">+ Customer wants</button><button class="btn ghost sm" data-act="addcrew">+ Crew instruction</button>${ns.length ? `<button class="btn ghost sm" data-act="crew">${svg('share')}Send to crew</button>` : ''}</div></div>`;
 }
@@ -1793,12 +1914,22 @@ function setMat(m, status, quiet) {
   pulse.add(m.id); save();
   if (!quiet) toast(`${m.name}: ${MST[status].toLowerCase()}`, () => { Object.assign(m, prev); save(); refresh(); });
 }
-function advanceMat(id) { const m = state.materials.find(x => x.id === id); setMat(m, MNEXT[m.status]); refresh(); }
+function advanceMat(id) { if (!isAdmin()) return; const m = state.materials.find(x => x.id === id); setMat(m, MNEXT[m.status]); refresh(); }
+/* the one material change a worker can make: an ordered item on one of their jobs has arrived */
+function markOnSite(id) {
+  const m = state.materials.find(x => x.id === id);
+  if (!m || m.status !== 'ordered' || !(isAdmin() || (isWorker() && myJobs().some(j => j.id === m.jobId)))) return;
+  setMat(m, 'delivered'); refresh();
+}
 
 jobsEl.addEventListener('click', e => {
   const card = e.target.closest('[data-job]'); if (!card) return;
   const j = job(card.dataset.job), act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'tab') { jobTab.set(j.id, e.target.closest('[data-tab]').dataset.tab); return renderJobs(); }
+  if (act === 'post') return openUpd(j.id);
+  const ms = e.target.closest('[data-msite]');
+  if (ms) return markOnSite(ms.dataset.msite);
+  if (!isAdmin()) { if (act === 'addcrew') openNote(j.id, null, 'crew'); return; }
   if (act === 'addmat') return openMat(null, j.id);
   if (act === 'addreq' || act === 'addcrew') return openNote(j.id, null, act === 'addreq' ? 'req' : 'crew');
   if (act === 'crew') return sendCrew(j);
@@ -1813,6 +1944,9 @@ let noteEdit = {jobId: null, note: null, kind: 'req'};
 const NOTE_PH = {req: 'Plaster colour: Pebble Tec Midnight Blue', crew: 'Gate code 1234. Dogs in the backyard, keep the gate shut.'};
 function openNote(jobId, noteId, kind) {
   const j = job(jobId), n = noteId ? (j.notesList || []).find(x => x.id === noteId) : null, f = $('#noteForm');
+  const w = !isAdmin();   // a worker can add a note for the crew; nothing else
+  if (w && !(isWorker() && !noteId && kind === 'crew' && myJobs().includes(j))) return;
+  $('#noteSeg').hidden = w;
   noteEdit = {jobId, note: n, kind: n ? n.kind : kind || 'req'};
   f.text.value = n ? n.text : ''; f.important.checked = !!n?.important;
   $('#noteFor').textContent = (j.client ? j.client + ' · ' : '') + j.address;
@@ -1829,6 +1963,7 @@ $('#noteForm').onsubmit = e => {
   const j = job(noteEdit.jobId), f = e.target, d = {kind: noteEdit.kind, text: f.text.value.trim(), important: f.important.checked};
   if (!d.text) return;
   j.notesList = j.notesList || [];
+  if (isWorker()) { d.kind = 'crew'; d.by = state.settings.personaWho; }
   if (noteEdit.note) Object.assign(noteEdit.note, d); else j.notesList.push({id: uid(), ...d});
   if (view === 'jobs') jobTab.set(j.id, 'notes');
   save(); closeDlg($('#noteDlg')); refresh(); toast('Saved');
@@ -1847,7 +1982,7 @@ function stepAppt(taskId) {
   return state.appts.filter(a => a.taskId === taskId || (j && a.jobId === j.id && a.title.trim().toLowerCase() === name)).sort(byWhen)[0] || null;
 }
 function openMat(m, jobId) {
-  const j = job(m ? m.jobId : jobId); if (!j) return;
+  const j = job(m ? m.jobId : jobId); if (!j || !isAdmin()) return;
   matEdit = {jobId: j.id, mat: m || null};
   const f = $('#matForm');
   $('#matTitle').textContent = m ? 'Material' : 'Add material';
@@ -1932,9 +2067,38 @@ $('#log').addEventListener('click', e => { const r = e.target.closest('[data-log
 
 function renderSettings() {
   for (const el of $('#settings').elements) if (el.name) el.type === 'checkbox' ? el.checked = !!state.settings[el.name] : el.value = state.settings[el.name] ?? '';
+  const p = persona(), s = state.settings;
+  document.querySelectorAll('#settings [data-admin]').forEach(el => el.hidden = p !== 'admin');
+  $('#pSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  $('#pWhoWrap').hidden = p !== 'worker'; $('#pJobWrap').hidden = p !== 'customer';
+  $('#pWho').innerHTML = crewNames().map(c => `<option${c === s.personaWho ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  $('#pJob').innerHTML = state.jobs.map(j => `<option value="${j.id}"${j.id === s.personaJobId ? ' selected' : ''}>${esc((j.client || 'No name') + ' · ' + j.address)}</option>`).join('');
+  $('#pNote').textContent = {admin: 'Admin sees every job, customer, message and setting.',
+    worker: 'A worker sees only the jobs with a step assigned to them. They can tick their own steps, mark a delivery as on site, leave a note for the crew and post an update for the office. No quotes, emails or settings.',
+    customer: 'A customer sees one page about their own project: progress, visits, the updates you have sent them and their quotes. No internal notes, materials or other clients.'}[p];
+  $('#pGo').hidden = p === 'admin';
+  $('#pGo').textContent = p === 'worker' ? 'Open the worker view' : 'Open the customer view';
 }
+function setPersona(p, who, jobId) {
+  const s = state.settings;
+  if (p === 'worker') {
+    const open = c => state.jobs.filter(j => !j.archived).flatMap(j => j.tasks).filter(t => t.who === c && t.status !== 'done').length;
+    const crews = crewNames(); if (!crews.length) return toast('Assign a step to a crew first: there is nobody to view as yet.');
+    s.personaWho = who || (crews.includes(s.personaWho) ? s.personaWho : [...crews].sort((a, b) => open(b) - open(a))[0]);
+  }
+  if (p === 'customer') {
+    if (!state.jobs.length) return toast('Add a job first: there is no customer to view as yet.');
+    s.personaJobId = jobId || (job(s.personaJobId) ? s.personaJobId : (state.jobs.find(j => !j.archived) || state.jobs[0]).id);
+  }
+  s.persona = p; custId = null; openJobs.clear(); calSel = null; save(); renderChrome(); renderSettings();
+}
+$('#pSeg').onclick = e => { const b = e.target.closest('[data-p]'); if (b) setPersona(b.dataset.p); };
+$('#pWho').onchange = e => setPersona('worker', e.target.value);
+$('#pJob').onchange = e => setPersona('customer', null, e.target.value);
+$('#pGo').onclick = () => show(PERSONAS[persona()].home);
+$('#pchip').onclick = () => show('settings');
 $('#settings').addEventListener('input', e => {
-  const el = e.target; if (!el.name) return;
+  const el = e.target; if (!el.name || !isAdmin()) return;
   state.settings[el.name] = el.type === 'checkbox' ? el.checked : el.name === 'template' ? el.value : el.value.trim();
   save(); renderChrome();
 });
@@ -1986,10 +2150,104 @@ $('#resetBtn').onclick = () => {
   Object.assign(state, seed(), {log: [], quotes: [], updates: [], materials: []}); seedCustomers(); seedSite(); seedLog(); DB.clear().catch(() => {}); urlCache.clear(); custId = null; save(); toast('Sample data restored');
 };
 
+/* ---------- worker: today ---------- */
+function renderToday() {
+  const s = state.settings, jobs = myJobs(), ids = new Set(jobs.map(j => j.id)), today = ymd(new Date());
+  $('#todayDate').textContent = new Date().toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'}) + ' · ' + s.personaWho;
+  $('#todayTools').innerHTML = s.phone ? `<a class="btn ghost" href="tel:${digits(s.phone)}">${svg('phone')}Call the office</a>` : '';
+  const steps = jobs.map(j => { const o = j.tasks.filter(t => mine(t) && t.status !== 'done'), t = o.find(t => t.status === 'next') || o[0]; return t && [j, t, o.length]; }).filter(Boolean)
+    .sort((a, b) => (b[1].status === 'next') - (a[1].status === 'next'));
+  const stepRows = steps.map(([j, t, n]) => `<li class="tstep" data-go="${j.id}"><button class="tick${pulse.has(t.id) ? ' pulse' : ''}" data-tdone="${j.id}:${t.id}" aria-label="Mark as done" title="Mark as done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <div class="grow"><b class="ellip">${esc(t.title)}</b><span class="sub ellip">${esc(j.address)}${n > 1 ? ` · ${n - 1} more after this` : ''}</span></div><span class="st ${t.status}" style="cursor:default">${LABEL[t.status]}</span></li>`).join('')
+    || none(jobs.length ? 'All your steps are done. Nice work.' : 'No steps are assigned to you right now.');
+  const visits = upcoming().slice(0, 5);
+  const notes = jobs.map(j => { const imp = (j.notesList || []).filter(n => n.important); return imp.length ? `<div class="strip">${svg('alert')}<div class="grow"><b>${esc(j.address)}</b><ul>${imp.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div></div>` : ''; }).join('');
+  const mats = matsDue().filter(m => ids.has(m.jobId));
+  const matRows = mats.slice(0, 6).map(m => `<li data-go="${m.jobId}"><div class="grow"><b class="ellip">${esc(m.name)}${m.qty ? ` <span class="sub" style="font-weight:400">· ${esc(m.qty)}</span>` : ''}</b><span class="sub ellip">${esc(job(m.jobId).address)} · ${needText(m)}</span></div>${m.status === 'ordered' ? `<button class="mst ordered" data-msite="${m.id}">Mark on site</button>` : `<span class="mst order" style="cursor:default">Not ordered yet</span>`}</li>`).join('') || none('Nothing on its way.');
+  const d = $('#today');
+  d.innerHTML = `<div class="col enter-col">
+      <div class="panel" style="--i:1"><div class="panel-h"><h2>My next steps</h2><a data-view="jobs">My jobs</a></div><ul class="list">${stepRows}</ul></div>
+      ${notes ? `<div class="panel" style="--i:3"><div class="panel-h"><h2>Before you start</h2></div>${notes}</div>` : ''}
+    </div><div class="col enter-col">
+      <div class="panel" style="--i:2"><div class="panel-h"><h2>${visits.some(a => a.date === today) ? 'Today and coming up' : 'Coming up'}</h2><a data-view="cal">Calendar</a></div><ul class="list">${visits.map(apptRow).join('') || none('Nothing scheduled on your jobs.')}</ul></div>
+      <div class="panel" style="--i:4"><div class="panel-h"><h2>Materials arriving</h2></div><ul class="list">${matRows}</ul></div>
+    </div>`;
+  d.querySelectorAll('.enter-col').forEach(el => el.classList.toggle('enter', entering));
+  pulse.clear();
+}
+$('#view-today').addEventListener('click', e => {
+  const q = s => e.target.closest(s);
+  if (!isWorker() || q('a[href]')) return;
+  if (q('[data-view]')) return show(q('[data-view]').dataset.view);
+  if (q('[data-msite]')) return markOnSite(q('[data-msite]').dataset.msite);
+  if (q('[data-tdone]')) {
+    const [jid, tid] = q('[data-tdone]').dataset.tdone.split(':'), j = job(jid), t = j && j.tasks.find(x => x.id === tid);
+    if (!t || !mine(t)) return;
+    setStatus(j, t, 'done'); renderToday();
+    return toast(`Done: ${t.title}`, () => { setStatus(j, t, 'todo'); renderToday(); });
+  }
+  const ap = q('[data-appt]') && state.appts.find(a => a.id === q('[data-appt]').dataset.appt), id = ap ? ap.jobId : q('[data-go]')?.dataset.go;
+  if (id) { show('jobs'); flashJob(id); }
+});
+
+/* ---------- customer: my project ---------- */
+function renderHome() {
+  const j = custJob(), s = state.settings, b = buckets(j), total = j.tasks.length, pct = total ? Math.round(b.done.length / total * 100) : 0;
+  const today = ymd(new Date()), visits = state.appts.filter(a => a.jobId === j.id && a.date >= today).sort(byWhen).slice(0, 4);
+  const ups = state.updates.filter(u => u.jobId === j.id && u.sentAt).sort((a, b) => b.at - a.at);
+  const quotes = state.quotes.filter(q => q.jobId === j.id && q.status !== 'draft').sort((a, b) => b.date.localeCompare(a.date));
+  const row = t => `<div class="hstep ${t.status}"><span class="st ${t.status}" style="cursor:default">${t.status === 'done' ? '✓' : LABEL[t.status]}</span><b class="grow">${esc(t.title)}</b>${s.showCrew && t.who ? `<span class="sub">${esc(t.who)}</span>` : t.status === 'done' && t.doneAt ? `<span class="sub">${fmtDay(t.doneAt)}</span>` : ''}</div>`;
+  const group = (title, list) => list.length ? `<div class="hgroup">${title}</div>${list.map(row).join('')}` : '';
+  const vRow = a => { const d = fromYmd(a.date), ty = TYPES[a.type] || TYPES.visit; return `<li><div class="dblock"><span>${d.toLocaleDateString(undefined, {month: 'short'}).toUpperCase()}</span><b>${d.getDate()}</b></div><div class="grow"><b class="ellip">${esc(a.title)}</b><span class="sub ellip">${a.date === today ? 'Today · ' : ''}${fmtClock(a.time)} · ${ty[0]}</span></div><i class="tdot" style="background:${ty[1]}"></i></li>`; };
+  const qRowC = q => { const st = QST[q.status] || QST.sent; return `<li><div class="qic${q.fileId ? ' has' : ''}">${svg(q.fileId ? 'clip' : 'file')}</div><div class="grow"><b class="ellip">${esc(q.title)}</b><span class="sub ellip">${fromYmd(q.date).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'})}${q.fileId ? ` · <a data-qfile="${q.id}" style="color:var(--brand);font-weight:600;cursor:pointer">View the quote</a>` : ''}</span></div><div class="qr"><b>${money(q.amount)}</b><span class="st ${st[1]}" style="cursor:default">${q.status === 'sent' ? 'Awaiting your answer' : st[0]}</span></div></li>${q.status === 'sent' ? `<li class="none" style="padding:0 8px"><div class="qbtns grow"><button class="btn" data-qans="${q.id}:accepted">Accept</button><button class="btn ghost" data-qans="${q.id}:declined">Decline</button></div></li>` : ''}`; };
+  const who = s.senderName || s.company, box = $('#home');
+  box.innerHTML = `<div class="panel hero" style="animation:rise .4s var(--ease)">
+      <p class="sub">${esc(s.company)} · ${esc(j.address)}</p>
+      <h1>${firstName(j) ? `Hi ${esc(firstName(j))}, here` : 'Here'} is how your project is coming along</h1>
+      ${bar('h' + j.id, pct)}
+      <div class="jr-top"><b>${b.done.length} of ${total} steps complete</b><span>${pct}%</span></div>
+      <p class="sub" style="margin-top:6px">${b.next[0] || b.todo[0] ? 'Next: ' + esc((b.next[0] || b.todo[0]).title) : total ? 'All the scheduled work is complete.' : 'Your schedule is being put together.'}</p>
+    </div>
+    <div class="cgrid">
+      <div class="col">
+        <div class="panel" style="animation:rise .4s .05s var(--ease) backwards"><div class="panel-h"><h2>Upcoming visits</h2></div><ul class="list flat">${visits.map(vRow).join('') || none('No visits are booked yet. We will let you know before anyone comes out.')}</ul></div>
+        ${quotes.length ? `<div class="panel" style="animation:rise .4s .08s var(--ease) backwards"><div class="panel-h"><h2>Your quotes</h2></div><ul class="list flat">${quotes.map(qRowC).join('')}</ul></div>` : ''}
+        <div class="panel" style="animation:rise .4s .1s var(--ease) backwards"><div class="panel-h"><h2>Questions?</h2></div><div class="info">
+          <div>${svg('users')}<span>${esc(who)}${s.senderName ? `<small>${esc(s.company)}</small>` : ''}</span></div>
+          ${s.phone ? `<div>${svg('phone')}<span><a href="tel:${digits(s.phone)}">${esc(s.phone)}</a></span></div>` : ''}
+          ${s.replyTo ? `<div>${svg('mail')}<span><a href="mailto:${esc(s.replyTo)}">${esc(s.replyTo)}</a></span></div>` : ''}
+          ${s.phone || s.replyTo ? '' : '<div><span class="sub">Reply to any of our emails or texts and we will get back to you.</span></div>'}
+        </div></div>
+      </div>
+      <div class="col">
+        <div class="panel" style="animation:rise .4s .05s var(--ease) backwards"><div class="panel-h"><h2>The plan</h2></div>
+          ${group('Up next', b.next) + group('Still to come', b.todo) + group('Completed', [...b.done].sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0))) || '<p class="sub">No steps yet.</p>'}</div>
+        <div class="panel" style="animation:rise .4s .1s var(--ease) backwards"><div class="panel-h"><h2>Updates from the site</h2></div>
+          ${ups.length ? `<div class="tl">${ups.map(updCard).join('')}</div>` : '<div class="empty">Photos and notes from the crew will appear here as the work moves along.</div>'}</div>
+      </div>
+    </div>`;
+  hydrate(box); growBars(box);
+}
+$('#view-home').addEventListener('click', async e => {
+  const j = custJob(); if (persona() !== 'customer' || !j) return;
+  const ph = e.target.closest('[data-photo]'), qa = e.target.closest('[data-qans]'), qf = e.target.closest('[data-qfile]');
+  const own = id => state.quotes.find(x => x.id === id && x.jobId === j.id);
+  if (ph) { const [id, k] = ph.dataset.photo.split(':'), u = state.updates.find(u => u.id === id && u.jobId === j.id && u.sentAt); return u && openLb(u.photos, +k); }
+  if (qf) { const q = own(qf.dataset.qfile), u = q && await fileUrl(q.fileId); return u && window.open(u, '_blank', 'noopener'); }
+  if (qa) {
+    const [id, ans] = qa.dataset.qans.split(':'), q = own(id);
+    if (!q || q.status !== 'sent' || !QST[ans]) return;
+    q.status = ans; q.answeredAt = Date.now(); delete q.ackAt; save(); renderHome();
+    toast(ans === 'accepted' ? `Thank you. ${state.settings.company} has been told you accepted.` : `${state.settings.company} has been told you declined.`, () => { q.status = 'sent'; delete q.answeredAt; save(); renderHome(); });
+  }
+});
+
 /* ---------- views ---------- */
-const RENDER = {dash: renderDash, jobs: renderJobs, cust: renderCust, cal: () => renderCal(), log: renderLog, settings: renderSettings};
+const RENDER = {dash: renderDash, jobs: renderJobs, cust: renderCust, cal: () => renderCal(), log: renderLog, settings: renderSettings, today: renderToday, home: renderHome};
 function refresh() { RENDER[view](); }
 function show(v) {
+  const P = PERSONAS[persona()];
+  if (v !== 'settings' && !P.views.includes(v)) v = P.home;   // a screen this persona does not have
   view = v; entering = true; pctMem.clear();
   for (const k in RENDER) $('#view-' + k).hidden = k !== v;
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -1998,11 +2256,11 @@ function show(v) {
 }
 const NAV_IC = {dash: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   jobs: ICON.tasks, cust: CI.users, cal: ICON.cal, log: ICON.mail, settings: '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>'};
-document.querySelectorAll('#nav button').forEach(b => b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC[b.dataset.view]}</svg>`));
+NAV_IC.today = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'; NAV_IC.home = ICON.jobs;
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.view === 'cust') custId = null; show(b.dataset.view); };
 $('#gear').onclick = () => show('settings');
 
-load(); renderChrome(); show('dash');
+load(); renderChrome(); show(PERSONAS[persona()].home);
 </script>
 </body>
 </html>
