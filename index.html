@@ -547,6 +547,16 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 .bub .clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .compose{display:flex;gap:8px;margin-top:14px;align-items:flex-end}
 .compose textarea{flex:1;resize:none;min-width:0}
+.nb{background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:0 6px;margin-left:6px;line-height:17px;display:inline-block;vertical-align:1px}
+.nb[hidden]{display:none}
+.clist li.wait{background:color-mix(in srgb,var(--brand) 5%,#fff);box-shadow:inset 3px 0 0 var(--brand)}
+.clist li.wait .wmsg{color:var(--ink);font-weight:600}
+.pill.wait{background:var(--brand);color:#fff}
+.msgban{display:flex;gap:12px;align-items:center;width:100%;margin-top:14px;padding:11px 13px;border-radius:12px;background:color-mix(in srgb,var(--brand) 6%,#fff);border:1px solid color-mix(in srgb,var(--brand) 22%,#fff);cursor:pointer;text-align:left;font:inherit;color:var(--ink);min-width:0}
+.msgban>svg{width:22px;height:22px;color:var(--brand);flex-shrink:0}
+.msgban .grow{display:grid;min-width:0}
+.panel.needs{border-color:color-mix(in srgb,var(--brand) 35%,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 8%,transparent)}
+@media (max-width:640px){.clist li.wait .qa{display:none}.clist li.wait .pill.wait{display:inline-block}nav button{position:relative}.nb{position:absolute;top:2px;left:calc(50% + 7px);margin:0}}
 @media (max-width:860px){.pchip{margin-left:auto;flex:0 1 auto}.logo{min-width:0;flex:0 1 auto;overflow:hidden}#brandName{overflow:hidden;text-overflow:ellipsis}}
 @media (max-width:640px){.pchip i{display:none}.top-in{flex-wrap:nowrap}.pchip b{min-width:0}}
 </style>
@@ -602,7 +612,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
   <section id="view-cust" hidden>
     <div id="custList">
       <div class="head">
-        <div><h1>Customers</h1><p>Contact details, quotes and photo updates for every client.</p></div>
+        <div><h1>Customers</h1><p id="custSub">Contact details, quotes and photo updates for every client.</p></div>
         <div class="tools">
           <input class="in" id="custSearch" placeholder="Search name, address, phone…" style="width:250px">
           <button class="btn" id="newCust">+ New customer</button>
@@ -871,7 +881,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 <div id="toast"></div>
 
 <script>
-const VERSION = '2026.12.01-3';   // change this with every published change: it is how an open copy notices a newer one
+const VERSION = '2026.12.01-4';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -1051,8 +1061,8 @@ function attention() {
     else if (open && !b.next.length) out.push({c: '#f59e0b', t: j.address + ': no next step set', s: 'First open task: ' + b.todo[0].title, act: 'next', id: j.id, label: 'Set next step'});
     if (!j.email) out.push({c: '#94a3b8', t: j.address + ': no client email', s: 'Add one so updates can be sent', act: 'edit', id: j.id, label: 'Add'});
     const cu = state.updates.filter(u => u.jobId === j.id && u.by && !u.sentAt);
-    const um = unreadDms(j);
-    if (um.length) out.push({c: '#2563eb', t: `${j.address}: ${um.length === 1 ? 'new message' : um.length + ' new messages'} from ${j.client || 'the client'}`, s: um[um.length - 1].body, act: 'cust', id: j.id, label: 'Reply'});
+    const um = awaiting(j);
+    if (um.length) out.push({c: '#2563eb', t: `${j.address}: ${um.length === 1 ? 'new message' : um.length + ' new messages'} from ${j.client || 'the client'}`, s: um[um.length - 1].body, act: 'msg', id: j.id, label: 'Reply'});
     if (cu.length) out.push({c: '#0369a1', t: j.address + ': update from the crew', s: `${cu[0].by} posted ${cu.length === 1 ? 'an update' : cu.length + ' updates'}. Send it on to the client`, act: 'cust', id: j.id, label: 'Review'});
   });
   state.quotes.filter(q => q.answeredAt && !q.ackAt && job(q.jobId)).forEach(q => out.unshift({c: q.status === 'accepted' ? '#15803d' : '#b91c1c', t: `${job(q.jobId).address}: quote ${q.status} by the client`, s: [q.title, money(q.amount)].filter(Boolean).join(' · '), act: 'qans', id: q.id, label: 'Open'}));
@@ -1112,7 +1122,8 @@ function renderChrome() {
   document.body.dataset.persona = p;
   chip.hidden = p === 'admin';
   if (p !== 'admin') chip.innerHTML = `<i style="font-style:normal">Viewing as</i><b>${esc(p === 'worker' ? s.personaWho : custJob().client || custJob().address)}</b><u>Switch</u>`;
-  $('#nav').innerHTML = PERSONAS[p].views.map(v => `<button data-view="${v}" class="${v === view ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC[v]}</svg>${p === 'worker' && v === 'jobs' ? 'My jobs' : NAV_LABEL[v]}</button>`).join('');
+  $('#nav').innerHTML = PERSONAS[p].views.map(v => `<button data-view="${v}" class="${v === view ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAV_IC[v]}</svg>${p === 'worker' && v === 'jobs' ? 'My jobs' : NAV_LABEL[v]}<span class="nb" data-nb="${v}" hidden></span></button>`).join('');
+  navBadges();
 }
 
 /* ---------- dashboard ---------- */
@@ -1179,6 +1190,7 @@ $('#view-dash').addEventListener('click', e => {
     if (act === 'appt') return openAppt(state.appts.find(a => a.id === id));
     if (act === 'mail') return openMail(id);
     if (act === 'cust') return openCustomer(id);
+    if (act === 'msg') return openCustomer(id, true);
     if (act === 'qans') { const qq = state.quotes.find(x => x.id === id); qq.ackAt = Date.now(); save(); return openCustomer(qq.jobId); }
     if (act === 'edit') return openJob(j);
     if (act === 'archive') { j.archived = true; toast(j.address + ' archived'); }
@@ -1626,11 +1638,15 @@ function lastContact(j) {
 }
 
 let custId = null;
-function openCustomer(id) {
+function openCustomer(id, toMsgs) {
   if (!isAdmin()) return;
   custId = id;
   try { history.pushState({cust: id}, ''); } catch (e) {}
   if (view !== 'cust') show('cust'); else { renderCust(); scrollTo(0, 0); }
+  if (toMsgs) toMsgsPanel();
+}
+function toMsgsPanel() {
+  setTimeout(() => { const m = $('#custMsgs'); if (!m) return; m.scrollIntoView({behavior: 'smooth', block: 'center'}); if (!touch()) m.querySelector('textarea').focus({preventScroll: true}); }, 60);
 }
 function custBack() { if (history.state && history.state.cust) history.back(); else { custId = null; renderCust(); scrollTo(0, 0); } }
 addEventListener('popstate', () => { if (view === 'cust' && custId) { custId = null; renderCust(); scrollTo(0, 0); } });
@@ -1639,14 +1655,18 @@ function renderCust() { if (custId && job(custId)) renderCustDetail(); else { cu
 function renderCustList() {
   $('#custList').hidden = false; $('#custDetail').hidden = true;
   const q = $('#custSearch').value.trim().toLowerCase();
-  const list = [...state.jobs].sort((a, b) => (a.archived - b.archived) || (a.client || a.address).localeCompare(b.client || b.address))
+  const wait = new Map(state.jobs.map(j => [j.id, awaiting(j)])), last = j => { const w = wait.get(j.id); return w.length ? w[w.length - 1].at : 0; };
+  const list = [...state.jobs].sort((a, b) => (last(b) - last(a)) || (a.archived - b.archived) || (a.client || a.address).localeCompare(b.client || b.address))
     .filter(j => !q || [j.client, j.address, j.email, j.phone].join(' ').toLowerCase().includes(q));
+  const nw = [...wait.values()].filter(w => w.length).length;
+  $('#custSub').textContent = nw ? `${nw} ${nw === 1 ? 'customer is' : 'customers are'} waiting for a reply.` : 'Contact details, quotes and photo updates for every client.';
   const ul = $('#custUl');
   ul.innerHTML = list.map((j, i) => {
     const total = j.tasks.length, pct = total ? Math.round(j.tasks.filter(t => t.status === 'done').length / total * 100) : 0;
-    return `<li data-cust="${j.id}" style="animation:rise .4s var(--ease) ${entering ? i * 40 : 0}ms backwards"><span class="av" style="--h:${hue(j.client || j.address)}">${esc(initials(j.client || j.address))}</span>
-      <div class="grow"><b class="ellip">${esc(j.client || 'No name yet')}</b><span class="sub ellip">${esc(j.address)}${j.phone ? '<span class="pnum"> · ' + esc(j.phone) + '</span>' : ''}</span></div>
-      <span class="pill">${j.archived ? 'Finished' : total ? pct + '% built' : 'New'}</span>
+    const w = wait.get(j.id), wl = w[w.length - 1];
+    return `<li data-cust="${j.id}"${wl ? ' class="wait" data-wait="1"' : ''} style="animation:rise .4s var(--ease) ${entering ? i * 40 : 0}ms backwards"><span class="av" style="--h:${hue(j.client || j.address)}">${esc(initials(j.client || j.address))}</span>
+      <div class="grow"><b class="ellip">${esc(j.client || 'No name yet')}</b>${wl ? `<span class="sub ellip wmsg">“${esc(wl.body)}” · ${fmtTime(wl.at)}</span>` : `<span class="sub ellip">${esc(j.address)}${j.phone ? '<span class="pnum"> · ' + esc(j.phone) + '</span>' : ''}</span>`}</div>
+      ${wl ? `<span class="pill wait">${w.length > 1 ? w.length + ' messages' : 'New message'}</span>` : `<span class="pill">${j.archived ? 'Finished' : total ? pct + '% built' : 'New'}</span>`}
       <div class="qa">${j.phone ? `<a class="ib" href="tel:${digits(j.phone)}" aria-label="Call" title="Call">${svg('phone')}</a><button class="ib" data-qa="text" aria-label="Text" title="Text">${svg('chat')}</button>` : ''}${j.email ? `<button class="ib" data-qa="email" aria-label="Email" title="Email">${svg('mail')}</button>` : ''}</div></li>`;
   }).join('') || `<li class="none">${q ? 'No customers match your search.' : 'No customers yet.'}</li>`;
 }
@@ -1657,7 +1677,7 @@ $('#custUl').addEventListener('click', e => {
   if (e.target.closest('a')) return;
   const qa = e.target.closest('[data-qa]');
   if (qa) return openMsg(li.dataset.cust, qa.dataset.qa);
-  openCustomer(li.dataset.cust);
+  openCustomer(li.dataset.cust, !!li.dataset.wait);
 });
 
 function qRow(q) {
@@ -1682,7 +1702,7 @@ function renderCustDetail() {
   const quotes = state.quotes.filter(q => q.jobId === j.id).sort((a, b) => b.date.localeCompare(a.date));
   const ups = state.updates.filter(u => u.jobId === j.id).sort((a, b) => b.at - a.at);
   const acc = quotes.filter(q => q.status === 'accepted').reduce((t, q) => t + (+q.amount || 0), 0);
-  const na = upcoming().find(a => a.jobId === j.id), um = unreadDms(j);
+  const na = upcoming().find(a => a.jobId === j.id), um = awaiting(j);
   box.innerHTML = `<button class="back" data-c="back">${svg('back')}All customers</button>
   <div class="panel" style="animation:rise .4s var(--ease)">
     <div class="chead"><span class="av lg" style="--h:${hue(j.client || j.address)}">${esc(initials(j.client || j.address))}</span><div class="grow"><h1>${esc(name)}</h1><p class="sub">${esc(j.address)}${j.archived ? ' · Finished job' : ''}</p></div><button class="btn ghost sm" data-c="edit">Edit</button></div>
@@ -1693,6 +1713,7 @@ function renderCustDetail() {
       <a class="act" href="${mapUrl(j.address)}" target="_blank" rel="noopener">${svg('pin')}Directions</a>
     </div>
     <p class="lastc">${lastContact(j)}</p>
+    ${um.length ? `<button class="msgban" data-c="tomsgs">${svg('chat')}<span class="grow"><b>${esc(firstName(j) || 'The client')} is waiting for a reply</b><span class="sub ellip">“${esc(um[um.length - 1].body)}”</span></span><span class="pill wait">Reply</span></button>` : ''}
   </div>
   <div class="cgrid">
     <div class="col">
@@ -1722,7 +1743,7 @@ function renderCustDetail() {
       </div>
     </div>
     <div class="col">
-    <div class="panel" style="animation:rise .4s .08s var(--ease) backwards"><div class="panel-h"><h2>Messages</h2>${um.length ? `<span class="cnt">${um.length} new</span>` : ''}</div>
+    <div class="panel${um.length ? ' needs' : ''}" id="custMsgs" style="animation:rise .4s .08s var(--ease) backwards"><div class="panel-h"><h2>Messages</h2>${um.length ? `<span class="cnt">${um.length === 1 ? 'Needs a reply' : um.length + ' need a reply'}</span><a data-c="nomsg" title="Clear this without sending a message, for example after a phone call">No reply needed</a>` : ''}</div>
       ${thread(j, 'office')}${compose('Reply to ' + (firstName(j) || 'the client') + '…')}
     </div>
     <div class="panel" style="animation:rise .4s .1s var(--ease) backwards"><div class="panel-h"><h2>Project updates</h2><button class="btn sm" data-c="post">+ Post update</button></div>
@@ -1731,7 +1752,6 @@ function renderCustDetail() {
     </div>
   </div>`;
   hydrate(box); growBars(box); endThread(box);
-  if (um.length) { um.forEach(d => d.readAt = Date.now()); save(); }
 }
 $('#custDetail').addEventListener('click', e => {
   const j = job(custId); if (!j) return;
@@ -1740,6 +1760,8 @@ $('#custDetail').addEventListener('click', e => {
   const tl = e.target.closest('[data-tlog]');
   if (tl) return showSent(state.log[+tl.dataset.tlog]);
   if (c === 'back') return custBack();
+  if (c === 'tomsgs') return toMsgsPanel();
+  if (c === 'nomsg') { const w = awaiting(j); w.forEach(d => d.handledAt = Date.now()); save(); renderCust(); navBadges(); return toast('Marked as handled', () => { w.forEach(d => delete d.handledAt); save(); refresh(); }); }
   if (c === 'edit') return openJob(j);
   if (c === 'text' || c === 'email') return openMsg(j.id, c);
   if (c === 'mail') return openMail(j.id);
@@ -2271,10 +2293,19 @@ function sendDm(j, from, body) {
   body = body.trim();
   const ok = from === 'client' ? persona() === 'customer' && custJob() === j : isAdmin();
   if (!j || !body || !ok) return false;
-  state.dms.push({id: uid(), jobId: j.id, at: Date.now(), from, body, readAt: null}); save(); return true;
+  state.dms.push({id: uid(), jobId: j.id, at: Date.now(), from, body, readAt: null}); save(); navBadges(); return true;
 }
 const endThread = root => root.querySelectorAll('.thread').forEach(t => t.scrollTop = t.scrollHeight);
-const unreadDms = j => state.dms.filter(d => d.jobId === j.id && d.from === 'client' && !d.readAt);
+function awaiting(j) {   // the client's messages since the office last wrote to them: they stay until answered or dismissed
+  const lastOut = Math.max(0, ...state.dms.filter(d => d.jobId === j.id && d.from === 'office').map(d => d.at), ...state.log.filter(l => l.address === j.address && !l.crew).map(l => l.at));
+  return state.dms.filter(d => d.jobId === j.id && d.from === 'client' && d.at > lastOut && !d.handledAt);
+}
+function navBadges() {
+  const p = persona(), n = {};
+  if (p === 'admin') n.cust = state.jobs.filter(j => awaiting(j).length).length;
+  if (p === 'customer') n.cquo = state.quotes.filter(q => q.jobId === state.settings.personaJobId && q.status === 'sent').length;
+  document.querySelectorAll('#nav [data-nb]').forEach(b => { const k = n[b.dataset.nb] || 0; b.hidden = !k; b.textContent = k; });
+}
 
 /* ---------- customer: my project, updates, messages, quotes ---------- */
 const chead = (title, sub) => `<div class="head"><div><h1>${title}</h1><p>${sub}</p></div></div>`;
@@ -2347,7 +2378,7 @@ $('#view-cmsg').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.c
 
 /* ---------- views ---------- */
 const RENDER = {dash: renderDash, jobs: renderJobs, cust: renderCust, cal: () => renderCal(), log: renderLog, settings: renderSettings, today: renderToday, home: renderHome, cupd: renderCUpd, cmsg: renderCMsg, cquo: renderCQuo};
-function refresh() { RENDER[view](); }
+function refresh() { RENDER[view](); navBadges(); }
 function show(v) {
   const P = PERSONAS[persona()];
   if (v !== 'settings' && !P.views.includes(v)) v = P.home;   // a screen this persona does not have
