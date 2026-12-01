@@ -659,6 +659,11 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
           <label class="f wide">Standard checklist for new jobs <span class="hint">(one step per line)</span><textarea class="in" name="template" rows="7"></textarea></label>
         </div>
       </div>
+      <div class="panel">
+        <div class="panel-h"><h2>App version</h2></div>
+        <p class="sub" id="verNote" style="margin-bottom:16px"></p>
+        <div class="tools"><button class="btn ghost" type="button" id="updBtn">Check for updates</button></div>
+      </div>
       <div class="panel" data-admin>
         <div class="panel-h"><h2>Data</h2></div>
         <p class="sub" style="margin-bottom:16px">Everything is stored in this browser. Export a backup to move it to another computer.</p>
@@ -854,6 +859,7 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
 <div id="toast"></div>
 
 <script>
+const VERSION = '2026.12.01-2';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -1036,11 +1042,34 @@ function attention() {
 }
 
 let toastT;
-function toast(msg, undo) {
+function toast(msg, undo, label, ms) {
   const t = $('#toast'); t.textContent = msg; t.classList.toggle('act', !!undo); t.classList.add('on');
-  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { undo(); t.classList.remove('on'); }; t.appendChild(b); }
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), undo ? 6000 : 3200);
+  if (undo) { const b = document.createElement('button'); b.textContent = label || 'Undo'; b.onclick = () => { undo(); t.classList.remove('on'); }; t.appendChild(b); }
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || (undo ? 6000 : 3200));
 }
+
+/* ---------- updates: notice a newer published copy and load it past the browser's cache ---------- */
+const pageUrl = location.href.split(/[?#]/)[0];
+let lastCheck = 0;
+async function latestVersion() {
+  const r = await fetch(pageUrl, {cache: 'no-store'}); if (!r.ok) throw 0;
+  return ((await r.text()).match(/const VERSION = '([^']+)'/) || [])[1] || '';
+}
+async function hardReload() {
+  try { await fetch(pageUrl, {cache: 'reload'}); } catch (e) {}   // replaces the browser's saved copy, so the reload gets the new one
+  location.reload();
+}
+async function checkUpdate(manual) {
+  if (!manual && Date.now() - lastCheck < 3e5) return;
+  lastCheck = Date.now();
+  if (!/^https?:/.test(location.protocol)) { if (manual) location.reload(); return; }   // opened as a file: a plain reload is already fresh
+  try {
+    const v = await latestVersion();
+    if (v && v !== VERSION) return manual ? hardReload() : toast('A newer version of the app is ready.', hardReload, 'Update now', 15000);
+    if (manual) toast('You have the latest version.');
+  } catch (e) { if (manual) toast('Could not check for updates. Are you online?'); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 function closeDlg(d) { if (!d.open || d.classList.contains('closing')) return; d.classList.add('closing'); setTimeout(() => { d.classList.remove('closing'); d.close(); }, 150); }
 document.addEventListener('click', e => { if (e.target.matches('[data-close]')) closeDlg(e.target.closest('dialog')); });
 
@@ -2068,6 +2097,7 @@ $('#log').addEventListener('click', e => { const r = e.target.closest('[data-log
 function renderSettings() {
   for (const el of $('#settings').elements) if (el.name) el.type === 'checkbox' ? el.checked = !!state.settings[el.name] : el.value = state.settings[el.name] ?? '';
   const p = persona(), s = state.settings;
+  $('#verNote').textContent = `Version ${VERSION}. The app checks for a newer version when you open it; this button checks now and loads it.`;
   document.querySelectorAll('#settings [data-admin]').forEach(el => el.hidden = p !== 'admin');
   $('#pSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
   $('#pWhoWrap').hidden = p !== 'worker'; $('#pJobWrap').hidden = p !== 'customer';
@@ -2097,6 +2127,7 @@ $('#pWho').onchange = e => setPersona('worker', e.target.value);
 $('#pJob').onchange = e => setPersona('customer', null, e.target.value);
 $('#pGo').onclick = () => show(PERSONAS[persona()].home);
 $('#pchip').onclick = () => show('settings');
+$('#updBtn').onclick = () => checkUpdate(true);
 $('#settings').addEventListener('input', e => {
   const el = e.target; if (!el.name || !isAdmin()) return;
   state.settings[el.name] = el.type === 'checkbox' ? el.checked : el.name === 'template' ? el.value : el.value.trim();
@@ -2260,7 +2291,7 @@ NAV_IC.today = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M2
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.view === 'cust') custId = null; show(b.dataset.view); };
 $('#gear').onclick = () => show('settings');
 
-load(); renderChrome(); show(PERSONAS[persona()].home);
+load(); renderChrome(); show(PERSONAS[persona()].home); checkUpdate();
 </script>
 </body>
 </html>
