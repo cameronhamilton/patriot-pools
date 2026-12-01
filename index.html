@@ -712,9 +712,24 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
       </div>
       <div class="panel" data-admin>
         <div class="panel-h"><h2>Data</h2></div>
-        <p class="sub" style="margin-bottom:16px">Everything is stored in this browser. Export a backup to move it to another computer.</p>
-        <div class="tools">
-          <button class="btn" type="button" id="xlBtn">Paste from Excel</button>
+        <p class="sub" style="margin-bottom:16px">Everything is stored in this browser. Bring records in from another system, take them out as spreadsheets, or move the whole app with a backup.</p>
+        <div class="hgroup">Bring data in</div>
+        <div class="tools" style="margin:8px 0 6px">
+          <button class="btn" type="button" id="impBtn">Import customers</button>
+          <button class="btn ghost" type="button" id="xlBtn">Paste jobs and steps from Excel</button>
+        </div>
+        <p class="sub" style="font-size:13px">Customers come from a CSV file or rows copied from Excel. Anyone already here is matched by address and kept, never duplicated.</p>
+        <div class="hgroup">Take data out as spreadsheets</div>
+        <div class="tools" style="margin:8px 0 6px">
+          <button class="btn ghost" type="button" data-csv="customers">Customers</button>
+          <button class="btn ghost" type="button" data-csv="steps">Jobs and steps</button>
+          <button class="btn ghost" type="button" data-csv="materials">Materials</button>
+          <button class="btn ghost" type="button" data-csv="quotes">Quotes</button>
+          <button class="btn ghost" type="button" data-csv="messages">Messages</button>
+        </div>
+        <p class="sub" style="font-size:13px">Each one downloads a CSV file that opens in Excel or Google Sheets.</p>
+        <div class="hgroup">The whole app</div>
+        <div class="tools" style="margin-top:8px">
           <button class="btn ghost" type="button" id="exportBtn">Export backup</button>
           <button class="btn ghost" type="button" id="importBtn">Import backup</button>
           <button class="btn danger" type="button" id="resetBtn">Reset to sample data</button>
@@ -903,10 +918,25 @@ body[data-persona=worker] .mat:hover,body[data-persona=worker] .nrow:hover{backg
   <div class="dlg-f"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="button" id="xlGo">Import</button></div>
 </dialog>
 
+<!-- import customers -->
+<dialog id="impDlg" class="big">
+  <div class="dlg-h"><h2>Import customers</h2><button class="x" type="button" data-close>×</button></div>
+  <div class="dlg-b">
+    <p class="sub">Choose a CSV file exported from your current system, or copy the rows from Excel, header row included, and paste them below. <button class="linkbtn" type="button" id="impTpl" style="padding:0">Download a blank template</button></p>
+    <div class="tools"><button class="btn ghost" type="button" id="impPick">Choose a file…</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden><span class="sub" id="impName" style="align-self:center"></span></div>
+    <textarea class="in" id="impText" rows="6" placeholder="Name&#9;Address&#9;Email&#9;Phone&#10;Jane Smith&#9;12 Oak Lane&#9;jane@example.com&#9;(555) 010-0100" style="font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:pre"></textarea>
+    <div id="impMapWrap" hidden><span class="f">Which column is which</span><div id="impMap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:6px"></div></div>
+    <label class="f">Bring them in as<select class="in" id="impAs"><option value="active">Active customers, with a job in progress</option><option value="past">Past customers, with a finished job</option></select></label>
+    <label class="check" id="impStepsWrap" style="align-items:center"><input type="checkbox" id="impSteps" checked style="margin:0"> Give each new customer the standard checklist</label>
+    <p class="tip" id="impSum" hidden></p>
+  </div>
+  <div class="dlg-f"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="button" id="impGo" disabled>Import</button></div>
+</dialog>
+
 <div id="toast"></div>
 
 <script>
-const VERSION = '2026.12.02-3';   // change this with every published change: it is how an open copy notices a newer one
+const VERSION = '2026.12.02-4';   // change this with every published change: it is how an open copy notices a newer one
 const KEY = 'pools-and-spa.v4';
 const $ = (q, el = document) => el.querySelector(q);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -2311,6 +2341,105 @@ $('#xlGo').onclick = () => {
   const [nj, nt] = importSheet($('#xlText').value);
   save(); closeDlg($('#xlDlg')); toast(`Imported ${nj} new ${nj === 1 ? 'job' : 'jobs'} and ${nt} new ${nt === 1 ? 'task' : 'tasks'}`);
 };
+/* ---------- import customers, and export as spreadsheets ---------- */
+function parseTable(text) {   // a CSV file, or rows copied from Excel (tabs). Quoted cells may hold commas and line breaks
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/)[0] || '', delim = first.includes('\t') ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"' && cell === '') q = true;
+    else if (c === delim) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; rows.push(row); row = []; }
+    else cell += c;
+  }
+  row.push(cell); rows.push(row);
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(Boolean));
+}
+/* field, label, and the column headings it is usually found under */
+const IMP_FIELDS = [['client', 'Name', /^(full ?name|name|customer( ?name)?|client( ?name)?|contact( ?name)?|homeowner)$/i], ['first', 'First name', /^first/i], ['last', 'Last name', /^(last|surname)/i],
+  ['address', 'Address', /^(address( ?(line ?)?1)?|street( ?address)?|job ?(site|address)|site( ?address)?|service ?address|property( ?address)?)$/i], ['city', 'City', /^(city|town)$/i], ['region', 'State', /^(state|province|region)$/i], ['zip', 'ZIP', /^(zip( ?code)?|postal( ?code)?|post ?code)$/i],
+  ['email', 'Email', /e-?mail/i], ['phone', 'Phone', /(phone|mobile|cell|tel)/i], ['notes', 'Notes', /^(notes?|comments?|memo|description)$/i]];
+let imp = {head: [], rows: [], map: {}};
+function impRead() {
+  const rows = parseTable($('#impText').value);
+  imp = {head: rows[0] || [], rows: rows.slice(1), map: {}};
+  IMP_FIELDS.forEach(([k, , re]) => { const i = imp.head.findIndex((h, n) => re.test(h) && !Object.values(imp.map).includes(n)); if (i >= 0) imp.map[k] = i; });
+  $('#impMap').innerHTML = IMP_FIELDS.map(([k, label]) => `<label class="f">${label}<select class="in" data-imap="${k}"><option value="">Not in this file</option>${imp.head.map((h, i) => `<option value="${i}"${imp.map[k] === i ? ' selected' : ''}>${esc(h || 'Column ' + (i + 1))}</option>`).join('')}</select></label>`).join('');
+  impDraw();
+}
+function impRecords() {
+  const g = (r, k) => imp.map[k] != null ? r[imp.map[k]] || '' : '';
+  return imp.rows.map(r => ({client: g(r, 'client') || [g(r, 'first'), g(r, 'last')].filter(Boolean).join(' '), email: g(r, 'email'), phone: g(r, 'phone'), notes: g(r, 'notes'),
+    address: [g(r, 'address'), g(r, 'city'), [g(r, 'region'), g(r, 'zip')].filter(Boolean).join(' ')].filter(Boolean).join(', ')}));
+}
+function impPlan() {   // what an import would do, without doing it
+  const seen = new Set(), plan = {add: [], upd: [], skip: 0};
+  impRecords().forEach(c => {
+    const key = (c.address || c.client).toLowerCase();
+    if (!key || seen.has(key)) return plan.skip++;
+    seen.add(key);
+    const ex = state.jobs.find(j => c.address ? j.address.toLowerCase() === key : (j.client || '').toLowerCase() === key);
+    (ex ? plan.upd : plan.add).push([c, ex]);
+  });
+  return plan;
+}
+function impDraw() {
+  const has = imp.rows.length > 0, mapped = ['client', 'first', 'last', 'address'].some(k => imp.map[k] != null), p = has && mapped ? impPlan() : null, sum = $('#impSum');
+  $('#impMapWrap').hidden = !has; $('#impStepsWrap').hidden = $('#impAs').value === 'past';
+  sum.hidden = !$('#impText').value.trim();
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  sum.textContent = !has ? 'Only one row found. The first row should be the column headings, with a customer on each row under it.'
+    : !mapped ? 'Choose which column holds the name or the address.'
+    : [n(p.add.length, 'new customer', 'new customers'), p.upd.length && n(p.upd.length, 'is already here and keeps their details; any blanks are filled in', 'are already here and keep their details; any blanks are filled in'), p.skip && n(p.skip, 'row skipped (blank or repeated)', 'rows skipped (blank or repeated)')].filter(Boolean).join(' · ')
+      + (p.add.length ? '. First: ' + p.add.slice(0, 3).map(([c]) => c.client || c.address).join(', ') + (p.add.length > 3 ? '…' : '') : '');
+  $('#impGo').disabled = !p || !(p.add.length + p.upd.length);
+  $('#impGo').textContent = p && p.add.length + p.upd.length ? `Import ${p.add.length + p.upd.length}` : 'Import';
+}
+$('#impBtn').onclick = () => { if (!isAdmin()) return; $('#impText').value = ''; $('#impName').textContent = ''; $('#impAs').value = 'active'; $('#impSteps').checked = true; impRead(); $('#impDlg').showModal(); };
+$('#impPick').onclick = () => $('#impFile').click();
+$('#impFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('#impText').value = await f.text(); $('#impName').textContent = f.name; e.target.value = ''; impRead(); };
+$('#impText').oninput = impRead;
+$('#impAs').onchange = impDraw;
+$('#impMap').onchange = e => { const k = e.target.dataset.imap; if (!k) return; if (e.target.value === '') delete imp.map[k]; else imp.map[k] = +e.target.value; impDraw(); };
+$('#impGo').onclick = () => {
+  if (!isAdmin()) return;
+  const p = impPlan(), past = $('#impAs').value === 'past', steps = !past && $('#impSteps').checked, before = JSON.stringify(state.jobs), now = Date.now();
+  p.add.forEach(([c]) => state.jobs.push({id: uid(), address: c.address || c.client + ' (no address yet)', client: c.client, email: c.email, phone: c.phone, notes: c.notes, archived: past, lastEmailAt: null, clientSeenAt: now, notesList: [],
+    tasks: steps ? tplLines().map((title, i) => ({id: uid(), title, who: '', status: i ? 'todo' : 'next', createdAt: now, doneAt: null, notified: true})) : []}));
+  p.upd.forEach(([c, j]) => ['client', 'email', 'phone', 'notes'].forEach(k => { if (!j[k] && c[k]) j[k] = c[k]; }));
+  save(); closeDlg($('#impDlg')); refresh();
+  toast(`Imported ${p.add.length} new ${p.add.length === 1 ? 'customer' : 'customers'}${p.upd.length ? `, ${p.upd.length} already here` : ''}`, () => { state.jobs = JSON.parse(before); custId = null; save(); refresh(); toast('Import undone'); }, 'Undo', 12000);
+};
+const csvCell = v => { v = v == null ? '' : String(v); if (/^[=@]|^[+\-](?![\d\s(.])/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };   // a leading = or @ would run as a formula in Excel
+function downloadCsv(name, rows) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], {type: 'text/csv;charset=utf-8'}));
+  a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('#impTpl').onclick = () => downloadCsv('customer-import-template', [['Name', 'Address', 'City', 'State', 'ZIP', 'Email', 'Phone', 'Notes'], ['Jane Smith', '12 Oak Lane', 'Charlotte', 'NC', '28202', 'jane@example.com', '(555) 010-0100', 'Gate code 4321']]);
+const day = t => t ? ymd(new Date(t)) : '';
+const CSV = {
+  customers: () => [['Name', 'Address', 'Email', 'Phone', 'Notes', 'Status', 'Steps done', 'Steps in all', 'Accepted quotes'],
+    ...state.jobs.map(j => [j.client, j.address, j.email, j.phone, j.notes, j.archived ? 'Finished' : 'Active', j.tasks.filter(t => t.status === 'done').length, j.tasks.length, state.quotes.filter(q => q.jobId === j.id && q.status === 'accepted').reduce((t, q) => t + (+q.amount || 0), 0)])],
+  steps: () => [['Address', 'Customer', 'Step', 'Who', 'Status', 'Completed', 'Shown to client'],
+    ...state.jobs.flatMap(j => j.tasks.map(t => [j.address, j.client, t.title, t.who, LABEL[t.status], day(t.doneAt), t.internal ? 'No' : 'Yes']))],
+  materials: () => [['Address', 'Material', 'Quantity', 'Supplier', 'For step', 'Needed on site', 'Status', 'Notes'],
+    ...state.materials.map(m => { const j = job(m.jobId) || {tasks: []}; return [j.address, m.name, m.qty, m.supplier, (j.tasks.find(t => t.id === m.taskId) || {}).title, m.needBy, MST[m.status], m.notes]; })],
+  quotes: () => [['Address', 'Customer', 'Quote', 'Amount', 'Status', 'Date', 'Notes'],
+    ...state.quotes.map(q => { const j = job(q.jobId) || {}; return [j.address, j.client, q.title, q.amount, (QST[q.status] || QST.draft)[0], q.date, q.notes]; })],
+  messages: () => [['Date', 'Customer', 'Address', 'Direction', 'Channel', 'Subject', 'Message'],
+    ...[...state.log.map(l => { const j = job(l.jobId) || {}; return [l.at, l.crew ? 'Crew: ' + (l.to || '') : j.client || l.toName, j.address || l.address, 'Sent', l.kind === 'text' ? 'Text' : 'Email', l.subject, l.body || l.text]; }),
+      ...state.dms.map(d => { const j = job(d.jobId) || {}; return [d.at, j.client, j.address, d.from === 'client' ? 'Received' : 'Sent', 'App message', '', d.body]; })]
+      .sort((a, b) => a[0] - b[0]).map(r => [new Date(r[0]).toLocaleString(), ...r.slice(1)])]};
+$('#settings').addEventListener('click', e => {
+  const b = e.target.closest('[data-csv]'); if (!b || !isAdmin()) return;
+  const rows = CSV[b.dataset.csv]();
+  if (rows.length < 2) return toast('Nothing to export yet');
+  downloadCsv(`${b.dataset.csv}-${ymd(new Date())}`, rows); toast(`Exported ${rows.length - 1} ${rows.length === 2 ? 'row' : 'rows'}`);
+});
+
 $('#exportBtn').onclick = async () => {
   const files = {};
   try { for (const id of await DB.keys()) { const f = await DB.get(id); if (f) files[id] = {name: f.name, type: f.type, data: await blobToData(f.blob)}; } } catch (e) {}
