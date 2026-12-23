@@ -1,0 +1,11 @@
+{
+  "name": "patriot-pools",
+  "version": "5.2.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/serve.js",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/*.browser.js"
+  },
+  "devDependencies": { "playwright": "1.62.1" }
+}

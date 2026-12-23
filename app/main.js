@@ -1,0 +1,249 @@
+(() => {
+  'use strict';
+  const P=globalThis.Pools, e=P.esc;
+  const page=document.getElementById('page'), chrome=document.getElementById('chrome');
+  const dialog=document.getElementById('dialog'), alert=document.getElementById('toast');
+  const mark='<img class="brand-logo" src="assets/patriot-pools-logo.webp" width="128" height="127" alt="Patriot Pools &amp; Spas"><span class="brand-name" aria-hidden="true"><b>Patriot</b><small>Pools &amp; Spas</small></span>';
+  const icons={
+    moon:'M20.7 13.6A9 9 0 0 1 10.4 3.3a9 9 0 1 0 10.3 10.3ZM17 3v5M14.5 5.5h5M21 9v2M20 10h2',
+    dash:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    jobs:'M3 7h18v13H3zM9 7V4h6v3M3 12h18M10 12v2h4v-2',
+    cust:'M14 19v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M11.5 7A3.5 3.5 0 114.5 7a3.5 3.5 0 017 0M16 4a3 3 0 010 6M17 13q5 0 5 6',
+    cal:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h3M14 14h2M8 17h2',
+    log:'M21 12a9 9 0 01-13 8l-5 1 1-5A9 9 0 1121 12zM8 10h8M8 14h5',
+    settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 014 0M17 17a2 2 0 11-4 0 2 2 0 014 0',
+    home:'M3 11l9-8 9 8v10H3zM10 21v-7h4v7',
+    cupd:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M16 8h.1',
+    cquo:'M5 3h10l4 4v14H5zM9 11h6M9 15h6',
+    tv:'M2 4h20v13H2zM8 21h8M12 17v4',
+    plus:'M5 12h14M12 5v14', search:'M18 10a8 8 0 11-16 0 8 8 0 0116 0M16 16l6 6',
+    arrow:'M4 12h16M14 6l6 6-6 6',menu:'M4 6h16M4 12h16M4 18h16',
+    up:'M6 14l6-6 6 6',down:'M6 10l6 6 6-6', close:'M6 6l12 12M6 18L18 6',
+    check:'M4 13l5 5L20 6',pin:'M4 10a8 8 0 1116 0q0 4-8 12Q4 14 4 10M15 10a3 3 0 11-6 0 3 3 0 016 0',
+    clock:'M21 12a9 9 0 11-18 0 9 9 0 0118 0M12 7v5l4 2'
+  };
+  icons.cmsg=icons.log;icons.today=icons.clock;
+  function icon(name) {
+    return `<svg class="sym" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="${icons[name]||icons.check}"/></svg>`;
+  }
+  let timer, damaged=false, outdated=false;
+  function dismissToast(){
+    clearTimeout(timer);
+    alert.replaceChildren();
+    alert.hidden=true;
+  }
+  function toast(text,callback,label='Undo',ms=5500) {
+    clearTimeout(timer);
+    alert.textContent=text;
+    if(callback){
+      const btn=document.createElement('button');
+      btn.type='button';btn.textContent=label;
+      btn.onclick=()=>{alert.hidden=true; callback()};
+      alert.append(btn);
+    }
+    (dialog.open?dialog:document.body).append(alert);
+    alert.hidden=false;
+    timer=setTimeout(()=>alert.hidden=true,ms);
+  }
+  function close(){
+    if(dialog.contains(alert))document.body.append(alert);
+    if(dialog.open)dialog.close();
+    dialog.replaceChildren();
+    dialog.className='';
+    if(outdated)refreshRecords();
+  }
+  function modal(title,html,footer=''){
+    close();
+    dialog.innerHTML=`<header class="dlg-top"><h2 id="dialog-title">${e(title)}</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></header><div class="dlg-main">${html}</div>${footer?`<footer class="dlg-actions">${footer}</footer>`:''}`;
+    dialog.showModal();
+    dialog.scrollTop=0;
+    P.hydrate(dialog);
+    return dialog;
+  }
+  dialog.addEventListener('cancel',ev=>{ev.preventDefault();close()});
+  dialog.onclick=ev=>{ if(ev.target===dialog && ev.target.getBoundingClientRect().top>ev.clientY)close() };
+  function commit(label,mutate,opts={}){
+    if(outdated){toast('This form is out of date. Close it and reopen the latest record.');return false}
+    if(P.preview||damaged||!canWrite()) {toast('This view is read-only.');return false}
+    const old=P.state, next=structuredClone(old);
+    try{
+      if(opts.jobId && !P.canJob(P.job(opts.jobId)))throw Error('This job is unavailable.');
+      mutate(next);
+      if(opts.jobId && !opts.quiet) {
+        const j=next.jobs.find(x=>x.id===opts.jobId);
+        j?.history.push({id:P.uid(),at:Date.now(),actor:P.actorName(),label:label+(opts.detail?' · '+opts.detail:'')});
+      }
+      next.board.jobIds=next.board.jobIds.filter(id=>next.jobs.some(j=>j.id===id&&!j.archived));
+      P.persist(next,old.revision);
+    }catch(err){
+      toast(err.message||'Could not save this change.');
+      return false;
+    }
+    P.state=next;
+    if(opts.close)close();
+    P.publishBoard();
+    if(opts.render!==false)render();else header();
+    if(!opts.quiet)toast(label,opts.undo?()=>{
+      if(P.state.revision!==next.revision)return toast('The record has changed. Review it before making corrections.');
+      commit('Change undone',s=>Object.assign(s,structuredClone(old)));
+    }:null,'Undo',opts.undo?9000:4000);
+    return true;
+  }
+  function replaceData(next){
+    if(P.role!=='admin'||P.preview||outdated||!canWrite())return false;
+    try{if(damaged)P.restoreDamaged(next);else P.persist(next,P.state.revision)}
+    catch(err){toast(err.message);return false}
+    P.state=next;damaged=false;
+    P.publishBoard();
+    close();
+    if(!P.route){location.reload();return true}
+    P.go('settings',true);
+    return true;
+  }
+  function header(){
+    const company=P.companyName(P.state.settings);
+    const color=P.state.settings.accent;
+    PoolTheme.apply(P.state.settings.theme);
+    const toggle=document.getElementById('theme-switch');
+    if(toggle){
+      toggle.setAttribute('aria-checked',String(P.state.settings.theme==='dark'));
+      toggle.disabled=!!P.readOnly;
+    }
+    document.documentElement.style.setProperty('--company-color',/^#[\da-f]{6}$/i.test(color)?color:P.defaults.accent);
+    const patriot=/^Patriot Pools( & Spas)?$/i.test(company);
+    document.title=patriot?'Patriot Pools & Spas':company;
+    const nav=P.views[P.role], badges=P.badges?.()||{};
+    const current=P.route[0];
+    const brand=`<a class="wordmark" data-go="${Object.keys(nav)[0]}" href="#/${Object.keys(nav)[0]}">${patriot?mark:'<span class="custom-name">'+e(company)+'</span>'}</a>`;
+    const switcher=P.portal!==null?'':P.preview?'<button class="btn ghost sm" data-session="return">Return to office</button>':
+      `<button class="view-as" data-session="switch"><span class="user-dot">${e(P.actorName().slice(0,1))}</span><span>${e(P.actorName())}</span>${icon('down')}</button>`;
+    chrome.innerHTML=brand+`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>`<a data-go="${key}" href="#/${key}" ${current===key?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`).join('')}</nav>${switcher}`;
+    const notice=document.getElementById('notice');
+    notice.innerHTML=P.preview?'Preview only · No decisions or read receipts will be saved.':P.readOnly?'This tab is read-only. <button data-session="take">Edit in this tab</button>':'';
+  }
+  function render(){
+    if(damaged)return;
+    document.body.dataset.persona=P.role;
+    const [key]=P.route;
+    if(P.role==='customer'&&!P.job(P.actor)){
+      chrome.innerHTML='<div class="wordmark">'+mark+'</div>';
+      document.getElementById('notice').replaceChildren();
+      page.innerHTML='<section class="panel empty"><h1>Project unavailable</h1><p>This demo link only works in the browser holding the project. Contact the office for help.</p></section>';
+      return;
+    }
+    const pages={dash:P.dashboard,jobs:P.jobsPage,cust:P.customersPage,cal:P.calendarPage,log:P.inboxPage,settings:P.settingsPage,today:P.todayPage};
+    page.innerHTML=P.role==='customer'?P.portalPage(P.job(P.actor)):pages[key]();
+    header();
+    P.hydrate(page);
+    P.afterWork?.();
+    P.afterComms?.();
+    P.afterBoard?.();
+  }
+  // A single editing lease prevents stale whole-snapshot writes. Portal and office
+  // tabs may explicitly transfer editing. No customer records travel over this key.
+  const tab=P.uid(),leaseKey='pp.editor';
+  function editor(){
+    try{return JSON.parse(localStorage.getItem(leaseKey))}catch{return null}
+  }
+  function own(force=false) {
+    const lease=editor();
+    P.readOnly=!!(lease&&lease.id!==tab&&Date.now()-lease.at<45000&&!force);
+    if(!P.readOnly)localStorage.setItem(leaseKey,JSON.stringify({id:tab,at:Date.now()}));
+  }
+  function canWrite(){
+    if(P.readOnly)return false;
+    try{
+      if(editor()?.id!==tab)own();
+      if(P.readOnly&&P.route)header();
+      return !P.readOnly;
+    }catch{ return false }
+  }
+  function takeOver() {
+    if(P.preview || damaged)return;
+    own(true);
+    outdated=false;
+    close();refreshRecords();
+  }
+  function refreshRecords(){
+    try{
+      P.state=P.load({readOnly:true});
+      outdated=false;
+      dismissToast();
+      if(P.role==='worker'&&!P.person(P.actor))P.switchView('admin');
+      else render();
+      if(!P.readOnly&&P.portal===null)P.publishBoard();
+    }catch{outdated=true;toast('Could not load the latest records. Reload this tab.')}
+  }
+  function heartbeat(ev){
+    if(damaged||!P.state||P.portal!==null&&!P.job(P.actor))return;
+    try {
+      const last=P.readOnly, resuming=ev?.persisted||editor()?.id!==tab;
+      own();
+      if(last!==P.readOnly)header();
+      if(P.readOnly)return;
+      if(resuming){
+        const revision=JSON.parse(localStorage.getItem(P.KEY))?.revision;
+        if(revision!==P.state.revision)outdated=true;
+      }
+      if(outdated&&dialog.open)return;
+      if(outdated||last)refreshRecords();
+      else P.publishBoard();
+    }catch{}
+  }
+  function onData(ev) {
+    if(damaged||!P.route||P.portal!==null&&!P.job(P.actor)&&ev.key!==P.KEY)return;
+    if(ev.key===leaseKey){
+      const before=P.readOnly;
+      // Another tab can already have claimed a released lease by the time its event arrives.
+      P.readOnly=editor()?.id!==tab;
+      if(before!==P.readOnly)header();
+    }
+    if(ev.key!==P.KEY||!ev.newValue)return;
+    if(dialog.open) {
+      outdated=true;
+      toast('This record changed in another tab. Reopen the form to update it.');
+      return;
+    }
+    refreshRecords();
+  }
+  let lastCheck=0;
+  async function checkUpdate(manual=false){
+    if(location.protocol==='file:'){if(manual)location.reload();return}
+    if(!manual && Date.now()-lastCheck<300000)return;
+    lastCheck=Date.now();
+    try{
+      const r=await fetch(location.href.split(/[?#]/)[0],{cache:'no-store'});
+      if(!r.ok)throw Error();
+      const v=((await r.text()).match(/const VERSION = '([^']+)'/)||[])[1];
+      if(v && v!==VERSION)toast('A newer version is available.',()=>location.reload(),'Reload',15000);
+      else if(manual)toast('You have the latest version.');
+    }catch{if(manual)toast('Could not check for updates.')}
+  }
+  Object.assign(P,{toast,dismissToast,modal,close,commit,replaceData,render,header,icon,checkUpdate});
+  document.addEventListener('click',ev=>{
+    const action=ev.target.closest('[data-session]')?.dataset.session;
+    if(action==='switch')P.chooseView();
+    if(action==='take')takeOver();
+    if(action==='return')P.switchView('admin','',false,P.returnTo||'cust');
+  });
+  P.role='admin';
+  try{
+    P.state=P.load({readOnly:P.portal!==null});
+  }catch(err){
+    damaged=true;
+    page.innerHTML=`<section class="panel stack"><h1>Unable to open this workspace</h1><p>${e(err.message)}</p>${P.portal===null?P.dataPanel(true):''}</section>`;
+    return;
+  }
+  // Acquire the lease before the first render can acknowledge a notice.
+  try{if(P.portal===null||P.job(P.portal))own()}catch{P.readOnly=true}
+  P.startNavigation();
+  window.addEventListener('storage',onData);
+  window.addEventListener('pagehide',()=>{
+    if(editor()?.id===tab)localStorage.removeItem(leaseKey);
+  });
+  window.addEventListener('pageshow',heartbeat);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){heartbeat();checkUpdate()}});
+  heartbeat();
+  setInterval(heartbeat,12000);
+  checkUpdate();
+})();

@@ -1,0 +1,116 @@
+html[data-theme="dark"] .board-page{
+  --board-fill:radial-gradient(ellipse 100% 140% at 100% 0%,#17395d88,transparent 70%),#0d192b;
+  --board-stroke:#2a4564;--board-card:linear-gradient(115deg,#182941,#152338);
+  --board-task:#0f1c2e;--board-label:#b8cee7;--board-tools:#acc0db;
+  --board-empty:#0c162571;--board-dash:#426180;
+  --board-illustration:#1b3552;--board-card-icon:#112238;
+}
+html[data-theme="dark"] .active-job{box-shadow:var(--shadow);border-color:#314965}
+html[data-theme="dark"] .active-job:is(.insert-before,.insert-after){border-color:var(--pool)}
+html[data-theme="dark"] .board-task{box-shadow:inset 0 0 0 1px #203653}
+html[data-theme="dark"] .active-area .pill.green{background:#204264;color:#a6daff}
+html[data-theme="dark"] .active-job .rank{background:var(--wash);color:var(--action)}
+html[data-theme="dark"] .quick-add,
+html[data-theme="dark"] .metric.chosen{background:var(--wash)}
+html[data-theme="dark"] .quick-add:hover{background:var(--hover);border-color:var(--action)}
+html[data-theme="dark"] .pool-search #job-search{background:var(--field);border-color:var(--button-border)}
+html[data-theme="dark"] .pool-search .sym{color:var(--muted)}
+html[data-theme="dark"] .available-job+.available-job{border-color:var(--line)}
+html[data-theme="dark"] .metric span{color:#c2d1e4}
+html[data-theme="dark"] .metric.chosen svg{color:var(--on-accent)}
+html[data-theme="dark"] .board-tools .icon-btn:hover{color:var(--ink);background:var(--line-strong)}
+.board-page{display:grid;grid-template-columns:minmax(0,1fr);gap:19px}
+.board-heading p{font-size:14px;margin-top:4px}
+.board-grid{display:grid;grid-template-columns:minmax(296px,30%) minmax(0,1fr);gap:20px;align-items:stretch}
+.board-grid h2{font-size:18px}
+.pool-rail{display:flex;flex-direction:column;gap:12px;padding:19px 17px;align-self:start;width:100%}
+@media(min-width:741px) and (min-height:600px){.pool-rail{position:sticky;top:96px;max-height:calc(100dvh - 114px)}}
+.pool-search{position:relative;display:block}
+.pool-search .sym{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#657c8d}
+.pool-search #job-search{padding:9px 12px 9px 38px;font-size:14px;border-color:#dae3ec;background:#f7fafc}
+#available{max-height:450px;overflow:auto;scrollbar-width:thin}
+.available-job,.board-line,.board-tools,.board-task,.bb-progress,.label-btn,.metric,.metric>span,.all-jobs{display:flex;align-items:center;gap:10px}
+.available-job{min-height:67px;cursor:grab;padding:9px 2px}
+.available-job+.available-job{border-top:1px solid #e8eef2}
+.board-link{font-size:15px;color:var(--ink);font-weight:650}
+.board-link:hover{color:var(--action)}
+#attention .board-link{font-weight:500;font-size:inherit;color:var(--muted)}
+.grip{flex:none;display:inline-block;width:10px;height:19px;cursor:grab;background:radial-gradient(circle,#91a7b7 1.3px,transparent 1.45px) center center/5px 6px}
+.quick-add{color:var(--action);background:#f6faff;border-color:var(--wash-border)}
+.quick-add:hover{background:var(--wash);border-color:var(--pool)}
+.all-jobs{justify-content:center;border-top:1px solid var(--line);padding:14px 0 0;font-size:14px}
+.active-area{background:var(--board-fill,#e8eff8);border-radius:var(--radius);display:flex;flex-direction:column;padding:17px 20px 20px;gap:14px;border:1px solid var(--board-stroke,#d5e0ee);min-width:0}
+.active-area .pill.green{background:var(--brand);color:white}
+.board-empty{
+  border:2px dashed var(--board-dash,#a9bfd6);border-radius:10px;flex:1;min-height:272px;padding:34px 18px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;background:var(--board-empty,#f7faff);
+}
+.board-empty h3{font-size:20px;margin:14px 0 7px}
+.board-empty p{line-height:1.55;color:var(--muted);max-width:315px;font-size:14px}
+.board-empty b{color:var(--action)}
+.drop-over{outline:3px solid var(--pool);outline-offset:2px}
+.dragging{opacity:.38}
+.active-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr))}
+.active-job{display:flex;flex-direction:column;gap:13px;background:var(--board-card,#fff);box-shadow:0 1px 5px #0c31500d;border:1px solid #d1dfe8;border-radius:var(--radius);padding:16px;min-width:0;cursor:grab}
+.active-job.insert-before{border-left:4px solid var(--action);border-top-color:var(--action)}
+.active-job.insert-after{border-right:4px solid var(--action);border-bottom-color:var(--action)}
+.active-job .rank{display:grid;place-items:center;min-width:24px;height:24px;border-radius:6px;color:var(--navy);background:#edf2f9;font-weight:700;font-size:13px}
+.active-job .board-link{font-size:16px}
+.board-line{flex-wrap:wrap}
+.board-tools{gap:1px}
+.board-tools .icon-btn{background:transparent;color:var(--board-tools,#455f75);min-width:30px;min-height:30px;border:none;padding:5px}
+.board-tools .icon-btn:hover{background:var(--bg)}
+.active-job .board-line .grow{min-width:110px}
+.bb-progress>div{flex:1;height:7px;background:var(--track);border-radius:5px;overflow:hidden}
+.bb-progress i{display:block;background:var(--meter);height:100%;border-radius:5px}
+.bb-progress span{font-size:12px;color:var(--muted);font-weight:600}
+.label-btn{margin-left:auto;gap:5px;font-size:13px;color:var(--board-label,#406078);font-weight:600;min-height:34px}
+.label-btn:hover{color:var(--action);text-decoration:underline}
+.assign-btn{text-align:left;min-width:0;overflow-wrap:anywhere}
+.board-task{padding:9px 11px;background:var(--board-task,#f5f8fa);border-radius:10px;font-size:14px;margin-top:auto;flex-wrap:wrap}
+.board-task .grow{display:grid;min-width:120px}
+.board-task button:last-child{color:var(--action)}
+.metrics{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.metric{padding:15px 18px;border-radius:var(--radius);background:var(--panel);justify-content:space-between;border:1px solid var(--line);box-shadow:var(--shadow);text-align:left}
+.metric:hover,.metric.chosen{border-color:var(--pool)}
+.metric span{font-size:14px;font-weight:600;color:#3c556b}
+.metric b{font-size:23px}
+.metric svg{border-radius:9px;color:var(--action);background:var(--wash);width:36px;height:36px;padding:8px}
+.metric.chosen{background:#f6faff;box-shadow:inset 0 -2px var(--pool)}
+.metric.chosen svg{background:var(--action);color:white}
+#attention{scroll-margin-top:98px}
+.crew-choices label{border-radius:9px;padding:9px;background:var(--bg);font-size:14px;display:flex;align-items:center;gap:5px}
+.crew-choices label:has(:checked){background:var(--wash);color:var(--action-dark)}
+dialog.preview-window{width:min(96vw,max(560px,calc(160dvh - 268px)))}
+.preview-window .dlg-main{padding:0}
+.screen-wrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
+.lobby-frame{position:absolute;inset:0;width:1280px;height:720px;display:block;border:0;transform-origin:0 0}
+@media(max-width:960px){.metric{padding:12px}.metric span{gap:7px;font-size:13px}.metric svg{width:29px;height:29px;padding:6px}.metrics{gap:8px}}
+@media(max-width:740px){
+  .board-grid{display:flex;flex-direction:column;gap:13px}
+  #available{max-height:170px}
+  .pool-rail{gap:9px;padding:14px}
+  .available-job{min-height:64px}
+  .all-jobs{padding-top:10px}
+  .board-page{gap:14px}
+  .metrics{grid-template-columns:1fr 1fr}
+  .board-heading>.row{justify-content:space-between;width:100%}
+  .board-heading .btn{font-size:13px;padding:9px 11px}
+  .board-heading .btn:last-child .sym:last-child{display:none}
+  .active-area,.active-job{padding:12px}
+  .active-job .grip,.available-job .grip{display:none}
+  .board-tools .icon-btn{min-height:41px;min-width:35px}
+  .active-job .board-link{font-size:15px}
+  .board-grid .board-link{display:inline-flex;align-items:center;min-height:34px}
+  .board-grid .label-btn{min-height:40px}
+  .board-empty{min-height:170px;padding:16px 12px}
+  .board-empty svg{height:55px}
+  .board-empty h3{font-size:17px;margin:7px 0 3px}
+  .metric{padding:9px}.metric b{font-size:20px}
+  .board-task{gap:5px}
+  .board-task .grow{flex-basis:100%}
+  .board-task .label-btn{margin:0 auto 0 0}
+  dialog.preview-window{width:97vw}
+  .contact-summary .grow{flex-basis:100%}
+}
+@media (max-width:390px){.metric .sym{display:none}.board-heading>.row{gap:4px}.board-heading .btn{padding:9px}}

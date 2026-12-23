@@ -1,0 +1,63 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {chromium} = require('playwright');
+const serve = require('../scripts/serve.js');
+const legacy = require('./fixtures/v4-backup.json');
+
+test('Settings imports, Undo and validated IndexedDB restore work on a phone under a subdirectory', async t => {
+  const server = serve();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const browser = await chromium.launch({channel:'chrome'}).catch(() => chromium.launch());
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const errors = [];
+  page.on('pageerror',err => errors.push(err.message));
+  page.setDefaultTimeout(5000);
+  const url = 'http://127.0.0.1:' + server.address().port + '/patriot-pools/#/settings';
+  const button = name => page.getByRole('button',{name,exact:true});
+  const count = () => page.evaluate(() => Pools.state.jobs.length);
+  await page.goto(url);
+  assert.equal(await count(),4);
+  await button('Import jobs and steps').click();
+  await page.locator('#dt-table').fill('Address\tStep\tStatus\n123 Test Ave\tPour pad\tIncomplete');
+  await button('Import 1').click();
+  assert.equal(await count(),5);
+  assert.equal(await page.evaluate(() => Pools.state.jobs.at(-1).tasks[0].status),'todo');
+  await button('Undo').click();
+  assert.equal(await count(),4);
+
+  await button('Restore backup').click();
+  await page.locator('#dt-restore-file').setInputFiles(path.join(__dirname,'fixtures/v4-backup.json'));
+  await button('Replace records').click();
+  await page.locator('#dt-replace').waitFor({state:'detached'});
+  const files = await page.evaluate(async () => {
+    const photo = Pools.state.updates.at(-1).photos[0];
+    const list = [photo,photo+':t',Pools.state.quotes[1].fileId,'asset:concrete-pad.jpg'];
+    return Promise.all(list.map(async id => {
+      const img = new Image();
+      img.src = await Pools.fileUrl(id);
+      await img.decode();
+      return img.naturalWidth;
+    }));
+  });
+  assert.ok(files.every(x => x > 0));
+  const event = page.waitForEvent('download');
+  await button('Download backup').click();
+  const copy = JSON.parse(await fs.readFile(await (await event).path(),'utf8'));
+  assert.equal(copy.schemaVersion,5);
+  assert.equal(Object.keys(copy.files).length,3);
+  const photoId = copy.updates.at(-1).photos[0];
+  assert.notEqual(photoId,legacy.updates.at(-1).photos[0]);
+  delete copy.files[photoId+':t'];
+  await button('Restore backup').click();
+  await page.locator('#dt-restore-file').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))});
+  await button('Replace records').click();
+  await page.getByText(/Backup is missing attachment/).waitFor();
+  await page.reload();
+  assert.equal(await page.evaluate(() => Pools.state.revision),copy.revision);
+  assert.equal(await page.evaluate(() => Pools.state.updates.at(-1).photos[0]),photoId);
+  assert.deepEqual(errors,[]);
+});
