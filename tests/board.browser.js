@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const serve=require('../scripts/serve');
 
-async function workspace(t) {
+async function workspace(t,{emptyBoard=false}={}) {
   const server=serve();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>server.close());
@@ -17,6 +17,7 @@ async function workspace(t) {
   const p=await context.newPage();
   const url='http://127.0.0.1:'+server.address().port+'/patriot-pools/';
   await p.goto(url);
+  if(emptyBoard)await p.evaluate(()=>Pools.commit('Clear active jobs',s=>{s.board.jobIds=[]},{quiet:true}));
   const click=selector=>p.locator(selector).first().click();
   return {context,p,click,url};
 }
@@ -24,31 +25,38 @@ const labels=p=>p.locator('article h2').allTextContents();
 const order=p=>p.locator('.active-job .board-link').allTextContents();
 
 test('Drag, assign, prioritize and undo on the laptop while the lobby shows only anonymous project data',async t=>{
-  const {context,p,click}=await workspace(t);
+  const {context,p,click}=await workspace(t,{emptyBoard:true});
+  const {maple,bramble,lead,owner}=await p.evaluate(()=>{
+    Pools.commit('Clear Maple assignment',s=>{
+      const j=s.jobs[0];
+      Object.assign(j,{leadId:'',memberIds:[],crewAlias:''});
+      Object.assign(Pools.progress(j).next,{ownerId:'',who:''});
+    },{quiet:true});
+    const [maple,bramble]=Pools.state.jobs,[lead,owner]=Pools.state.people;
+    return {maple:maple.displayLabel,bramble:bramble.displayLabel,lead,owner};
+  });
   const pending=context.waitForEvent('page');
   await click('a[href="lobby.html"]');
   const tv=await pending;
   await tv.getByText('No active projects on display').waitFor();
   await p.bringToFront();
-  const row=p.locator('.available-job').first();
+  const row=p.locator('.available-job:visible');
   await p.locator('#job-search').fill('maple');
   assert.equal(await p.locator('.available-job:visible').count(),1);
   await row.dragTo(p.locator('.board-empty'));
-  await tv.getByText('Pool 001').waitFor({timeout:2000});
-  assert.match(await p.locator('.active-job').innerText(),/5 of 7/);
-  assert.match(await tv.locator('article').innerText(),/50%/);
+  await tv.getByText(maple,{exact:true}).waitFor({timeout:2000});
+  assert.match(await p.locator('.active-job').innerText(),/10 of 16/);
+  assert.match(await tv.locator('article').innerText(),/54%/);
   await click('[data-board=assign]');
-  const members=p.locator('input[name=members]');
-  await members.nth(0).check();
-  await members.nth(1).check();
-  await p.selectOption('select[name=lead]',{index:1});
-  await p.selectOption('select[name=owner]',{index:2});
+  for(const person of [lead,owner])await p.getByLabel(person.name,{exact:true}).check();
+  await p.selectOption('select[name=lead]',lead.id);
+  await p.selectOption('select[name=owner]',owner.id);
   await click('[form=off-form]');
-  await tv.getByText('Crew 1').waitFor({timeout:2000});
+  await tv.getByText(lead.alias,{exact:true}).waitFor({timeout:2000});
   await click('[data-board=assign]');
-  await p.selectOption('select[name=lead]',{index:2});
+  await p.selectOption('select[name=lead]',owner.id);
   await click('[form=off-form]');
-  await tv.getByText('Crew 2').waitFor({timeout:2000});
+  await tv.getByText(owner.alias,{exact:true}).waitFor({timeout:2000});
   assert.deepEqual(await p.evaluate(()=>{
     const j=Pools.state.jobs[0];
     return [j.memberIds.length,j.leadId===Pools.state.people[1].id,Pools.progress(j).next.ownerId===j.leadId];
@@ -64,15 +72,16 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   await p.locator('[data-board=up]').last().press('Enter');
   await click('[data-board=remove]');
   assert.equal(await cards.count(),1);
-  assert.equal(await p.locator('.available-job').count(),3);
+  assert.equal(await p.locator('.available-job').count(),6);
   await click('#toast button');
   await p.reload();
   await tv.reload();
   assert.deepEqual(await order(p),desired);
-  assert.deepEqual(await labels(tv),['Pool 002','Pool 001']);
-  assert.match(await cards.last().innerText(),/Brightline Builders/);
+  assert.deepEqual(await labels(tv),[bramble,maple]);
+  const assigned=await cards.last().locator('[data-board=assign]').innerText();
+  assert.ok(assigned.includes(lead.name)&&assigned.includes(owner.name+' (lead)'));
   await click('[data-board=preview]');
-  await p.frameLocator('.lobby-frame').getByText('Pool 002').waitFor();
+  await p.frameLocator('.lobby-frame').getByText(bramble,{exact:true}).waitFor();
   await click('[data-close]');
   await click('nav [data-go=log]');
   const snapshot=await p.evaluate(()=>JSON.parse(localStorage.getItem('pp.lobby.1')));
@@ -85,18 +94,24 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   assert.equal(await logo.getAttribute('alt'),'Patriot Pools & Spas');
   assert.equal(await logo.getAttribute('src'),'assets/patriot-pools-logo.webp');
   await logo.evaluate(el=>el.decode());
-  assert.doesNotMatch(await tv.locator('body').innerText()+JSON.stringify(snapshot),/Bramblewood|Delia|Maple|Brightline|tile|rowan|@/i);
+  const publicData=await tv.locator('body').innerText()+JSON.stringify(snapshot);
+  assert.doesNotMatch(publicData,/Bramblewood|Delia|Maple|Brightline|tile|rowan|@/i);
+  for(const person of [lead,owner])assert.ok(!publicData.includes(person.name));
 });
 
 test('The lobby rejects private labels and updates after a crew member completes an assigned step',async t=>{
-  const {p,click}=await workspace(t);
+  const {p,click}=await workspace(t,{emptyBoard:true});
+  const [otherLabel,crewName]=await p.evaluate(()=>[Pools.state.jobs[1].displayLabel,Pools.state.people[0].name]);
   await click('[data-board=add]');
   await click('[data-board=labels]');
-  for(const text of ['Delia Fairmont','482 Bramblewood Court','(555) 010-0142','custom@example.com']){
+  for(const text of [crewName,'Delia Fairmont','482 Bramblewood Court','(555) 010-0142','custom@example.com']){
     await p.fill('[name=project]',text);
     await click('[form=labels]');
     assert.match(await p.locator('#toast').textContent(),/anonymous/);
   }
+  await p.fill('[name=project]',otherLabel.toLowerCase());
+  await click('[form=labels]');
+  assert.match(await p.locator('#toast').textContent(),/Another project uses this label/);
   await p.fill('[name=project]','Blue Lagoon');
   await click('[form=labels]');
   await click('[data-board=owner]');
@@ -109,29 +124,31 @@ test('The lobby rejects private labels and updates after a crew member completes
     return JSON.parse(localStorage.getItem(Pools.displayKey)).cards[0];
   });
   assert.equal(snapshot.label,'Blue Lagoon');
-  assert.equal(snapshot.progress,75);
+  assert.equal(snapshot.progress,62);
   await p.evaluate(()=>Pools.switchView('customer',Pools.state.jobs[0].id));
   assert.equal(await p.locator('#toast button').count(),0);
-  assert.match(await p.locator('main').innerText(),/3 of 4 steps complete/);
+  assert.match(await p.locator('main').innerText(),/8 of 13 steps complete/);
 });
 
 test('Seven projects rotate, recover after a stale connection and disappear from display on archive',async t=>{
   const {context,p,url}=await workspace(t);
-  await p.evaluate(()=>Pools.commit('Test board',s=>{
-    for(let n=5;n<=7;n++)s.jobs.push(Pools.initJob({address:'Private '+n,id:Pools.uid()},s));
-    s.board.jobIds=s.jobs.map(j=>j.id);
-  }));
+  const projects=await p.evaluate(()=>{
+    const open=Pools.state.jobs.filter(j=>!j.archived);
+    Pools.commit('Test board',s=>{s.board.jobIds=open.map(j=>j.id)});
+    return open.map(j=>j.displayLabel);
+  });
+  assert.equal(projects.length,7);
   const tv=await context.newPage();
   await tv.clock.install();
   await tv.goto(url+'lobby.html');
-  assert.equal((await labels(tv)).length,6);
+  assert.deepEqual(await labels(tv),projects.slice(0,6));
   assert.equal(await tv.evaluate(()=>document.documentElement.scrollHeight),720);
   await tv.clock.fastForward(12500);
   await tv.getByText('Page 2 of 2').waitFor();
-  assert.deepEqual(await labels(tv),['Pool 007']);
-  await p.evaluate(()=>Pools.commit('Archive',s=>{s.jobs[6].archived=true}));
+  assert.deepEqual(await labels(tv),projects.slice(6));
+  await p.evaluate(()=>Pools.commit('Archive',s=>{s.jobs.find(j=>j.id===s.board.jobIds[6]).archived=true}));
   await tv.getByText('Page 1 of 1').waitFor();
-  assert.equal((await labels(tv)).length,6);
+  assert.deepEqual(await labels(tv),projects.slice(0,6));
   await tv.clock.fastForward(61000);
   await tv.locator('footer .paused').waitFor();
   await tv.clock.setFixedTime(new Date());
@@ -141,11 +158,11 @@ test('Seven projects rotate, recover after a stale connection and disappear from
   await tv.getByText('Waiting for the project board').waitFor();
   assert.equal((await labels(tv)).length,0);
   await p.evaluate(()=>Pools.publishBoard());
-  await tv.getByText('Pool 001').waitFor();
+  await tv.getByText(projects[0],{exact:true}).waitFor();
 });
 
 test('Quota failure and a second editor cannot replace the saved board or publish a rejected change',async t=>{
-  const {context,p,click,url}=await workspace(t);
+  const {context,p,click,url}=await workspace(t,{emptyBoard:true});
   const second=await context.newPage();
   await second.goto(url);
   await second.locator('[data-session=take]').waitFor();
@@ -172,7 +189,7 @@ test('Quota failure and a second editor cannot replace the saved board or publis
 });
 
 test('A suspended editor keeps an open draft, then reloads the winning change before updating the TV',async t=>{
-  const {context,p,click,url}=await workspace(t);
+  const {context,p,click,url}=await workspace(t,{emptyBoard:true});
   await click('[data-board=add]');
   await click('[data-board=labels]');
   await p.fill('#labels [name=project]','Draft on the first laptop');
@@ -195,18 +212,21 @@ test('A suspended editor keeps an open draft, then reloads the winning change be
 
 test('Dashboard review opens the precise submission and Back retains the board and current filter',async t=>{
   const {p,click}=await workspace(t);
-  const target=await p.evaluate(()=>{
-    const jobId=Pools.state.jobs[0].id,id=Pools.uid();
+  const initialOrder=await order(p);
+  const {target,address}=await p.evaluate(()=>{
+    const {id:jobId,address}=Pools.state.jobs.find(j=>!j.archived&&!Pools.state.board.jobIds.includes(j.id));
+    const id=Pools.uid();
     Pools.commit('Private sample',s=>s.updates.push({jobId,id,at:Date.now(),by:'Crew',text:'Review me',photos:[]}));
-    return id;
+    return {target:id,address};
   });
-  await p.fill('#job-search','maple');
+  await p.fill('#job-search',address);
   await click('[data-board=filter][data-id=updates]');
-  await click('#attention a.btn');
+  await p.locator('#attention a.btn[href$="/upd/'+target+'"]').click();
   assert.ok(p.url().endsWith('/upd/'+target));
   await click('button[data-back]');
   await p.locator('#job-search').waitFor();
-  assert.equal(await p.locator('#job-search').inputValue(),'maple');
+  assert.deepEqual(await order(p),initialOrder);
+  assert.equal(await p.locator('#job-search').inputValue(),address);
   assert.equal(await p.locator('.available-job:visible').count(),1);
 });
 
@@ -221,7 +241,8 @@ test('Older tabs recognize the version marker and reload after the user chooses 
   await p.waitForFunction(()=>typeof VERSION!=='undefined' && VERSION==='test-upgrade');
   // The inline version marker precedes the deferred dashboard render.
   await p.locator('.available-job').first().waitFor();
-  assert.equal(await p.locator('.available-job').count(),4);
+  assert.equal(await p.locator('.available-job').count(),3);
+  assert.equal(await p.locator('.active-job').count(),4);
 });
 
 test('Mobile contact creation and explicit merge keep jobs distinct and preserve their records',async t=>{
@@ -231,7 +252,7 @@ test('Mobile contact creation and explicit merge keep jobs distinct and preserve
   await click('[data-office=contact]');
   await p.fill('#off-form [name=client]','Sample contact');
   await click('[form=off-form]');
-  assert.equal(await p.evaluate(()=>Pools.state.jobs.length),4);
+  assert.equal(await p.evaluate(()=>Pools.state.jobs.length),9);
   assert.equal(await p.locator('[data-office=start]').count(),1);
   const records=()=>p.evaluate(()=>JSON.stringify([Pools.state.jobs.map(j=>[j.id,j.address]),Pools.state.dms,Pools.state.publications,Pools.state.quotes]));
   const before=await records();

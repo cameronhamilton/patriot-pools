@@ -97,7 +97,7 @@ Tap the whole step row to open a detail panel on desktop or a full page on mobil
 
 **Customer walkthrough**
 
-- Open the Maple Fern sample in the customer view. Verify **2 of 4 steps complete**, **Concrete pad** completed and **Drop off tile** up next. Link the existing [concrete pad photo](sample/concrete-pad.jpg) and curing note to the completed step. Check that the homeowner can enlarge the image and return to the same timeline position.
+- Open the Maple Fern sample in the customer view. Verify **7 of 13 steps complete**, **Concrete pad** completed and **Drop off tile** up next. Link the existing [concrete pad photo](sample/concrete-pad.jpg) and curing note to the completed step. Check that the homeowner can enlarge the image and return to the same timeline position.
 - Post a new tile delivery photo from the crew view. Verify it stays private until the office shares it, then appears only under the correct step and in Updates. Check that the gate code, unshared photos and internal ordering tasks remain private.
 - Mark delivery complete. Verify installation moves up next, the counts change once and the timeline retains earlier work. Finish the milestone, reload and retry. Verify one email matches the timeline and SMS still works in the existing conversation.
 

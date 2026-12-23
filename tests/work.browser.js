@@ -111,7 +111,7 @@ test('Record installation, archive and retrieve the original warranty record aft
     assert.equal(await page.locator('.wk-job-link').count(),1);
   }
   await page.locator('.wk-job-link').click();
-  assert.match(await page.locator('#page').innerText(),/12 boxes.*Tile supply.*TILE-242/);
+  assert.match(await page.locator('#page').innerText(),/12 boxes.*Triangle Tile Supply.*TILE-242/);
   await noOverflow();
   await click('Reopen job');
   await page.locator('.wk-detail summary').first().click();

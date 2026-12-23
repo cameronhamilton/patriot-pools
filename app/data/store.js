@@ -103,7 +103,7 @@
     return validate(s);
   }
 
-  function linkSteps(s, demo) {
+  function linkSteps(s) {
     // Existing v4 cards could be deleted or renamed without updating related visits or orders.
     const jobs = new Map(s.jobs.map(j => [j.id, j]));
     for (const row of [...s.appts, ...s.materials]) {
@@ -114,16 +114,9 @@
         row.needsReview = true;
       }
     }
-    if (!demo) return;
-    const links = new Map([['Tile drop-off', 'Drop off tile'], ['Backfill trenches', 'Backfill trenches'],
-      ['Tile and coping install', 'Tile and coping install'], ['Concrete pad pour', 'Concrete pad']]);
-    for (const visit of s.appts) {
-      const task = jobs.get(visit.jobId).tasks.find(t => t.title === links.get(visit.title));
-      if (task) { visit.taskId = task.id; visit.crewId = task.ownerId; }
-    }
   }
 
-  function migrate(raw, isNewDemo = false) {
+  function migrate(raw) {
     check(record(raw), 'This file is not a Patriot Pools backup.');
     const version = raw.schemaVersion ?? 4;
     check(version <= SCHEMA, 'This backup needs a newer version of the app.');
@@ -158,15 +151,13 @@
       m.qty = String(m.qty ?? '');
       for (const field of ['unit', 'orderRef', 'deliveryDate', 'installedProduct', 'installedDate', 'serial', 'lot', 'model', 'quoteId']) m[field] ??= '';
     }
-    linkSteps(s, isNewDemo);
-    P.initComms(s, isNewDemo);
+    linkSteps(s);
+    P.initComms(s);
     return normalizeOptionalFields(s);
   }
 
   function resetData(settings) {
-    const seed = P.legacySample();
-    if (settings) seed.settings = {...seed.settings, ...settings};
-    return migrate(seed, true);
+    return validate(P.sampleData(settings));
   }
   function parseSnapshot(raw) {
     try { return JSON.parse(raw); }

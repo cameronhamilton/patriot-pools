@@ -72,7 +72,7 @@ The [original entry point](https://github.com/cameronhamilton/patriot-pools/blob
 - [x] Replace the top of `renderDash` with searchable Available jobs and Active Jobs. Support drag insertion, touch and keyboard controls, inline crew selection, next-step assignment and completion. Keep urgent tasks and material reminders with the job. Split reply, decision and crew-review counts into links. Only labeled actions should change data. Until 05 replaces the card view, resolve job links by ID and temporarily clear any conflicting filter.
 - [x] Add approved display labels, a safe phase label and a shared visible-step progress calculation. Use a generated project number and anonymous crew alias as defaults. Show **No steps yet** for empty jobs. The initial phase can be selected by the office until milestone mapping arrives in 11.
 
-**Pass when** assignment and reordering survive reload, duplicate drops are harmless, and removal leaves the job intact. Changing the lead preserves the assigned tile crew. Maple Fern shows 5 of 7 steps complete for the office and 2 of 4 for the homeowner.
+**Pass when** assignment and reordering survive reload, duplicate drops are harmless, and removal leaves the job intact. Changing the lead preserves the assigned tile crew. Maple Fern shows 10 of 16 steps complete for the office and 7 of 13 for the homeowner.
 
 ### 04. Ship the castable display
 
@@ -139,7 +139,7 @@ The [original entry point](https://github.com/cameronhamilton/patriot-pools/blob
 - [x] Extend the checklist template with ordered milestones and stable step IDs. Map existing steps without changing IDs or completion dates. Preserve unmapped steps under a reviewable group. Use the same visible, committed steps for Project, email and SMS. Derive the lobby phase from an approved label.
 - [x] Expand the current milestone first. Show overlapping work, waiting reasons cleared for customers, next confirmed visit and pending handover. Open a step by ID with its description, status, known dates, published notes, photo gallery, next step and **Ask about this step**. Back restores the timeline position.
 
-**Pass when** Maple Fern shows 2 of 4 across customer channels. Link the bundled concrete pad photo to its step, rename the step and verify the photo still opens. Quillan Ridge retains its pending inspection. Private steps and other jobs' files stay out of all customer views.
+**Pass when** Maple Fern shows 7 of 13 across customer channels. Link the bundled concrete pad photo to its step, rename the step and verify the photo still opens. Quillan Ridge retains its pending inspection. Private steps and other jobs' files stay out of all customer views.
 
 ### 12. Automate progress summaries and finish the walkthrough
 

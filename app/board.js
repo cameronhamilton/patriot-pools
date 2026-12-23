@@ -63,7 +63,7 @@
     const due=P.state.materials.filter(m=>m.jobId===j.id&&m.status!=='delivered'&&m.needBy&&m.needBy<=P.ymd()&&P.committed(m)).length;
     const blocked=j.tasks.filter(t=>t.status==='blocked'&&P.committed(t)).length;
     return `<article class="active-job" draggable="true" data-board-id="${j.id}">
-      <div class="board-line">${grip}<span class="rank">${index+1}</span><div class="grow">${go(j)}<div class="sub">${e(j.client||j.displayLabel)}${start?' · Starts '+shortDate(start.date):''}</div></div>
+      <div class="board-line">${grip}<span class="rank">${index+1}</span><div class="grow">${go(j)}<div class="sub">${e(j.client||j.displayLabel)}${start?(start.date<P.ymd()?' · Started ':' · Starts ')+shortDate(start.date):''}</div></div>
         <div class="board-tools">
         ${btn(j.id,'up','Move up',icon('up'),'icon-btn',index===0?'disabled':'')}
         ${btn(j.id,'down','Move down',icon('down'),'icon-btn',index===all.length-1?'disabled':'')}

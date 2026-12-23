@@ -18,7 +18,9 @@ async function launch(t,width=390) {
   await page.goto(`http://127.0.0.1:${app.address().port}/patriot-pools/`);
   const ids=await page.evaluate(()=>{
     const P=globalThis.Pools,j=P.state.jobs[0];
-    return {job:j.id,crew:j.tasks[4].ownerId,pad:j.tasks[4].id,delivery:j.tasks[5].id,lights:P.state.quotes[1].id};
+    const pad=j.tasks.find(t=>t.title==='Concrete pad');
+    const delivery=j.tasks.find(t=>t.title==='Drop off tile');
+    return {job:j.id,crew:pad.ownerId,pad:pad.id,delivery:delivery.id,lights:P.state.quotes[1].id};
   });
   const button=name=>page.getByRole('button',{name,exact:true});
   const go=route=>page.evaluate(route=>Pools.go(route),route);
@@ -29,14 +31,14 @@ async function launch(t,width=390) {
 test('homeowner timeline, photo, Back, saved question and independent unread receipts',async t=>{
   const {page,ids,button,go,role,body}=await launch(t);
   await role('customer',ids.job);
-  assert.match(await body(),/2 of 4 steps complete/);
+  assert.match(await body(),/7 of 13 steps complete/);
   assert.doesNotMatch(await body(),/Gate code|Order equipment/);
   assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
   await page.locator(`.cm-timeline [data-id="home/${ids.pad}"]`).click();
   await button('Open photo 1').click();
   await page.waitForFunction(()=>document.querySelector('.cm-image')?.naturalWidth>0);
   await button('Return to note').click();
-  await button('Long plumb').click();
+  await button('Shotcrete shell').click();
   assert.match(await body(),/Structure & utilities/i);
   await button('Concrete pad').click();
   await button('‹ Back to timeline').click();
@@ -149,13 +151,15 @@ test('saved revision preview, immutable approval, selected attachment and linked
 });
 test('Undo cancels queued mail and one simulated delivery survives reload and repeated completion',async t=>{
   const {page,ids,button,go}=await launch(t,1280);
-  const complete=()=>page.evaluate(()=>{
-    const j=Pools.state.jobs[0];
-    Pools.changeStatus(j.id,j.tasks[6].id,'done');
-  });
+  const finish=await page.evaluate(()=>Pools.visibleTasks(Pools.state.jobs[0])
+    .filter(t=>t.milestoneId==='finishes' && t.status!=='done').map(t=>t.id));
+  const last=finish.pop();
+  const setStatus=(id,status)=>page.evaluate(([job,id,status])=>Pools.changeStatus(job,id,status),[ids.job,id,status]);
+  const complete=()=>setStatus(last,'done');
   const count=()=>page.evaluate(()=>Pools.state.log.filter(m=>m.deliveryKey).length);
   await go(`cust/${ids.job}/msgs`);
-  await page.evaluate(({job,delivery})=>Pools.changeStatus(job,delivery,'done'),ids);
+  for(const id of finish)await setStatus(id,'done');
+  assert.equal(await page.evaluate(()=>Pools.state.outbox.length),0);
   await complete();
   assert.equal(await page.evaluate(()=>Pools.state.outbox.length),1);
   await page.locator('#toast button').click();
@@ -169,10 +173,7 @@ test('Undo cancels queued mail and one simulated delivery survives reload and re
   await page.reload();
   await page.clock.fastForward(12000);
   assert.equal(await count(),1);
-  await page.evaluate(()=>{
-    const j=Pools.state.jobs[0];
-    Pools.changeStatus(j.id,j.tasks[6].id,'todo');
-  });
+  await setStatus(last,'todo');
   await complete();
   await page.reload();
   await page.clock.fastForward(12000);

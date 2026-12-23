@@ -20,23 +20,28 @@ test('timeline, SMS and email use the same public steps, appointments and totals
   s.appts.unshift({id:'private',title:'Private meeting',jobId:j.id,date:P.ymd(),internal:true});
   s.appts.unshift({id:'linked',title:'Hidden visit',jobId:j.id,date:P.ymd(),taskId:j.tasks[0].id});
   for (const content of [P.portalPage(j),C.summary(s,j)]) {
-    assert.match(content,/2 of 4 steps complete/);
+    assert.match(content,/7 of 13 steps complete/);
     assert.match(content,/Drop off tile/);
     assert.doesNotMatch(content,/Order equipment|Gate code|Private meeting|Hidden visit/);
   }
-  j.tasks[4].title='New name';
-  P.route=['home',j.tasks[4].id];
+  const pad=j.tasks.find(t=>t.title==='Concrete pad');
+  pad.title='New name';
+  P.route=['home',pad.id];
   assert.match(P.portalPage(j),/asset:concrete-pad.jpg/);
   P.route=['home',s.jobs[1].tasks[0].id];
   assert.match(P.portalPage(j),/unavailable/);
-  const complete=s.jobs[3];
-  P.role='customer';P.actor=complete.id;P.route=['home'];
-  const page=P.portalPage(complete);
-  assert.match(page,/Handover pending/);
+  const [inspection,complete]=s.jobs.slice(3,5);
+  P.actor=inspection.id;P.route=['home'];
+  const page=P.portalPage(inspection);
+  assert.doesNotMatch(page,/Handover pending/);
   assert.match(page,/Steel inspection/);
+  assert.match(page,/The county moved our inspection/);
+  assert.doesNotMatch(page,/Hold the concrete truck/);
+  P.actor=complete.id;
+  assert.match(P.portalPage(complete),/Handover pending/);
 });
 test('published versions keep the internal submission private and broadcasts leave pending questions alone',()=>{
-  const {s,j}=sample(),t=j.tasks[5],u={id:'new',jobId:j.id,taskId:t.id,at:123,text:'Leave this gate code private',photos:['one','private']};
+  const {s,j}=sample(),t=j.tasks.find(t=>t.title==='Drop off tile'),u={id:'new',jobId:j.id,taskId:t.id,at:123,text:'Leave this gate code private',photos:['one','private']};
   s.updates.push(u);
   const incoming={id:'incoming',at:Date.now(),jobId:j.id,from:'client',body:'Do I need to be there?'};
   s.dms.push(incoming);
@@ -64,10 +69,10 @@ test('published versions keep the internal submission private and broadcasts lea
 });
 test('customer step links skip private work and suppress internal reasons in every delivery template',()=>{
   const {s,j,q}=sample();
-  const pad=j.tasks[4], step=j.tasks[5], privateStep=j.tasks[0];
+  const pad=j.tasks.find(t=>t.title==='Concrete pad'), step=j.tasks.find(t=>t.title==='Drop off tile'), privateStep=j.tasks[0];
   step.status='blocked'; step.reason='private dispatch notes'; step.publicReason='The road is closed.';
   s.appts.unshift({id:'private',title:'Internal planning',jobId:j.id,date:P.ymd(),internal:true});
-  j.tasks.splice(5,0,{...privateStep,id:P.uid(),title:'Private scheduling detail',milestoneId:'finishes'});
+  j.tasks.splice(j.tasks.indexOf(step),0,{...privateStep,id:P.uid(),title:'Private scheduling detail',milestoneId:'finishes'});
   s.settings.showCrew=false;
   P.route=['home',pad.id];
   assert.doesNotMatch(P.portalPage(j),/Summit Concrete Co/);
@@ -130,10 +135,13 @@ test('revisions keep cents and the exact file, reject old approvals, and retain 
 });
 test('milestone queue ignores private work, waits for all public steps, and retries only unsent items',()=>{
   const {s,j}=sample();
-  const delivery=j.tasks[5],install=j.tasks[6];
+  const pending=P.visibleTasks(j).filter(t=>t.milestoneId==='finishes' && t.status!=='done');
+  const install=pending.pop();
   P.queueMilestones(s,j,j.tasks[0]);
-  delivery.status='done';
-  P.queueMilestones(s,j,delivery);
+  for(const t of pending){
+    t.status='done';
+    P.queueMilestones(s,j,t);
+  }
   assert.deepEqual(s.outbox,[]);
   j.email=''; install.status='done';
   P.queueMilestones(s,j,install);
@@ -147,11 +155,11 @@ test('milestone queue ignores private work, waits for all public steps, and retr
   assert.equal(o.status,'sent');
   assert.throws(()=>C.sendQueued(s,o.key));
   assert.equal(s.log.filter(m=>m.deliveryKey===o.key).length,1);
-  assert.match(s.log[0].body,/4 of 4 steps complete/);
+  assert.match(s.log[0].body,/11 of 13 steps complete/);
   assert.match(s.log[0].body,/#\/home\/milestone\/finishes/);
   s.log=[];
   const restored=P.migrate(s);
-  P.queueMilestones(restored,restored.jobs[0],restored.jobs[0].tasks[6]);
+  P.queueMilestones(restored,restored.jobs[0],restored.jobs[0].tasks.find(t=>t.id===install.id));
   assert.equal(restored.outbox.length,1);
   assert.equal(restored.outbox[0].status,'sent');
 });
@@ -161,7 +169,7 @@ test('additional scope releases matching work and material only once and blocks 
     proposedTask:'Place fence posts',proposedMaterial:'Wooden posts',proposedQty:'5 posts',proposedMilestone:'finishes'};
   const a=C.saveRevision(s,j,'',draft,{}), other=C.saveRevision(s,j,'',{...draft,title:'Second change'},{});
   a.status=other.status='sent';
-  assert.equal(P.visibleTasks(j).length,4);
+  assert.equal(P.visibleTasks(j).length,13);
   assert.equal(s.materials.filter(m=>m.quoteId===a.id).length,0);
   C.decide(s,j.id,a.id,true,'',j.id);
   const task=P.visibleTasks(j).find(t=>t.quoteId===a.id);

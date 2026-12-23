@@ -20,14 +20,14 @@ test('Settings imports, Undo and validated IndexedDB restore work on a phone und
   const button = name => page.getByRole('button',{name,exact:true});
   const count = () => page.evaluate(() => Pools.state.jobs.length);
   await page.goto(url);
-  assert.equal(await count(),4);
+  assert.equal(await count(),9);
   await button('Import jobs and steps').click();
   await page.locator('#dt-table').fill('Address\tStep\tStatus\n123 Test Ave\tPour pad\tIncomplete');
   await button('Import 1').click();
-  assert.equal(await count(),5);
+  assert.equal(await count(),10);
   assert.equal(await page.evaluate(() => Pools.state.jobs.at(-1).tasks[0].status),'todo');
   await button('Undo').click();
-  assert.equal(await count(),4);
+  assert.equal(await count(),9);
 
   await button('Restore backup').click();
   await page.locator('#dt-restore-file').setInputFiles(path.join(__dirname,'fixtures/v4-backup.json'));

@@ -1,6 +1,6 @@
 # Patriot Pools
 
-A local prototype for running pool projects from the office, recording crew work and showing homeowners what happens next. The sample workspace opens with four jobs. All email, SMS, approvals and delivery records are simulations. Use sample information for demonstrations.
+A local prototype for running pool projects from the office, recording crew work and showing homeowners what happens next. The sample workspace has nine fictional projects. Four are on the lobby board, three more are available to add, and two have searchable warranty records. All email, SMS, approvals and delivery records are simulations. Use sample information for demonstrations.
 
 ## Start the demo
 
@@ -12,6 +12,8 @@ node scripts/serve.js
 
 Open [the dashboard](http://127.0.0.1:4173/) in Chrome. Keep the terminal open. To stop the server, press Ctrl+C in that terminal. For a static deployment keep `index.html`, `lobby.html`, `app/`, `assets/`, `styles/` and `sample/` together. The paths also work under `/patriot-pools/`. Opening the file directly is useful for a quick look. Use HTTP for the two-tab demonstration.
 
+New workspaces use the day you open the demo to schedule visits, material orders and inspections. Saved projects keep their original dates. To try the new examples without changing an existing workspace, open the dashboard in a private browser window. A reset replaces all saved records in that browser profile and origin.
+
 ## Choose the display theme
 
 In the Office view, open **Settings → Dark mode**. The switch saves immediately and updates the office, crew, and homeowner views plus any open lobby tab in the same browser profile and origin. Choose **Preview lobby display** beside it to see the TV layout. Switching the theme leaves unfinished company edits in the form. **Save settings** saves those edits separately.
@@ -21,18 +23,18 @@ New demos and older backups without a theme start in light mode. The preference 
 ## Demonstrate the lobby board
 
 1. Choose **Open lobby display** on Dashboard. Cast **only that tab**, or move it to an extended display. Mirroring the entire desktop exposes office activity. Keep the laptop awake with both tabs open in the same browser profile.
-2. In the office tab, drag **740 Maple Fern Way** into **Active Jobs**. On a phone or keyboard, use the plus button. The board starts empty so the owner chooses which jobs appear.
+2. In the office tab, drag **86 Heron Point Lane** into **Active Jobs**. On a phone or keyboard, use the plus button. Four other projects are already on the board.
 3. Choose **Assign crew**, select two people, set the lead and choose the next step’s owner. Save. The job lead and step owner can differ. Use **Settings → People & crews** to add individuals, crews and subcontractors.
-4. Add Bramblewood. Drag it ahead of Maple Fern or use the arrows. Remove a card and use **Undo**. Removing a card keeps the job and history. Archiving the job also removes it from the board.
+4. Drag Bramblewood ahead of Maple Fern or use the arrows. Remove a card and use **Undo**. Removing a card keeps the job and history. Archiving the job also removes it from the board.
 5. Click the TV label on a card to approve a project label, crew alias or phase. Check **Preview** before casting. Use anonymous labels. Review custom text manually since automatic checks catch only some private details.
-6. Open Messages on the laptop. The display stays on the ordered board. Maple Fern starts at **5 of 7** for office staff and **2 of 4** on the lobby and homeowner views. The three ordering tasks are internal.
+6. Open Messages on the laptop. The display stays on the ordered board. Maple Fern starts at **10 of 16** for office staff. Homeowners see **7 of 13** and the lobby shows **54%**. The three ordering tasks are internal.
 
 The lobby displays six jobs at once and rotates every 12 seconds. A separate snapshot contains project labels, phase, percentage, crew aliases, theme and refresh metadata. The editing tab refreshes it on save and every 12 seconds. After a minute without a refresh, the display warns that updates are paused. The remaining hardware check is readability, timing and reconnection on the owner's actual laptop and TV.
 
 ## Walk through a project
 
-- **Office.** Open a job by address. Edit proposed dates and confirm the scheduled start independently. Moving the start flags related visits and orders for review. Use **Materials** for editable item suggestions, quantity, unit, supplier, order, delivery and installation details. Use **History** to record handover and archive the work. Search archived jobs by address, product, serial number or supplier.
-- **Crew.** Use the top-right view selector to switch from **Office** to **Crew** and choose the person assigned to the step. Open Today, My jobs or Calendar. Report a delay, update an assigned visit or submit a photo and note for office review. A change to a locked start needs approval.
+- **Office.** Open a job by address. Edit proposed dates and confirm the scheduled start independently. Moving the start flags related visits and orders for review. Use **Materials** for editable item suggestions, quantity, unit, supplier, order, delivery and installation details. Use **History** to record handover and archive the work. Search archived jobs by address, product, serial number or supplier. Try **TW27-63851** for a replacement pump or **SB-4186** for a tile lot.
+- **Crew.** Use the top-right view selector to switch from **Office** to **Crew** and choose the person assigned to the step. Choose **Jordan Lee** to see the afternoon backfill visit at Larkspur Hollow on the first day. Open Today, My jobs or Calendar. Report a delay, update an assigned visit or submit a photo and note for office review. A change to a locked start needs approval.
 - **Office review.** Return to Office. Choose **Crew updates** on Dashboard, review the submission, select the photos to share and edit the customer caption. Preview and publish. The original submission stays private. Messages keeps customer questions open until an explicit reply or **Handled**.
 - **Homeowner.** Choose **Homeowner** and Maple Fern from the view selector. Expand a milestone and select **Concrete pad** to see an approved photo, note and the next step. Ask about the step to start a message. **Preview project** from an office contact is read-only and leaves unread counts unchanged.
 - **Quotes.** In the homeowner view, inspect the pending waterfall lights add-on. Acceptance changes the project total from $68,500 to $70,850 and releases the associated order once. Declining keeps the original total. Use the office customer's **Quotes** tab to prepare a new revision or scope change.

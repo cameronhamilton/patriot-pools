@@ -16,7 +16,7 @@ function setup() {
 
 test('One hundred summaries have no hidden task controls and a job without steps is not complete', () => {
   const s = setup();
-  while (s.jobs.length<100) {
+  while (s.jobs.filter(j=>!j.archived).length<100) {
     const j = {id:P.uid(),address:'Example '+s.jobs.length,tasks:Array.from({length:14},()=>({id:P.uid(),title:'Site prep',status:'todo'}))};
     s.jobs.push(P.initJob(j,s));
   }

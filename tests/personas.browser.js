@@ -92,7 +92,7 @@ for (const location of ['/', '/patriot-pools/', 'file']) {
     await page.goto(url+'?c='+encodeURIComponent(id)+'#/settings');
     await expectPage(page,'customer','home',/Decking & finishes/);
     await checkBrand(page);
-    assert.match(await page.locator('main').innerText(),/2 of 4 steps complete/);
+    assert.match(await page.locator('main').innerText(),/7 of 13 steps complete/);
     assert.equal(await page.locator('[data-session="switch"]').count(),0);
     await page.locator('nav [data-go="cupd"]').click();
     await page.locator('img[data-file]').first().evaluate(image => image.decode());

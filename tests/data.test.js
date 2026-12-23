@@ -34,10 +34,10 @@ test('new demo, blank portal and existing empty database remain distinct', () =>
   const fresh = P.load({storage});
   assert.equal(fresh.settings.company, 'Patriot Pools');
   assert.equal(fresh.revision,1);
-  assert.deepEqual(fresh.board.jobIds,[]);
-  assert.equal(fresh.appts.filter(a => a.date===P.ymd()).length,1);
-  assert.equal(fresh.appts.find(a => a.title==='Tile drop-off').taskId,fresh.jobs[0].tasks[5].id);
-  assert.equal(P.progress(fresh.jobs[0],true,fresh).total,4);
+  assert.deepEqual(fresh.board.jobIds,[0,2,3,1].map(i=>fresh.jobs[i].id));
+  assert.equal(fresh.appts.filter(a => a.date===P.ymd()).length,3);
+  assert.equal(fresh.appts.find(a => a.title==='Tile drop-off').taskId,fresh.jobs[0].tasks.find(t => t.title==='Drop off tile').id);
+  assert.equal(P.progress(fresh.jobs[0],true,fresh).total,13);
   assert.deepEqual(P.load({storage}),fresh);
   const existing = local();
   existing.setItem(P.LEGACY_KEY,JSON.stringify({jobs:[],settings:{company:'Empty'}}));
@@ -147,7 +147,7 @@ test('restore a damaged v5 only if unchanged and preserve its original bytes', (
   assert.throws(() => P.load({storage}),/could not be read/);
   P.persist(P.resetData(),null,storage);
   assert.ok([...storage.data.values()].includes('new data'));
-  assert.equal(P.load({storage}).jobs.length,4);
+  assert.equal(P.load({storage}).jobs.length,9);
 });
 
 test('Restore retains board order and approval receipts, holding queued progress summaries for review',async()=>{
