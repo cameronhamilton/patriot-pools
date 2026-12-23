@@ -60,3 +60,11 @@ html[data-theme="dark"] .bottom b{color:#8cdaff}
 html[data-theme="dark"] .bar{background:var(--track)}
 html[data-theme="dark"] .bar i{background:var(--meter)}
 html[data-theme="dark"] .live:before{box-shadow:0 0 .75em #60e6bb75}
+
+@media(min-width:850px){
+ section[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ section[data-count="1"],section[data-count="2"],section[data-count="3"]{grid-template-rows:1fr}
+ section[data-count="1"]{grid-template-columns:1fr}
+ section[data-count="2"]{grid-template-columns:1fr 1fr}
+ section:is([data-count="1"],[data-count="2"],[data-count="4"]) h2{font-size:1.95em}
+}

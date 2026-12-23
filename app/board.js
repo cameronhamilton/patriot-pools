@@ -7,6 +7,7 @@
   const crewLabel=j=>j.crewAlias || assigned(j)[0]?.alias || 'Unassigned';
   const phaseOf=j=>{
     const {next,total}=P.progress(j,true);
+    if(next?.status==='blocked')return next.milestoneId==='structure'&&P.publicVisits(j).some(a=>a.taskId===next.id&&a.type==='inspection'&&!a.outcome)?'Awaiting inspection':'Waiting';
     if(!total)return 'Planning';
     if(!next)return j.handoverAt?'Complete':'Handover pending';
     const phase=j.displayPhase||next.milestoneId;
@@ -69,7 +70,7 @@
         ${btn(j.id,'down','Move down',icon('down'),'icon-btn',index===all.length-1?'disabled':'')}
         ${btn(j.id,'remove','Remove from board',icon('close'))}</div>
       </div>
-      <div class="bb-progress"><div><i style="width:${pr.pct}%"></i></div><span>${pr.done} of ${pr.total} · ${pr.pct}%</span></div>
+      <div class="bb-progress"><div><i style="width:${pr.pct}%"></i></div><span>Office · ${pr.done} of ${pr.total} · ${pr.pct}%</span></div>
       <div class="board-line">${btn(j.id,'assign','Assign crew',icon('cust')+' '+(people.length?e(people.map(p=>p.name+(p.id===j.leadId?' (lead)':'')).join(', ')):'Assign crew')+icon('down'),'btn sm ghost assign-btn')}
         ${btn(j.id,'labels','Edit lobby labels',icon('tv')+' '+e(j.displayLabel),'label-btn')}</div>
       ${t?`<div class="board-task"><div class="grow"><span class="sub">${({doing:'In progress',blocked:'Blocked'})[t.status]||'Up next'}</span><b>${e(t.title)}</b></div>
@@ -84,20 +85,22 @@
     const add=(j,title,subtitle,action,type='tasks')=>rows.push({j,title,subtitle,action,type});
     for(const j of s.jobs){
       const path='cust/'+j.id+'/';
+      if(j.partial)add(j,'Partial handover',P.person(j.partial.ownerId)?.name+' · '+P.date(j.partial.date),P.work.link('Follow up','jobs/'+j.id+'/history'),'visits');
+      for(const m of s.materials.filter(m=>m.jobId===j.id&&m.qtyPending&&P.committed(m)))add(j,m.name,'Confirm amount · '+P.date(m.qtyDue),P.work.btn('Review','material',m.id));
       if(P.waiting(j).length)add(j,'Reply to '+(j.client||j.address),'Customer message',`<a class="btn sm ghost" data-go="${path}msgs" href="#/${path}msgs">Reply</a>`,'replies');
-      for(const q of s.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&!q.ackAt))
-        add(j,q.title,'Quote '+q.status,`<a class="btn sm ghost" href="#/${path}quo/${q.id}">Review</a>`,'quotes');
+      for(const q of s.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&(!q.ackAt||q.reviewSchedule)))
+        add(j,q.title,q.reviewSchedule?'Approved · Review dates':'Quote '+q.status,`<a class="btn sm ghost" href="#/${path}quo/${q.id}">Review</a>`,'quotes');
       for(const u of s.updates.filter(u=>u.jobId===j.id&&!u.sentAt))
         add(j,'Update from '+(u.by||'the office'),P.date(u.at),`<a class="btn sm ghost" href="#/${path}upd/${u.id}">Review</a>`,'updates');
       if(j.archived)continue;
-      for(const a of s.appts.filter(a=>a.jobId===j.id&&(a.changeRequest||a.needsReview)))
-        add(j,a.title,a.changeRequest?'Reschedule request':'Check appointment',btn(a.id,'visit','Review visit','Review','btn ghost sm'));
+      for(const a of s.appts.filter(a=>a.jobId===j.id&&(a.changeRequest||a.needsReview||a.shareRequested)))
+        add(j,a.title,a.changeRequest?'Reschedule request':a.shareRequested?'Sharing requested':'Check appointment',btn(a.id,'visit','Review visit','Review','btn ghost sm'),'visits');
       for(const t of j.tasks.filter(t=>P.committed(t)&&t.status==='blocked'))
         add(j,t.title,'Blocked · '+(t.reason||'Check with the crew'),`<a class="btn ghost sm" href="#/jobs/${j.id}/steps">Open job</a>`);
       for(const m of s.materials.filter(m=>m.jobId===j.id&&P.committed(m)&&(m.needsReview || m.needBy && (m.status==='order'&&m.needBy<=P.ymd(soon)||m.status==='ordered'&&m.needBy<=today))))
         add(j,m.name,(m.needsReview?'Review date':m.status==='order'?'To order':'Check delivery')+(m.needBy?' · Needed '+P.date(m.needBy):''),btn(m.id,'material','Review '+m.name,'Review','btn ghost sm'));
       const pr=P.progress(j);
-      if(!pr.total||!pr.next||pr.next.status==='todo')add(j,!pr.total?'No steps yet':!pr.next?'Review handover':'Choose the next step',j.client,`<a class="btn ghost sm" href="#/jobs/${j.id}/steps">Open job</a>`);
+      if(!j.partial&&(!pr.total||!pr.next||pr.next.status==='todo'))add(j,!pr.total?'No steps yet':!pr.next?'Review handover':'Choose the next step',j.client,`<a class="btn ghost sm" href="#/jobs/${j.id}/steps">Open job</a>`);
     }
     return rows;
   }
@@ -105,7 +108,7 @@
     return `<button class="metric ${activeFilter===type?'chosen':''}" data-board="filter" data-id="${type}"><span>${icon(iconName)}${title}</span><b>${count}</b></button>`;
   }
   function attentionList(alerts){
-    const visible=alerts.filter(a=>!activeFilter||activeFilter===a.type);
+    const visible=alerts.filter(a=>!activeFilter||activeFilter===a.type||activeFilter==='tasks'&&a.type==='visits');
     return `<section class="panel" id="attention"><div class="spread"><h2>Needs attention</h2>${activeFilter?btn('','filter','Show all alerts','Show all','office-back'):'<span class="pill">'+alerts.length+'</span>'}</div>
     <div class="office-list">${visible.map(a=>`<div><div class="grow"><b>${e(a.title)}</b><div class="sub">${e(a.subtitle)} · ${go(a.j)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up.</p>'}</div></section>`;
   }
@@ -124,11 +127,13 @@
     return `<div class="board-page">
       <div class="spread board-heading"><div><h1>Project dashboard</h1><p class="muted">${date}</p></div>
       <div class="row">
+      <span class="sub" id="lobbyAck"></span>
       ${btn('','new','New job',icon('plus')+' New job','btn ghost')}
       <a class="btn" href="lobby.html" target="_blank" rel="noopener">${icon('tv')} Open lobby display ${icon('arrow')}</a></div></div>
-      <div class="board-grid">
+      ${P.operations(alerts)}
+      <div class="board-grid" ${P.route[1]&&P.route[1]!=='board'?'hidden':''}>
         <aside class="pool-rail panel" data-drop="remove">
-          <div class="spread"><h2>Available jobs</h2><span class="pill">${list.length}</span></div>
+          <div class="spread"><h2>Available jobs</h2><button class="op-collapse" data-board="collapse" aria-expanded="true">Hide</button><span class="pill">${list.length}</span></div>
           <label class="pool-search">${icon('search')}<input id="job-search" type="search" aria-label="Search available jobs" value="${e(query)}" placeholder="Find a job or customer"></label>
           <div id="available">${list.map(available).join('')}</div>
           <p class="empty" id="no-matches" hidden>${list.length?'No matching jobs.':'All open jobs are on the board.'}</p>
@@ -148,13 +153,14 @@
           <h3>Drag jobs here to get started</h3><p>Or use the <b>+</b> beside a job. The lobby will show your active projects in priority order.</p></div>`}
         </section>
       </div>
-      <div class="metrics">${summary('Needs reply','log',count('replies'),'replies')+summary('Quote decisions','cquo',count('quotes'),'quotes')+summary('Crew updates','cupd',count('updates'),'updates')+summary('Job reminders','clock',count('tasks'),'tasks')}</div>
+      ${P.route[1]?'':`<div class="metrics">${summary('Needs reply','log',count('replies'),'replies')+summary('Quote decisions','cquo',count('quotes'),'quotes')+summary('Crew updates','cupd',count('updates'),'updates')+summary('Job reminders','clock',count('tasks')+count('visits'),'tasks')}</div>
       <div class="office-columns">${attentionList(alerts)}<div class="stack">${upcoming(s)}
         <div class="panel"><h2>Materials coming up</h2>
         <div class="office-list">${s.materials.filter(m=>P.committed(m)&&!P.job(m.jobId)?.archived&&m.status!=='delivered').sort((a,b)=>(a.needBy||'9').localeCompare(b.needBy||'9')).slice(0,5).map(m=>`<div><div class="grow"><b>${e(m.name)}</b><div class="sub">${e(P.job(m.jobId)?.address)} · ${m.deliveryDate?'Delivery '+P.date(m.deliveryDate):m.needBy?'Needed by '+P.date(m.needBy):'Date to confirm'}</div></div>${btn(m.id,'material','Review '+m.name,m.status==='order'?'To order':'Ordered','btn ghost sm')}</div>`).join('')||'<p class="empty">No outstanding materials.</p>'}</div></div></div>
-      </div></div>`;
+      </div>`}</div>`;
   }
   function afterBoard(){
+    P.lobbyAck?.();
     const list=document.getElementById('available');
     if(!list)return;
     const q=query.toLowerCase().trim();
@@ -182,6 +188,10 @@
     const list=P.state.board.jobIds, index=list.indexOf(id);
     const j=P.job(id),task=j&&P.progress(j).next;
     switch(action){
+      case 'collapse':{
+        const rail=target.closest('.pool-rail'),hidden=rail.classList.toggle('folded');
+        target.textContent=hidden?'Show':'Hide';target.setAttribute('aria-expanded',String(!hidden));return;
+      }
       case 'add':return move(id);
       case 'remove':return move(id,null,true);
       case 'up':return move(id,list[index-1]);
@@ -196,7 +206,7 @@
       case 'material':return P.editMaterial(id);
       case 'preview':{
         publishBoard();
-        const dlg=P.modal('Lobby preview','<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>','<p class="sub grow">Cast only the lobby tab to keep office work private.</p><a class="btn" href="lobby.html" target="_blank" rel="noopener">Open lobby display ↗</a>');
+        const dlg=P.modal('Lobby preview','<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>','<p class="sub grow">Open the lobby display, then use Chrome’s Cast tab option. Keep the office tab open. Never mirror the entire desktop.</p><a class="btn" href="lobby.html" target="_blank" rel="noopener">Open lobby display ↗</a>');
         dlg.classList.add('preview-window');
         const wrap=dlg.querySelector('.screen-wrap');
         const fit=new ResizeObserver(()=>{wrap.firstElementChild.style.transform='scale('+wrap.clientWidth/1280+')'});

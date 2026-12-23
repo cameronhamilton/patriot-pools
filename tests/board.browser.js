@@ -141,11 +141,11 @@ test('Seven projects rotate, recover after a stale connection and disappear from
   const tv=await context.newPage();
   await tv.clock.install();
   await tv.goto(url+'lobby.html');
-  assert.deepEqual(await labels(tv),projects.slice(0,6));
+  assert.deepEqual(await labels(tv),projects.slice(0,4));
   assert.equal(await tv.evaluate(()=>document.documentElement.scrollHeight),720);
   await tv.clock.fastForward(12500);
   await tv.getByText('Page 2 of 2').waitFor();
-  assert.deepEqual(await labels(tv),projects.slice(6));
+  assert.deepEqual(await labels(tv),projects.slice(4));
   await p.evaluate(()=>Pools.commit('Archive',s=>{s.jobs.find(j=>j.id===s.board.jobIds[6]).archived=true}));
   await tv.getByText('Page 1 of 1').waitFor();
   assert.deepEqual(await labels(tv),projects.slice(0,6));

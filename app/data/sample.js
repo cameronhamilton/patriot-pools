@@ -160,6 +160,8 @@ function sampleData(settings) {
   step(maple,'finishes','Plaster and fill',marcus,'todo','Apply the midnight blue interior finish and begin filling the pool.');
   const startup = step(maple,'startup','Equipment startup',jordan,'todo','Start the pump and heater, test the spa controls and check the water balance.');
   step(maple,'startup','Pool school',jordan,'todo','Walk through the controls, cleaning routine and warranty documents together.');
+  lights.taskId=tile.id;
+  tile.dependsOn=drop.id;
   visit(maple,drop,1,'08:00','Tile drop-off','delivery','Driver will call before unloading.');
   visit(maple,tile,3,'09:00','Tile and coping install','install','Start with the spa face and waterline.');
   note(maple,'crew','Gate code 4816. Use the side gate left of the garage. Latch it every time so the dogs stay in.',true);
@@ -240,8 +242,10 @@ function sampleData(settings) {
   const steel = step(ridge,'structure','Tie reinforcing steel',crew,-3);
   const inspection = step(ridge,'structure','Steel inspection',ben,'blocked','The county inspector checks the reinforcement before we cover it with concrete.');
   inspection.reason = 'County moved the inspection. Hold the concrete truck until sign-off.';
+  inspection.publicCheck = date(2);
   inspection.publicReason = 'The county moved our inspection to '+P.date(date(2))+'. We’ll confirm the concrete pour after the inspector signs off.';
   const shoot = step(ridge,'structure','Shoot pool shell',crew,'todo');
+  shoot.dependsOn=inspection.id;
   step(ridge,'finishes','Install coping and stone veneer',crew,'todo');
   step(ridge,'finishes','Pour the deck',crew,'todo');
   step(ridge,'finishes','Apply interior finish',crew,'todo');

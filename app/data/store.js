@@ -38,6 +38,9 @@
         post.photos.every(id => source.photos?.includes(id)), 'The published update must use photos from the original submission for this job.');
     }
     for (const a of s.appts) {
+      check(!a.outcome || ['Visited','Cancelled'].includes(a.outcome),'Unknown visit status.');
+      check(a.duration==null || Number.isInteger(a.duration)&&a.duration>=0&&a.duration<=1440,'Invalid appointment duration.');
+      check(!a.shareRequested || a.internal===true,'Keep requested visits private until review.');
       check(!a.crewId || people.has(a.crewId), 'Missing appointment crew.');
       check(!orphanedVisit(a) || a.internal === true, 'Review the detached visit before sharing it.');
     }
@@ -57,7 +60,17 @@
       check(Array.isArray(j.memberIds) && j.memberIds.every(id => people.has(id)) && (!j.leadId || people.has(j.leadId)), 'A job references an unknown crew member.');
       check(!j.startApptId || visits.get(j.startApptId)?.jobId === j.id, 'The confirmed start belongs to a different job.');
       check(!j.proposedStart || !j.proposedEnd || j.proposedEnd >= j.proposedStart, 'Proposed end must be on or after the start.');
+      if(j.partial)check(people.has(j.partial.ownerId)&&typeof j.partial.date==='string'&&!!j.partial.note,'Incomplete partial handover.');
       tasks.set(j.id, index(j.tasks, 'steps'));
+      const checked=new Set();
+      for(const t of j.tasks){
+        const path=new Set();
+        for(let key=t.id;key&&!checked.has(key);key=tasks.get(j.id).get(key).dependsOn){
+          check(!path.has(key)&&tasks.get(j.id).has(key),'Invalid step prerequisite.');
+          path.add(key);
+        }
+        for(const key of path)checked.add(key);
+      }
       for (const t of j.tasks) {
         check(typeof t.title === 'string' && milestones.has(t.milestoneId), 'Missing step title or milestone.');
         check(['todo', 'next', 'doing', 'blocked', 'done'].includes(t.status), 'Unknown step status.');

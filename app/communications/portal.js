@@ -9,23 +9,15 @@
   const groupsByJob=new Map();
   function description(t) {
     if(t.description) return t.description;
-    const examples=[
-      [/permit/i,'The office coordinates permit paperwork and confirms approval before construction.'],
-      [/drop off tile|tile delivery/i,'The crew receives the tile and checks that the materials are ready for installation.'],
-      [/tile|coping/i,'The crew fits and installs the selected finishes around the pool edge.'],
-      [/concrete pad/i,'The crew prepares the base, pours the concrete and allows time for curing.'],
-      [/plumb/i,'The crew runs the water lines between the pool and its equipment.'],
-      [/pressure/i,'The crew checks the lines for leaks before they are covered.'],
-      [/fence/i,'The crew lays out and installs the agreed fence and gates.'],
-      [/electric/i,'Electrical connections for the pool equipment are prepared and checked.'],
-      [/rebar|steel/i,'Steel reinforcement is set in place to support the pool shell.'],
-      [/backfill/i,'The trenches are filled and the ground is leveled around the work area.'],
-      [/start|school/i,'The crew checks the equipment and explains how to care for the pool.']
-    ];
-    return examples.find(([match])=>match.test(t.title))?.[1] || `The team will coordinate ${t.title.toLowerCase()} as part of your project. Ask the office for details or timing.`;
+    return 'The team will confirm timing and preparation for this step. You can ask the office a question here.';
   }
-  const delay=t=>t.status==='blocked'&&t.publicReason?`<p class="cm-callout cm-warning">${e(t.publicReason)}</p>`:'';
-  const visits=j=>P.publicVisits(j).filter(v=>v.date>=P.ymd());
+  function changes(j,t,withReceipt=false){
+    return C.visibleQuotes(P.state,j).filter(q=>q.baseId&&q.status==='accepted'&&
+      (q.taskId?q.taskId===t.id:t.quoteId===q.id||P.state.materials.some(m=>m.jobId===j.id&&m.taskId===t.id&&m.quoteId===q.id)))
+      .map(q=>`<small>Approved ${e(C.date(q.answeredAt))} · ${e(q.title)}${withReceipt?go('cquo/'+q.id,'View approval receipt'):''}</small>`).join('');
+  }
+  const delay=t=>t.status==='blocked'&&(t.publicReason||t.publicCheck)?`<p class="cm-callout cm-warning">${e(t.publicReason||"")}${t.publicCheck?`<br>Next check-in · ${e(P.date(t.publicCheck))}`:""}</p>`:'';
+  const visits=j=>P.publicSchedule(j);
   const stepDate=(t,appts)=>{
     if(t.status==='done') return t.doneAt ? `Completed ${C.date(t.doneAt)}`:'Completion date unavailable';
     const visit=appts.find(a=>a.taskId===t.id);
@@ -37,8 +29,11 @@
       ${photo?`<img class="cm-thumb" data-file="${e(photo)}:t" alt="">`:''}
       <span class="cm-grow cm-tight"><strong>${e(t.title)}</strong><span class="cm-row">${statusPill(t)}
         ${updates.length?`<small>${updates.length} update${updates.length===1?'':'s'}</small>`:''}</span>
-        <small>${e(stepDate(t,appts))}</small>${crew(t)}${t.status==='blocked'&&t.publicReason?`<small>${e(t.publicReason)}</small>`:''}
+        <small>${e(stepDate(t,appts))}</small>${crew(t)}${changes(j,t)}${t.status==='blocked'&&t.publicReason?`<small>${e(t.publicReason)}</small>`:''}
       </span></button>`;
+  }
+  function latestPhoto(u){
+    return `<div class="cm-row"><img class="cm-thumb" alt="" data-file="${e(u.photos[0])}:t">${go('cupd/'+u.id,'Latest site photo · '+C.date(u.at))}</div>`;
   }
   function timeline(j,selected) {
     const steps=P.visibleTasks(j),{done,total,pct,next}=P.progress(j,true);
@@ -63,7 +58,7 @@
     return `<div class="cm cm-page">
       <section class="cm-box cm-hero">
         <div class="cm-tight"><p class="cm-label">${e(j.address || 'Your project')}</p>
-          <h1>${e(j.handoverAt?'Handed over':!total?'Your project':!next?'Handover pending':active?.name || 'Your project')}</h1></div>
+          <h1>${e(j.partial?'Partial handover':j.handoverAt?'Handed over':!total?'Your project':!next?'Handover pending':active?.name || 'Your project')}</h1></div>
         <div class="cm-tight"><div class="cm-row cm-between"><strong>${total?`${done} of ${total} steps complete`:'No steps yet'}</strong>${total?`<strong>${pct}%</strong>`:''}</div>
           <div class="cm-line" aria-hidden="true"><i style="width:${pct}%"></i></div></div>
         ${openSteps.length?`<div class="cm-tight">${openSteps.map(t=>`<div class="cm-row">${statusPill(t)}${go(stepPath(t),t.title)}</div>${delay(t)}`).join('')}</div>`:''}
@@ -74,6 +69,8 @@
           <div class="cm-tight"><small>Next confirmed visit</small><strong>${e(appts[0]?C.visitLabel(appts[0]):'Date to be confirmed')}</strong></div>
         </div>
         ${alerts.length?`<div>${go('cquo',`Review ${alerts.length} pending quote${alerts.length===1?'':'s'}`,'btn ghost sm')}</div>`:''}
+        ${next?`<div class="cm-row">${go(stepPath(next),'View current step','btn accent sm')}${next.preparation?`<span>${e(next.preparation)}</span>`:''}</div>`:''}
+        ${posts.find(u=>u.photos.length)?latestPhoto(posts.find(u=>u.photos.length)):''}
       </section>
       <div class="cm-detail">
         <section class="cm-stack"><h2>Project timeline</h2>
@@ -96,6 +93,8 @@
     if(!t) return `<div class="cm cm-page">${go('home','‹ Back to timeline')}<h1>Step unavailable</h1></div>`;
     const ordered=j.milestones.flatMap(m=>steps.filter(t=>t.milestoneId===m.id));
     const position=ordered.indexOf(t),previous=ordered[position-1],next=ordered[position+1];
+    const remaining=P.progress(j,true).next;
+    const future=remaining?.id===id?ordered.slice(position+1).find(step=>step.status!=='done'):remaining;
     const updates=C.published(P.state,j).filter(u=>u.taskId===id);
     const adjacent=step=>`<div class="cm-tight">
       ${step.milestoneId!==t.milestoneId?`<small>${e(P.milestone(j,step).name)}</small>`:''}
@@ -105,7 +104,7 @@
         <section class="cm-stack">
           <section class="cm-box cm-hero">
             <div class="cm-tight"><p class="cm-label">${e(P.milestone(j,t).name)}</p><h1>${e(t.title)}</h1></div>
-            <div class="cm-row">${statusPill(t)}<small>${e(stepDate(t,visits(j)))}</small>${crew(t)}</div>${delay(t)}
+            <div class="cm-row">${statusPill(t)}<small>${e(stepDate(t,visits(j)))}</small>${crew(t)}</div>${changes(j,t,true)}${delay(t)}
             <div class="cm-tight"><h2>What this step involves</h2><p>${e(description(t))}</p></div>
             ${t.preparation?`<div class="cm-callout cm-tight"><strong>Before the visit</strong><p>${e(t.preparation)}</p></div>`:''}
             ${P.preview?'':b('ask-step','Ask about this step',j.id,t.id,'btn ghost')}
@@ -113,8 +112,9 @@
           <section class="cm-box"><h2>Photos and notes</h2><div class="cm-list">${updates.map(u=>C.publication(j,u,false)).join('')||'<p class="cm-quiet">No updates have been shared for this step yet.</p>'}</div></section>
         </section>
         <aside class="cm-box"><h2>What happens next</h2>
-          ${next?`${adjacent(next)}
-          ${next.preparation?`<p>${e(next.preparation)}</p>`:''}`:`<p>${j.handoverAt?'Your project has been handed over.':'The office will confirm any remaining visits and handover.'}</p>`}
+          ${future?`${adjacent(future)}
+          ${future.preparation?`<p>${e(future.preparation)}</p>`:''}`:`<p>${j.handoverAt?'Your project has been handed over.':'The office will confirm any remaining visits and handover.'}</p>`}
+          ${next&&future!==next?`<h3>Next in plan</h3>${adjacent(next)}`:''}
           ${previous?`<h3>Previous step</h3>${adjacent(previous)}`:''}
         </aside>
       </div></div>`;
