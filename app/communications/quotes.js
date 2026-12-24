@@ -29,13 +29,12 @@
     const base=values.baseId&&acceptedBases(s,j).find(x=>x.id===values.baseId);
     C.require(!values.baseId||base,'Select an accepted original quote.');
     C.require(!old?.baseId || values.baseId===old.baseId,'A change must stay linked to its original quote.');
-    C.require(!values.taskId||(!values.proposedTask.trim()&&P.visibleTasks(j,s).some(t=>t.id===values.taskId)),'Choose one existing public step or enter a new step.');
     const cents=C.cents(values.amount);
     C.require(values.title.trim() && (base||cents>=0),'Enter a title and a valid price.');
     const id=P.uid();
     const q={id,jobId:j.id,familyId:old?.familyId||id,baseId:values.baseId || '',version:(old?.version||0)+1,
       title:values.title.trim(),cents,amount:cents/100,date:P.ymd(),scope:values.scope.trim(),impact:values.impact.trim(),
-      taskId:values.taskId||'',estimate:values.estimate||[],proposedTask:values.proposedTask.trim(),proposedMaterial:values.proposedMaterial.trim(),proposedQty:values.proposedQty.trim(),
+      proposedTask:values.proposedTask.trim(),proposedMaterial:values.proposedMaterial.trim(),proposedQty:values.proposedQty.trim(),
       proposedMilestone:values.proposedMilestone||'other',needBy:values.needBy,status:'draft',fileId:'',fileName:'',fileType:'',...file};
     q.previousCents=q.baseId?C.baseTotal(s,q):0;
     C.require(q.previousCents+cents>=0,'This change would reduce the total below zero.');
@@ -44,25 +43,11 @@
       old.supersededBy=id;
       // Preserve the captured decision and migrate only still-unreleased dependencies.
       for (const item of [...j.tasks,...j.notesList,...s.materials.filter(m=>m.jobId===j.id)]) {
-        if(item.quoteId===old.id){item.quoteId=q.id;if(s.materials.includes(item)&&q.taskId)item.taskId=q.taskId;}
+        if(item.quoteId===old.id) item.quoteId=q.id;
       }
     }
     s.quotes.push(q);
     return q;
-  }
-  // Office-only worksheet. Rates are entered by the estimator for this draft.
-  const items=['Pool shell','Decking','Interior finish','Equipment','Extras'];
-  function estimateFields(q){
-    const lines=q?.estimate||[];
-    return `<details class="op-estimate"><summary>Initial estimate calculator</summary>
-    <p>Enter your own quantities and rates. Only the quote amount and scope go to the customer.</p>
-    ${items.map((name,i)=>`<div class="op-est-line"><b>${name}</b>
-      ${field('Quantity','qty'+i,lines[i]?.qty,'min="0" step=".01"','number')}
-      ${field('Rate ($)','rate'+i,lines[i]?.rate,'min="0" step=".01"','number')}</div>`).join('')}
-    <div class="spread"><output id="estimateTotal"></output><button type="button" class="btn ghost sm" id="useEstimate">Use estimate</button></div></details>`;
-  }
-  function worksheet(form){
-    return items.map((name,i)=>({name,qty:form.elements['qty'+i].value,rate:form.elements['rate'+i].value}));
   }
   function quoteEditor(j,q,baseId) {
     const bases=acceptedBases(P.state,j);
@@ -71,9 +56,8 @@
     const fields=choice('Original quote','baseId',[['','New base quote'],...bases.map(x=>[x.id,x.title+' · '+money(x.cents)])],linked)+
       field('Title','title',q?.title,'required maxlength="180"')+area('Scope of work or changes','scope',q?.scope,'maxlength="3000"')+
       field('Amount or price difference ($)','amount',q?.cents!=null?(q.cents/100).toFixed(2):'','required step="0.01" inputmode="decimal"','number')+
-      (!linked?estimateFields(q):'')+area('Schedule impact','impact',q?.impact)+
+      area('Schedule impact','impact',q?.impact)+
       `<details><summary>Work and materials to release on approval</summary><div class="cm-stack">
-        ${choice('Existing public step','taskId',[['','No linked step'],...P.visibleTasks(j).map(t=>[t.id,t.title])],q?.taskId||related[0]?.taskId)}
         ${field('New step','proposedTask',q?.proposedTask)}
         ${choice('Milestone','proposedMilestone',j.milestones.map(m=>[m.id,m.name]),q?.proposedMilestone||'other')}
         ${related.length?`<small>Linked material · ${e(related.map(m=>m.name).join(', '))}</small>`:
@@ -83,20 +67,6 @@
       `<label class="field">Attach a PDF or photo<input type="file" name="file" accept="application/pdf,image/*"></label>
       <small>Saving creates a new revision. A previous offer becomes unavailable for approval.</small>`;
     const dialog=editor(q?'Revise quote':linked?'New scope change':'New quote','save-quote',j.id,q?.id||'',fields,'Save & preview');
-    const form=dialog.querySelector('form'),apply=form.querySelector('#useEstimate');
-    if(apply){
-      const sum=()=>{
-        const rows=worksheet(form);
-        const cents=rows.reduce((n,x)=>n+Math.round(Number(x.qty)*Math.round(Number(x.rate)*100)),0);
-        const valid=Number.isSafeInteger(cents)&&cents>0&&rows.every(x=>!x.qty&&!x.rate||Number(x.qty)>0&&Number(x.rate)>0);
-        apply.disabled=!valid||!!form.elements.baseId.value;
-        form.querySelector('#estimateTotal').textContent=form.elements.baseId.value?'For base quotes only':valid?money(cents):'Enter quantity and rate together';
-        return cents;
-      };
-      form.addEventListener('input',sum);
-      apply.onclick=()=>{form.elements.amount.value=(sum()/100).toFixed(2)};
-      sum();
-    }
     if(q?.baseId) dialog.querySelector('select[name=baseId]').disabled=true;
   }
   actions['new-quote']=(id,baseId)=>quoteEditor(getJob(P.state,id),null,baseId);
@@ -108,7 +78,6 @@
   submits['save-quote']=async (id,qid,form)=>{
     const values=Object.fromEntries(new FormData(form)),j=getJob(P.state,id),old=qid&&byId(P.state,j,qid);
     values.baseId=form.elements.baseId.value;
-    if(!values.baseId&&form.querySelector('#useEstimate'))values.estimate=worksheet(form);
     for(const k of ['proposedTask','proposedMaterial','proposedQty','needBy']) values[k]??='';
     const file=values.file;
     let attach=!values.remove&&old?.fileId ? {fileId:old.fileId,fileName:old.fileName,fileType:old.fileType}:{};
@@ -182,14 +151,6 @@
       C.decide(s,id,qid,yes,form.elements.reason?.value,P.actor);
     },{jobId:id,close:true,detail:`${q.title} · revision ${q.version} · ${money(q.cents)}`});
   };
-  actions['schedule-reviewed']=(id,qid)=>{
-    if(P.role!=='admin')return;
-    P.commit('Scope schedule reviewed',s=>{
-      const q=s.quotes.find(x=>x.jobId===id&&x.id===qid&&x.reviewSchedule);
-      C.require(q);
-      q.reviewSchedule=false;
-    },{jobId:id,undo:true});
-  };
   function quoteDetail(j,q,client) {
     const decision=['accepted','declined'].includes(q.status);
     const stale=q.status==='sent'&&q.baseId&&q.previousCents!=null&&q.previousCents!==C.baseTotal(P.state,q);
@@ -204,8 +165,6 @@
         <span>${q.answeredAt?C.date(q.answeredAt,true):'Decision date unavailable'}</span>
         ${q.reason?`<p class="cm-copy">${e(q.reason)}</p>`:''}</div>`:''}
       <div class="cm-row">
-        ${decision&&q.status==='accepted'&&client&&P.visibleTasks(j).some(t=>t.id===q.taskId)?go('home/'+q.taskId,'View updated plan'):''}
-        ${!client&&q.reviewSchedule?`<div class="cm-callout">Check the dates for this approved change. ${go('jobs/'+j.id+'/visits','Open visits')} ${b('schedule-reviewed','Dates reviewed',j.id,q.id)}</div>`:''}
         ${client&&!P.preview ? b('quote-question','Ask a question',j.id,q.id):''}
         ${client&&canDecide&&!P.preview?b('quote-decision','Decline',q.id,'no')+(stale?'':b('quote-decision','Accept',q.id,'yes','btn accent')):''}
         ${allowEdit&&q.status!=='accepted'?b('revise-quote',q.status==='draft'?'Edit draft':'Revise quote',j.id,q.id):''}

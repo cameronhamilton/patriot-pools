@@ -74,7 +74,6 @@ test('Job route ignores the prior filter. Changes preserve proposals and a singl
     return visit.id;
   });
   await field('internal').uncheck();
-  page.once('dialog',d=>d.accept());
   await click('Save appointment');
   await page.evaluate(id=>Pools.commit('Flag the date for review',s=>{
     s.appts.find(a=>a.id===id).needsReview=true;
@@ -102,7 +101,6 @@ test('Record installation, archive and retrieve the original warranty record aft
   await link('History');
   await click('Review handover & archive');
   await field('archive').check();
-  await field('resolved').check();
   await field('note').fill('Remaining work deferred.');
   await click('Save closeout');
   await page.reload();
@@ -236,7 +234,6 @@ test('Rescheduling a visit keeps the linked step even if it belongs to another c
     assert.equal(await field('taskId').inputValue(),taskId);
     assert.equal(await field('taskId').isDisabled(),true);
     await field('date').fill('2029-06-10');
-    page.once('dialog',d=>d.accept());
     await click('Save appointment');
     await page.reload();
     const saved=await page.evaluate(id=>{

@@ -141,8 +141,6 @@
     return `<div class="cm cm-stack">
       <div class="cm-row cm-between"><h1>Messages</h1>${b('new-message','New message','','','btn accent')}</div>
       <div class="tabs">${tabs.map(([k,label])=>go('log/'+k,label,k===tab?'on':'')).join('')}</div>
-      ${s.outbox.length?`<details class="cm-box"><summary>Milestone email delivery · ${s.outbox.filter(o=>o.status!=='sent').length} pending</summary>
-      ${s.outbox.map(o=>`<div class="cm-row">${go('cust/'+o.jobId+'/msgs',P.job(o.jobId)?.address)} ${pill(mailLabel[o.status]||'Pending')} ${e(P.job(o.jobId)?.milestones.find(m=>m.id===o.milestoneId)?.name)}</div>`).join('')}</details>`:''}
       <div class="cm-box"><input type="search" data-search-conversations aria-label="Search messages" placeholder="Search customer, address or message" value="${e(searches.get(tab))}">
       <small data-no-results hidden>No messages match this search.</small>
       <div class="cm-list">${data.map(({j,last:m,count})=>{
@@ -191,14 +189,11 @@
       <p class="cm-copy">${e(record.body || record.text)}</p></div>`;
   }
   function template(s,j,name,kind) {
-    const visit=P.publicSchedule(j,s)[0];
+    const visit=P.publicVisits(j,s).find(a=>a.date>=P.ymd());
     const first=String(j.client||'').trim().split(/\s+/)[0];
     const hi='Hi '+(first||'there')+', ';
     let subject='Project update',body,quoteId;
-    if(name==='progress'){
-      const {done,total,next}=P.progress(j,true,s);
-      body=kind==='email'?C.summary(s,j):[hi+done+' of '+total+' steps complete.',next&&(next.status==='blocked'?'Waiting on ':'Next · ')+next.title,visit&&C.visitLabel(visit),C.portalUrl(j,'home')].filter(Boolean).join('\n');
-    }
+    if(name==='progress') body=C.summary(s,j);
     else if(name==='onway') {
       subject='On our way';
       body=hi+'our crew is on the way to '+j.address+'.';
@@ -242,7 +237,7 @@
     const sms=mode==='sms', to=o?.sentAt?o.to:sms?j.phone:j.email;
     const ready=sms?!!to:C.validEmail(to);
     const options=[['progress','Progress update'],['onway','On my way']];
-    if(P.publicSchedule(j).length) options.push(['remind','Appointment reminder']);
+    if(P.publicVisits(j).some(a=>a.date>=P.ymd())) options.push(['remind','Appointment reminder']);
     for(const q of C.visibleQuotes(P.state,j).filter(q=>q.status==='sent'&&!q.reviewLink))
       options.push(['quote/'+q.id,'Quote ready · '+q.title+' · revision '+q.version]);
     const record=o?.sentAt ? o : C.outgoing(P.state,sms?'sms':'email',C.summary(P.state,j,o?.milestoneId));

@@ -21,7 +21,6 @@
     let page=0,snapshot,lastDraw,stale;
     const render=()=>{
       const cards=snapshot?.cards||[], pages=Math.max(1,Math.ceil(cards.length/6));
-      const perPage=Math.ceil(cards.length/pages);
       page%=pages;
       const now=new Date(), date=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       stale=!snapshot||now-snapshot.at>TIMEOUT;
@@ -34,9 +33,7 @@
       const title=node('div','','title');
       title.append(node('h1','Active jobs'),node('span',`Page ${page+1} of ${pages}`));
       if(!cards.length)grid.append(node('p',snapshot?'No active projects on display':'Waiting for the project board','blank'));
-      const visible=cards.slice(page*perPage,(page+1)*perPage);
-      grid.dataset.count=visible.length;
-      for(const c of visible){
+      for(const c of cards.slice(page*6,page*6+6)){
         const tile=node('article',''),meter=node('div','','bar'), bar=node('i','');
         bar.style.width=c.progress+'%';meter.append(bar);
         const bottom=node('div','','bottom');
@@ -49,7 +46,6 @@
     };
     const update=()=>{
       snapshot=read();
-      if(snapshot && window.top===window)ack?.postMessage(snapshot.at);
       if(snapshot)PoolTheme.apply(snapshot.theme);
       render();
     };
@@ -60,18 +56,7 @@
     setInterval(update,5000);
     update();
   }
-  const ack=typeof BroadcastChannel==='function'?new BroadcastChannel('pp.lobby.ack'):null;
   const root=document.getElementById('lobby');
-  if(!root&&globalThis.Pools){
-    let last=0;
-    const update=()=>{
-      const el=document.getElementById('lobbyAck');
-      if(el)el.textContent=Date.now()-last<20000?'Lobby tab active · '+new Date(last).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'Lobby tab unconfirmed';
-    };
-    if(ack)ack.onmessage=ev=>{if(Number.isFinite(ev.data)&&Math.abs(Date.now()-ev.data)<60000){last=Date.now();update()}};
-    globalThis.Pools.lobbyAck=update;
-    setInterval(update,5000);
-  }
   if(root)mount(root);
   else if(globalThis.Pools)globalThis.Pools.displayKey=KEY;
 })();

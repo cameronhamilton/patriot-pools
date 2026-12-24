@@ -19,7 +19,7 @@
   const snapshot = x => Array.isArray(x.products) ? x.products.filter(Boolean) : [];
   function searchText(j) {
     const names = j.memberIds.map(id => P.person(id)?.name);
-    const all = [j.address,j.client,j.number,j.displayLabel,...j.milestones.filter(m=>tasks(j).some(t=>t.milestoneId===m.id)).map(m=>m.name),lead(j),...names,...tasks(j).flatMap(t => [t.title,owner(t)]),
+    const all = [j.address,j.client,j.number,j.displayLabel,lead(j),...names,...tasks(j).flatMap(t => [t.title,owner(t)]),
       ...W.visibleNotes(j).map(n => n.text),...materials(j).map(m => worker() ? m.name : materialText(m))];
     if (admin()) all.push(j.email,j.phone,j.notes,year(j.closedAt),year(j.handoverAt),
       ...closeouts(j).flatMap(x => [year(x.at),x.address,x.client,...snapshot(x).map(materialText)]));
@@ -36,7 +36,7 @@
     return `<div class="wk-row wk-stack wk-compact">
       <div class="wk-line"><span class="wk-title">${e(m.name)}</span>${quantity(m) ? e(quantity(m)) : ''}
         ${badge(statuses.find(([k]) => k === m.status)?.[1] || 'To order',onsite?'good':m.status==='order'?'warn':'sky')}
-        ${m.qtyPending?badge('Quantity pending · '+date(m.qtyDue),'warn'):late ? badge('Overdue','alert') : ''}${admin() && m.needsReview ? badge('Review date','warn') : ''}</div>
+        ${late ? badge('Overdue','alert') : ''}${admin() && m.needsReview ? badge('Review date','warn') : ''}</div>
       ${muted([m.supplier,admin() && m.orderRef ? 'Order '+m.orderRef : '',t?.title,...when].filter(Boolean).join(' · '))}
       ${productInfo(m) && !compact ? hint(productInfo(m)) : ''}
       ${admin() && !compact && m.notes ? muted(m.notes) : ''}
@@ -71,12 +71,6 @@
   function receive(id,status) {
     const m = P.state.materials.find(x => x.id === id);
     if (!m || !allowed(P.job(m.jobId))) return;
-    if(status==='ordered' && !P.completeQty(m)){
-      editMaterial(id);
-      document.querySelector('#workForm [name=status]').value='ordered';
-      document.querySelector('#workForm [name=qty]').focus();
-      return;
-    }
     P.commit(status === 'ordered' ? 'Material ordered' : 'Delivery received',s => {
       const j = current(s,m.jobId);
       const row = materials(j,s).find(x => x.id === id);
@@ -109,8 +103,6 @@
         ${select('For step','taskId',[['','No step'],...tasks(j).map(t => [t.id,t.title])],m?.taskId,true)}
         ${input('Needed by','needBy',m?.needBy,'date')}${input('Confirmed delivery','deliveryDate',m?.deliveryDate,'date')}
       </div>` + suggestions('supplier','wkSuppliers') +
-      check('Quantity pending · set a follow-up date','qtyPending',m?.qtyPending)+
-      input('Quantity follow-up','qtyDue',m?.qtyDue,'date')+
       '<div id="wkDeliveryHint"></div>' +
       select(m ? 'Order status · corrections':'Order status','status',statuses,m?.status || 'order') +
       `<details class="wk-detail" ${m?.status === 'delivered' || m?.installedProduct ? 'open':''}>
@@ -121,10 +113,6 @@
           ${input('Serial number','serial',m?.serial)}${input('Lot number','lot',m?.lot)}
         </div></details>` + area('Order notes','notes',m?.notes), 'Save material', data => {
         ensure(data.name,'Enter a product name.');
-        data.qtyPending=data.status!=='order'&&!P.completeQty(data)&&!!data.qtyPending;
-        ensure(data.status==='order'||P.completeQty(data)||data.qtyPending&&data.qtyDue>=P.ymd(),
-          'Enter an amount and unit, or mark quantity pending and set a follow-up date.');
-        if(!data.qtyPending)data.qtyDue='';
         ensure(data.status !== 'order' || !data.deliveryDate, 'Mark the material Ordered before confirming a delivery.');
         ensure(!data.installedDate || data.installedProduct,'Enter the installed product for this date.');
         ensure(!data.installedDate || data.status === 'delivered','Mark the product On site before recording installation.');
@@ -167,38 +155,27 @@
     if (!admin() || !j || j.archived) return;
     const pending = tasks(j).filter(t => t.status !== 'done').length;
     const remaining = materials(j).filter(m => m.status !== 'delivered').length;
-    const scheduled = W.visits(j).filter(a => !a.outcome && (a.date>=P.ymd() || a.type==='inspection' && !j.tasks.some(t=>t.id===a.taskId&&t.status==='done'))).length;
-    const decisions=P.state.quotes.filter(q=>q.jobId===j.id&&q.status==='sent').length;
-    const open = pending || remaining || scheduled || decisions || materials(j).some(m=>m.qtyPending);
+    const scheduled = W.visits(j).filter(a => a.date >= P.ymd()).length;
+    const open = pending || remaining || scheduled;
     dialog('Job closeout',`<div class="wk-title">${e(j.address)}</div>`+
-      (open ? hint([pending+' open steps',remaining+' outstanding materials',scheduled+' scheduled visits',decisions+' pending quotes',materials(j).filter(m=>m.qtyPending).length+' unconfirmed quantities'].join(' · '),'warn') : '')+
+      (open ? hint([pending+' open steps',remaining+' outstanding materials',scheduled+' scheduled visits'].join(' · '),'warn') : '')+
       (j.handoverAt ? hint('Handover recorded '+date(j.handoverAt),'good') :
         check('Record handover to the homeowner','handover',!open)) +
       check('Archive job and remove from Active Jobs','archive',!!j.handoverAt) +
-      (open ? hint('Open work requires a partial handover with an owner and follow-up. For archive only, document how remaining work was resolved or transferred.')+
-        select('Follow-up owner','followOwner',[['','Choose a person'],...W.people()],j.partial?.ownerId||j.leadId)+
-        input('Follow-up date','followDate',j.partial?.date,'date')+
-        check('For archive only · remaining work resolved or transferred','resolved',false) : '')+
       area('Handover or closeout notes','note')+
       muted('Archiving retains the project history, appointments and warranty details. Reopen the job to make further changes.'),
       'Save closeout',data => {
         ensure(data.handover || data.archive,'Select handover or archive.');
-        if(open){
-            ensure(data.note,'Record a disposition for each outstanding item.');
-            if(data.archive)ensure(!data.handover&&data.resolved,'Keep a partial handover open. Confirm disposition to archive without handover.');
-            else ensure(data.followOwner&&data.followDate>=P.ymd(),'Choose a follow-up owner and date for partial handover.');
-          }
+        if (data.archive && open) ensure(data.note,'Record why this job is closing with outstanding work.');
         return P.commit(data.archive ? 'Job archived' : 'Handover recorded',s => {
           const job = current(s,id,true), at = Date.now();
-          if(data.handover && open)job.partial={ownerId:data.followOwner,date:data.followDate,at,note:data.note};
-          else if(data.handover)job.handoverAt=at;
-          if(!open||data.archive)delete job.partial;
+          if (data.handover) job.handoverAt = at;
           if (data.archive) {
             job.archived = true;
             job.closedAt = at;
             s.board.jobIds = s.board.jobIds.filter(x => x !== id);
           }
-          (job.closeouts ||= []).push({at,partial:job.partial,by:P.actorName(),handoverAt:job.handoverAt,archived:job.archived,
+          (job.closeouts ||= []).push({at,by:P.actorName(),handoverAt:job.handoverAt,archived:job.archived,
             note:data.note,address:job.address,client:job.client,products:structuredClone(materials(job,s))});
         },{jobId:id,close:true,undo:true,detail:data.note});
       });
@@ -219,11 +196,6 @@
   }
   const fullDate = at => at ? new Date(at).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) : 'Date unavailable';
   function historyPanel(j) {
-    let query='';
-    if(P.route[3]==='product'){
-      try{query=decodeURIComponent(P.route.slice(4).join('/')).toLowerCase()}catch{}
-    }
-    const found=query?[...closeouts(j).flatMap(snapshot),...materials(j)].filter(m=>materialText(m).toLowerCase().includes(query)):[];
     if (!admin()) return '';
     const events = j.history.map(({label,detail,actor,at}) => ({
       label:[label,detail].filter(Boolean).join(' · ') || 'Job updated', actor, at
@@ -241,12 +213,11 @@
     const products = list => list.map(m => `<div class="wk-row">${e(materialText(m))}
       ${muted([m.orderedAt && 'Ordered '+date(m.orderedAt),m.deliveredAt && 'Received '+date(m.deliveredAt)].filter(Boolean).join(' · '))}</div>`).join('');
     return `<div class="wk-stack">
-      ${found.length?`<section class="wk-section wk-pad"><h2>Matching products</h2>${products([...new Map(found.map(m=>[materialText(m),m])).values()])}</section>`:''}
       <section class="wk-section wk-pad wk-stack"><div class="wk-split"><h2>Handover &amp; closeout</h2>
         ${!j.archived ? btn('Review handover & archive','closeout',j.id,'accent sm') : badge('Read-only','good')}</div>
         ${closeouts(j).reverse().map(x => `<details class="wk-detail wk-rule">
-          <summary>${x.archived?'Archived':x.partial?'Partial handover':'Handover'} · ${e(fullDate(x.at))} ${e(x.by)}</summary>
-          ${muted([x.client,x.address].filter(Boolean).join(' · '))}${x.partial?muted('Follow up · '+(P.person(x.partial.ownerId)?.name||'Office')+' · '+date(x.partial.date)):''}${x.note ? hint(x.note) : ''}${products(snapshot(x))}</details>`).join('') ||
+          <summary>${x.archived?'Archived':'Handover'} · ${e(fullDate(x.at))} ${e(x.by)}</summary>
+          ${muted([x.client,x.address].filter(Boolean).join(' · '))}${x.note ? hint(x.note) : ''}${products(snapshot(x))}</details>`).join('') ||
           muted(j.archived ? 'Archived · '+fullDate(j.closedAt) : 'No prior handover recorded.')}
       </section>
       <section class="wk-section"><div class="wk-panel-head"><h2>Materials &amp; warranty</h2></div>
@@ -255,7 +226,7 @@
         ${events.map(x => `<div><strong>${e(x.label)}</strong>${muted([fullDate(x.at),x.actor].filter(Boolean).join(' · '))}${x.link || ''}</div>`).join('') || muted('No activity yet.')}</div></section>
     </div>`;
   }
-  Object.assign(W,{materialText,materials,materialRow,materialPanel,historyPanel,searchText,quantity});
+  Object.assign(W,{materials,materialRow,materialPanel,historyPanel,searchText,quantity});
   Object.assign(W.actions,{material:id => editMaterial(id),addMaterial:id => editMaterial('',id),
     received:id => receive(id,'delivered'),ordered:id => receive(id,'ordered'),removeMaterial,closeout,reopen});
   P.editMaterial = editMaterial;

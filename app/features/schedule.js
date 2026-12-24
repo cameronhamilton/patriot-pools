@@ -26,12 +26,6 @@
         time:'',crewId:'',taskId:'',internal:false,notes:''});
     }
   }
-  function visibility(a,j){
-    const privateVisit=a.internal||j?.tasks.some(t=>t.id===a.taskId&&t.internal);
-    const state=a.outcome || (!P.upcoming(a)&&a.time?'Awaiting update':'');
-    return badge(a.shareRequested?'Pending review':privateVisit?'Crew only':'Shared with homeowner',a.shareRequested?'warn':'')+
-      (state?badge(state,a.outcome?'good':'warn'):'');
-  }
   function visitRow(a,showAddress = true) {
     const j = P.job(a.jobId);
     const locked = j?.startApptId === a.id;
@@ -40,7 +34,7 @@
     return `<div class="wk-row wk-stack wk-compact">
       <div class="wk-line"><b>${e(when(a))}</b>${locked ? badge('Locked','sky') : ''}
       ${worker() && owns(a,j) ? badge('Your visit','good') : ''}
-      ${visibility(a,j)}${a.changeRequest ? badge('Change requested','warn') : ''}
+      ${a.internal && admin() ? badge('Internal') : ''}${a.changeRequest ? badge('Change requested','warn') : ''}
       ${admin() && a.needsReview ? badge('Review dates','warn') : ''}</div>
       <div class="wk-split"><div class="wk-fill"><span class="wk-title">${e(a.title)}</span>
       ${muted([showAddress && j?.address, name, t && t.title !== a.title ? t.title : ''].filter(Boolean).join(' · '))}</div>
@@ -50,7 +44,7 @@
   }
   function visitPanel(j) {
     const all = visits(j), today = P.ymd();
-    const prior = all.filter(a => (a.outcome||a.date < today) && !a.shareRequested&&!a.changeRequest && !a.needsReview);
+    const prior = all.filter(a => a.date < today && !a.changeRequest && !a.needsReview);
     const open = all.filter(a => !prior.includes(a));
     return `<div class="wk-stack"><section class="wk-section">
       <div class="wk-panel-head wk-split"><h2>Visits &amp; inspections</h2>
@@ -99,7 +93,7 @@
     P.modal('Visit details',`<div class="work wk-stack"><div class="wk-title">${e(a.title)}</div>
       <div><strong>${e(when(a))}</strong> ${locked ? badge('Locked start','sky') : ''}
       ${muted([j.address,task?.title,P.person(a.crewId || task?.ownerId)?.name].filter(Boolean).join(' · '))}</div>
-      ${visibility(a,j)}${a.notes ? hint(a.notes) : ''}${worker() ? W.siteHints(j) : ''}${requestCard(a)}
+      ${a.notes ? hint(a.notes) : ''}${worker() ? W.siteHints(j) : ''}${requestCard(a)}
       <div class="wk-line">${link('Open job','jobs/'+j.id+'/visits')}
       <a class="wk-link" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(j.address)}">Directions</a></div>
       </div>`,`<button type="button" class="btn ghost" data-close>Done</button>
@@ -122,7 +116,7 @@
     const task = j?.tasks.find(t => t.id === (a?.taskId || taskId));
     const values = a || {date:day || P.ymd(),time:'09:00',title:task?.title || '',type:task?'install':'visit'};
     const f = dialog(locked ? 'Scheduled start' : a ? 'Edit appointment' : 'New appointment',
-      (a ? requestCard(a) : '') + (admin()&&a?.shareRequested?hint('Crew requested sharing. Uncheck Internal visit to publish, or leave it checked to keep this private. Saving completes review.','warn'):'')+ (admin() && a?.needsReview ? hint(a.previousTaskId && !a.taskId ?
+      (a ? requestCard(a) : '') + (admin() && a?.needsReview ? hint(a.previousTaskId && !a.taskId ?
         'The previous step is unavailable. Review the visit and its visibility, then choose a step or keep it unlinked.' :
         'Review this date and save to clear the reminder.','warn') : '') +
       input('Appointment title','title',values.title,'text',req) +
@@ -130,17 +124,11 @@
       `<div class="wk-fields">${select('Step','taskId',[],'')}
        ${admin() ? select('Crew','crewId',[['','Unassigned'],...people()],a?.crewId || task?.ownerId || '') : muted('Assigned to you')}
        ${select('Type','type',types,values.type,true)}</div>` +
-      dayInput(values) + input('Duration in minutes (optional)','duration',a?.duration||'','number','min="1" max="1440"') +
-      select('Visit status','outcome',[['','Scheduled'],['Visited','Visited'],['Cancelled','Cancelled']],a?.outcome)+area('Site notes for this visit','notes',a?.notes) +
-      (admin() ? check('Internal visit · hide from homeowner','internal',a ? a.internal : true) : (a&&!a.internal ? hint('Shared visit. Changes to title, date or time will update the homeowner after confirmation. Site notes stay private.') :
-        check('Request office review to share this visit', 'shareRequested',a?a.shareRequested:true)+muted('Crew only until the office shares it.'))) +
+      dayInput(values) + area('Site notes for this visit','notes',a?.notes) +
+      (admin() ? check('Internal visit · hide from homeowner','internal',a ? a.internal : true) : muted('New crew visits are internal until reviewed by the office.')) +
       '<div id="wkVisitSite"></div>', 'Save appointment', data => {
         const jobId = fixed ? j.id : data.jobId;
         ensure(data.title && data.date, 'Enter the appointment title and date.');
-        const shared=jobId && !data.internal && (admin() || a&&!a.internal) && !P.job(jobId)?.tasks.some(t=>t.id===(fixedStep?a?.taskId:data.taskId)&&t.internal);
-        if(a && shared && (a.internal||['title','date','time','outcome'].some(k=>(a[k]||'')!==data[k])) &&
-          !confirm('Update the homeowner’s schedule?\n'+data.title+' · '+when(data)+' · '+(data.outcome||'Scheduled')))return;
-        if(a&&!a.internal&&data.outcome==='Cancelled'&&locked)throw Error('Move the confirmed start instead of cancelling it.');
         return P.commit(a?'Visit updated':'Visit scheduled', s => {
           const job = jobId ? current(s,jobId) : null;
           const old = a && s.appts.find(x => x.id === a.id);
@@ -159,7 +147,6 @@
           const visit = old || {id:P.uid()};
           Object.assign(visit,{title:data.title,type:data.type,jobId,taskId:stepId,crewId,
             date:data.date,time:data.time,notes:data.notes,internal:admin()?!!data.internal:(a ? !!a.internal : true),
-            duration:Number(data.duration)||0,outcome:data.outcome,shareRequested:worker() && !!data.shareRequested,
             needsReview:worker() && !!a?.needsReview});
           // Later date-review reminders must not revive a detached legacy step.
           if (admin() && visit.previousTaskId) {
@@ -216,12 +203,11 @@
     const first = new Date(month+'-01T12:00:00');
     const offset = n => new Date(first.getFullYear(),first.getMonth()+n,1);
     const jobs = P.state.jobs.filter(j => allowed(j) && !j.archived);
-    const personal=worker() && P.route[2]==='mine';
-    const all = jobs.flatMap(j => visits(j).filter(a=>!personal||owns(a,j)).map(a => ({a,date:a.date,time:a.time,title:a.title,tone:'sky'})));
+    const all = jobs.flatMap(j => visits(j).map(a => ({a,date:a.date,time:a.time,title:a.title,tone:'sky'})));
     if (admin()) for (const a of P.state.appts.filter(x => !x.jobId)) all.push({a,date:a.date,time:a.time,title:a.title,tone:'sky'});
-    if(!personal) jobs.flatMap(j => W.materials(j)).filter(m => m.status !== 'delivered').forEach(m => {
-      if (m.needBy && !(m.deliveryDate===m.needBy && m.status==='ordered')) all.push({m,date:m.needBy,title:'Needed by · '+m.name,tone:'warn'});
-      if (m.deliveryDate && m.status === 'ordered') all.push({m,date:m.deliveryDate,title:(m.deliveryDate===m.needBy?'Delivery due · ':'Delivery · ')+m.name,tone:'good'});
+    jobs.flatMap(j => W.materials(j)).filter(m => m.status !== 'delivered').forEach(m => {
+      if (m.needBy) all.push({m,date:m.needBy,title:'Needed by · '+m.name,tone:'warn'});
+      if (m.deliveryDate && m.status === 'ordered') all.push({m,date:m.deliveryDate,title:'Delivery · '+m.name,tone:'good'});
     });
     const groups = new Map();
     all.sort(byWhen).forEach(v => {
@@ -235,7 +221,7 @@
       const day = P.ymd(d), events = groups.get(day) || [];
       const label = events.length + (events.length===1?' event':' events');
       return `<button type="button" class="wk-day ${day.startsWith(month)?'':'wk-out'}" ${day===today?'aria-current="date"':''}
-        aria-label="${e(date(day)+', '+label)}" aria-pressed="${day===selected}" data-work="go" data-w-id="cal/${day}${personal?'/mine':''}">
+        aria-label="${e(date(day)+', '+label)}" aria-pressed="${day===selected}" data-work="go" data-w-id="cal/${day}">
         <span class="wk-day-number">${d.getDate()}</span>
         ${events.slice(0,3).map(v => `<span class="wk-event wk-${v.tone}">${e([v.time && P.clock(v.time),v.title].filter(Boolean).join(' '))}</span>`).join('')}
         ${events.length>3 ? `<span class="wk-more">+${events.length-3} more</span>` : ''}</button>`;
@@ -244,23 +230,23 @@
     const events = selected ? groups.get(selected) || [] : all.filter(v => v.date >= day && v.date.startsWith(month));
     const requests = admin() ? all.filter(v => v.a?.changeRequest) : [];
     const head = first.toLocaleDateString('en-US',{month:'long',year:'numeric'});
-    return `<div class="work wk-stack"><div class="wk-split"><h1>Calendar</h1><div class="wk-line">${admin()?link('Crew week','dash/week'):link(personal?'All site activity':'My visits','cal/'+day+(personal?'':'/mine'))}</div>
+    return `<div class="work wk-stack"><div class="wk-split"><h1>Calendar</h1>
       ${btn('+ Add appointment','newVisit',day,'accent')}</div>
       ${requests.length ? `<div class="wk-section"><div class="wk-panel-head"><h2>Schedule requests</h2></div>${requests.map(v => visitRow(v.a)).join('')}</div>` : ''}
       <div class="wk-cal"><section class="wk-section">
         <div class="wk-panel-head wk-split"><h2>${e(head)}</h2>
-          <div class="wk-line">${btn('Today','go','cal/'+today+(personal?'/mine':''))}
-          ${[-1,1].map(n => btn(n===1?'›':'‹','go','cal/'+P.ymd(offset(n)).slice(0,7)+(personal?'/mine':''),'ghost sm',`aria-label="${n===1?'Next':'Previous'} month"`)).join('')}</div></div>
+          <div class="wk-line">${btn('Today','go','cal/'+today)}
+          ${[-1,1].map(n => btn(n===1?'›':'‹','go','cal/'+P.ymd(offset(n)).slice(0,7),'ghost sm',`aria-label="${n===1?'Next':'Previous'} month"`)).join('')}</div></div>
         <div class="wk-line" style="padding:0 16px 12px">${badge('Visit','sky')}${badge('Needed by','warn')}${badge('Delivery','good')}</div>
         <div class="wk-grid">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<span class="wk-weekday">${d}</span>`).join('')}${days}</div>
       </section>
       <section class="wk-section" id="workAgenda"><div class="wk-panel-head wk-split"><h2>${selected ? e(date(selected)) : month === today.slice(0,7) ? 'Upcoming this month' : 'Month agenda'}</h2>
-       ${selected ? link('Month agenda','cal/'+month+(personal?'/mine':'')) : ''}</div>
+       ${selected ? link('Month agenda','cal/'+month) : ''}</div>
        ${events.map(v => v.a ? visitRow(v.a) : `<div class="wk-row wk-stack wk-compact"><div>${badge(date(v.date),v.tone)} <b>${e(v.title)}</b></div>
          ${muted(P.job(v.m.jobId).address)}<div>${btn('View material','material',v.m.id)}</div></div>`).join('') || empty('Nothing scheduled.')}
        ${selected ? `<div class="wk-row">${btn('+ Add appointment','newVisit',day)}</div>` : ''}</section></div></div>`;
   }
-  Object.assign(W,{confirmStart,visits,owns,visitPanel,visitRow,visibility});
+  Object.assign(W,{confirmStart,visits,owns,visitPanel,visitRow});
   Object.assign(W.actions,{
     newVisit:day => editAppt('','','',day),addVisit:jid => editAppt('',jid),visit:id => editAppt(id),
     ownVisit:id => editAppt(id,'','','',true),deleteVisit,approveVisit:id => resolveRequest(id,true),

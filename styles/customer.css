@@ -115,8 +115,3 @@ html[data-theme="dark"] .cm-bubble.mine{background:#1c3b5b}
   .cm-photos{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
   .cm-bubble{max-width:96%}
 }
-
-.op-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.op-compare button{border:1px solid var(--line);background:var(--inset);color:var(--ink);border-radius:10px;padding:6px;cursor:zoom-in}
-.op-compare button:disabled{opacity:1;cursor:default}
-.op-compare img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;margin-bottom:5px}

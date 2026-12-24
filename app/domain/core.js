@@ -94,12 +94,6 @@
   function changeStatus(jobId,taskId,status,reason='') {
     const current=P.job(jobId);
     if(!canJob(current)||current.archived||P.role==='customer')return false;
-    const task=current.tasks.find(t=>t.id===taskId);
-    if(task&&['doing','done'].includes(status)){
-      const visit=P.state.appts.find(a=>a.jobId===jobId&&a.taskId===taskId&&!a.outcome);
-      const [state,reason]=P.readiness(current,task,visit);
-      if(['Blocked','At risk'].includes(state)&&!confirm(reason+' Continue with this step?'))return false;
-    }
     return P.commit(({done:'Step completed',todo:'Step reopened',next:'Next step set',doing:'Work started',blocked:'Delay recorded'})[status]||'Step updated',s=>{
       const j=s.jobs.find(x=>x.id===jobId),t=j.tasks.find(x=>x.id===taskId);
       if(!t||!committed(t,s)||(P.role==='worker'&&!P.mine(t))) throw Error('This step is not assigned to you.');
@@ -107,7 +101,7 @@
       const wasDone=t.status==='done';
       t.status=status;
       t.reason=status==='blocked'?reason:'';
-      if(status!=='blocked'){t.publicReason='';t.publicCheck='';}
+      if(status!=='blocked')t.publicReason='';
       t.doneAt=status==='done'?Date.now():null;
       t.doneBy=t.doneAt?P.actorName():'';
       if(status==='done') {
@@ -144,75 +138,4 @@
   const mine=t=>!!t && !!P.actor && P.role==='worker' && t.ownerId===P.actor;
   const milestone=(j,t)=>j.milestones.find(m=>m.id===t?.milestoneId)||MILESTONES.at(-1);
   Object.assign(P,{uid,esc,ymd,date,clock,money,MILESTONES,phaseFor,initJob,committed,visibleTasks,publicVisits,progress,canJob,changeStatus,moveJob,job,contact,person,actorName,mine,milestone});
-})();
-
-
-// Dates are site-local. A scheduled start without a time is a date marker.
-(() => {
-  const P=globalThis.Pools;
-  const dayOffset=(days,base=P.ymd())=>{
-    const d=new Date(base+'T12:00:00');
-    d.setDate(d.getDate()+days);
-    return P.ymd(d);
-  };
-  const slot=a=>a.date+(a.time||'99:99');
-  const bySlot=(a,b)=>slot(a).localeCompare(slot(b));
-  function upcoming(a,now=new Date()){
-    return !!a.date && !a.outcome && slot(a)>=P.ymd(now)+now.toTimeString().slice(0,5);
-  }
-  function publicSchedule(j,s=P.state){
-    const now=new Date();
-    const visits=P.publicVisits(j,s);
-    return visits.filter(a=>upcoming(a,now)&&!(a.id===j.startApptId&&!a.time&&
-      visits.some(v=>v.date===a.date&&v.time&&v.outcome!=='Cancelled'))).sort(bySlot);
-  }
-  function crewFor(a,s=P.state){
-    if(a.crewId)return a.crewId;
-    const j=s.jobs.find(j=>j.id===a.jobId);
-    return (a.taskId && j?.tasks.find(t=>t.id===a.taskId)?.ownerId) || (j?.startApptId===a.id && j.leadId) || '';
-  }
-  function conflicts(a,s=P.state){
-    const crew=crewFor(a,s);
-    if(!a.time||!crew||a.outcome)return [];
-    const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
-    const end=v=>minute(v.time)+Math.max(1,Number(v.duration)||1);
-    return s.appts.filter(b=>a.id!==b.id&&b.time&&b.date===a.date&&!b.outcome&&crewFor(b,s)===crew&&
-      !s.jobs.some(j=>j.id===b.jobId&&j.archived)&&P.committed(b,s)&&minute(a.time)<end(b)&&minute(b.time)<end(a));
-  }
-  function confirmBookings(old,s){
-    const before=new Map(old.appts.map(a=>[a.id,a]));
-    for(const a of s.appts){
-      const was=before.get(a.id);
-      if(was && ['date','time','duration','jobId'].every(k=>was[k]===a[k]) && crewFor(a,s)===crewFor(was,old))continue;
-      const hits=conflicts(a,s);
-      if(!hits.length)continue;
-      const name=s.people.find(p=>p.id===crewFor(a,s))?.name;
-      const describe=v=>{
-        const j=s.jobs.find(j=>j.id===v.jobId);
-        const label=j&&P.canJob(j)?j.address:P.role==='admin'?v.title:'Another site';
-        return label+' · '+P.date(v.date)+' '+P.clock(v.time);
-      };
-      if(!confirm(name+' has overlapping visits.\n'+[a,...hits].map(describe).join('\n')+'\nKeep both bookings?'))return false;
-    }
-    return true;
-  }
-  const completeQty=m=>!!String(m.qty||'').trim()&&(!/^[\d.,\s]+$/.test(m.qty)||Number(String(m.qty).replaceAll(',',''))>0&&!!m.unit?.trim());
-  function readiness(j,t,visit,s=P.state){
-    if(t?.status==='blocked')return ['Blocked',t.reason||'Resolve the reported delay.'];
-    if(visit?.changeRequest||visit?.needsReview)return ['At risk','Review the visit date.'];
-    if(visit&&conflicts(visit,s).length)return ['At risk','Overlapping crew visits.'];
-    if(!t)return ['Check',visit?'Confirm site requirements.':'Review the project.'];
-    const required=j.tasks.find(x=>x.id===t.dependsOn&&P.committed(x,s));
-    if(required&&required.status!=='done')return ['Blocked','Waiting for '+required.title];
-    const materials=s.materials.filter(m=>m.jobId===j.id&&m.taskId===t.id&&P.committed(m,s)&&m.status!=='delivered');
-    for(const m of materials){
-      const due=visit?.date||m.needBy;
-      if(m.status==='order'||!m.deliveryDate||m.deliveryDate<P.ymd()||due&&m.deliveryDate>due)
-        return ['At risk',m.name+' · '+(m.status==='order'?'Not ordered':m.deliveryDate?'Check delivery '+P.date(m.deliveryDate):'Delivery unconfirmed')];
-    }
-    if(materials.length)return ['Delivery due','Confirm receipt of '+materials[0].name];
-    if(!t.ownerId&&!visit?.crewId)return ['Unassigned','Choose a worker.'];
-    return ['Ready','No recorded blockers.'];
-  }
-  Object.assign(P,{dayOffset,bySlot,upcoming,publicSchedule,crewFor,conflicts,confirmBookings,completeQty,readiness});
 })();
