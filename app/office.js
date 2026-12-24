@@ -48,7 +48,7 @@
       ${!taskId?`<div class="form-grid crew-choices">${list.map(p=>`<label><input type="checkbox" name="members" value="${p.id}" ${selected.has(p.id)?'checked':''}> ${e(p.name)}</label>`).join('')}</div>
       <label class="field">Job lead<select name="lead">${choices(initial?.lead??j.leadId)}</select></label>`:''}
       ${task?`<label class="field">Step owner · ${e(task.title)}<select name="owner">${choices(initial?.owner??task.ownerId)}</select></label>`:''}
-      <div class="spread"><button type="button" id="addCrew" class="office-back">+ Add a person or crew</button><span class="sub">Other step owners stay assigned.</span></div>`,'Save assignment',(v,form)=>{
+      <div class="spread"><button type="button" id="addCrew" class="office-back">+ Add a person or crew</button><span class="sub">Linked visits follow the step owner unless separately assigned. The lobby uses the lead’s alias unless overridden.</span></div>`,'Save assignment',(v,form)=>{
         const ids=new Set(new FormData(form).getAll('members'));
         if(v.lead)ids.add(v.lead);
         P.commit('Assignment updated',s=>{
@@ -57,7 +57,7 @@
           if(task){
             const t=job.tasks.find(t=>t.id===task.id);
             t.ownerId=v.owner;t.who=s.people.find(x=>x.id===v.owner)?.name||'';
-            for(const a of s.appts)if(a.jobId===id&&a.taskId===task.id&&(!a.crewId||a.crewId===task.ownerId))a.crewId=t.ownerId;
+            for(const a of s.appts)if(a.jobId===id&&a.taskId===task.id&&!a.outcome&&(!a.crewId||a.crewId===task.ownerId))a.crewId=t.ownerId;
           }
         },{jobId:id,close:true,undo:true,detail:taskId?task?.title:[...ids].map(x=>P.person(x).name).join(', ')});
       });
@@ -98,7 +98,7 @@
     if(!c)return '<a href="#/cust">View all customers</a>';
     const jobs=related(c);
     const tabs=[['over','Overview',0],['msgs','Messages',j&&P.waiting(j).length],['upd','Updates',j&&P.state.updates.filter(u=>u.jobId===j.id&&!u.sentAt).length],['quo','Quotes',j&&P.state.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&!q.ackAt).length]];
-    const visit=j&&P.state.appts.filter(a=>a.jobId===j.id&&a.date>=P.ymd()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+    const visit=j&&P.publicSchedule(j)[0];
     const tabsHtml=j?`<div class="office-tabs">${tabs.map(([k,n,count])=>`<a class="${k===tab?'on':''}" data-go="cust/${id}/${k}" href="#/cust/${id}/${k}">${n}${count?' ('+count+')':''}</a>`).join('')}</div>`:'';
     const decision=j&&P.state.quotes.filter(q=>q.jobId===id&&q.status==='sent').length;
     return `<div class="stack"><button class="office-back" data-back="cust">← Back</button><section class="panel stack">
@@ -107,7 +107,7 @@
       ${j&&tab!=='over'?P.customerTab(j,tab):`<div class="office-columns">
         <section class="panel stack">
           ${j?`<div class="spread"><h2>Project</h2><a data-go="jobs/${id}/steps" href="#/jobs/${id}/steps">Open job →</a></div>
-          <div><div class="sub">Next visit</div><b>${visit?e(visit.title)+' · '+P.date(visit.date)+' · '+P.clock(visit.time):'No visit booked'}</b></div>
+          <div><div class="sub">Next homeowner visit</div><b>${visit?e(visit.title)+' · '+P.date(visit.date)+' · '+P.clock(visit.time):'No visit booked'}</b></div>
           ${decision?`<a href="#/cust/${id}/quo">${decision} awaiting approval</a>`:''}
           <div class="row">${['materials','notes','history'].map(k=>`<a class="btn ghost sm" href="#/jobs/${id}/${k}">${k[0].toUpperCase()+k.slice(1)}</a>`).join('')}</div>`:''}
           <div class="spread"><h3>Jobs for this customer</h3>${button('+ Start a job','start',c.id)}</div>
@@ -169,12 +169,13 @@
         <label class="row">Brand color <input type="color" name="accent" value="${e(s.accent)}"></label>
         <label><input type="checkbox" name="autoNext" ${s.autoNext?'checked':''}> Suggest the next step after completion</label>
         <label><input type="checkbox" name="showCrew" ${s.showCrew?'checked':''}> Show assigned crew names on customer steps and progress updates</label>
+        <details class="job-facts"><summary>Default steps for new jobs</summary>
         <label class="field">New job checklist · one step per line<textarea name="template" rows="8">${e(s.template)}</textarea></label>
-        <p class="sub">New jobs group steps by milestone. Edit the suggested milestone on any step.</p>
+        <p class="sub">New jobs group steps by milestone. Edit the suggested milestone on any step.</p></details>
         <button class="btn accent">Save settings</button>
       </form>
       <div class="stack">
-        <section class="panel"><div class="spread"><h2>People & crews</h2>${button('+ Add','person')}</div><div class="office-list">${P.state.people.map(p=>`<div><div class="grow"><b>${e(p.name)}</b><div class="sub">${e(p.type)} · ${e(p.alias)}</div></div>${button('Edit','person',p.id)}</div>`).join('')}</div></section>
+        <details class="panel people-panel"><summary>People & crews · ${P.state.people.length}</summary><div class="row">${button('+ Add','person')}</div><div class="office-list">${P.state.people.map(p=>`<div><div class="grow"><b>${e(p.name)}</b><div class="sub">${e(p.type)} · ${e(p.alias)}</div></div>${button('Edit','person',p.id)}</div>`).join('')}</div></details>
         ${P.dataPanel()}
         <div class="panel spread"><span class="sub">Version ${VERSION}</span>${button('Check for updates','version')}</div>
       </div></div></div>`;

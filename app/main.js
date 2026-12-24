@@ -5,6 +5,10 @@
   const dialog=document.getElementById('dialog'), alert=document.getElementById('toast');
   const mark='<img class="brand-logo" src="assets/patriot-pools-logo.webp" width="128" height="127" alt="Patriot Pools &amp; Spas"><span class="brand-name" aria-hidden="true"><b>Patriot</b><small>Pools &amp; Spas</small></span>';
   const icons={
+    dots:'M5 12h.2M12 12h.2M19 12h.2',
+    bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0',
+    materials:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7 5l9 5',
+    warn:'M12 3 2 21h20L12 3ZM12 9v5M12 17v.1',
     moon:'M20.7 13.6A9 9 0 0 1 10.4 3.3a9 9 0 1 0 10.3 10.3ZM17 3v5M14.5 5.5h5M21 9v2M20 10h2',
     dash:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     jobs:'M3 7h18v13H3zM9 7V4h6v3M3 12h18M10 12v2h4v-2',
@@ -69,6 +73,7 @@
     try{
       if(opts.jobId && !P.canJob(P.job(opts.jobId)))throw Error('This job is unavailable.');
       mutate(next);
+      if(!P.confirmBookings(old,next))return false;
       if(opts.jobId && !opts.quiet) {
         const j=next.jobs.find(x=>x.id===opts.jobId);
         j?.history.push({id:P.uid(),at:Date.now(),actor:P.actorName(),label:label+(opts.detail?' · '+opts.detail:'')});
@@ -125,13 +130,14 @@
     if(damaged)return;
     document.body.dataset.persona=P.role;
     const [key]=P.route;
+    document.body.dataset.page=key;
     if(P.role==='customer'&&!P.job(P.actor)){
       chrome.innerHTML='<div class="wordmark">'+mark+'</div>';
       document.getElementById('notice').replaceChildren();
       page.innerHTML='<section class="panel empty"><h1>Project unavailable</h1><p>This demo link only works in the browser holding the project. Contact the office for help.</p></section>';
       return;
     }
-    const pages={dash:P.dashboard,jobs:P.jobsPage,cust:P.customersPage,cal:P.calendarPage,log:P.inboxPage,settings:P.settingsPage,today:P.todayPage};
+    const pages={dash:P.dashboard,materials:()=>P.operations([]),jobs:P.jobsPage,cust:P.customersPage,cal:P.calendarPage,log:P.inboxPage,settings:P.settingsPage,today:P.todayPage};
     page.innerHTML=P.role==='customer'?P.portalPage(P.job(P.actor)):pages[key]();
     header();
     P.hydrate(page);

@@ -3,7 +3,7 @@
   const P=globalThis.Pools;
   const portal=new URLSearchParams(location.search).get('c');
   const views={
-    admin:{dash:'Dashboard',jobs:'Jobs',cust:'Customers',cal:'Calendar',log:'Messages',settings:'Settings'},
+    admin:{dash:'Dashboard',jobs:'Jobs',cal:'Calendar',materials:'Materials',cust:'Customers',log:'Messages',settings:'Settings'},
     worker:{today:'Today',jobs:'My jobs',cal:'Calendar'},
     customer:{home:'Project',cupd:'Updates',cmsg:'Messages',cquo:'Quotes'}
   };

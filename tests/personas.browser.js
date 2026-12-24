@@ -58,13 +58,13 @@ async function checkBrand(page) {
 }
 
 const tabs = {
-  admin:{dash:/dashboard/i, jobs:/^Jobs$/, cust:/Customers/, cal:/Calendar/, log:/Messages/, settings:/Settings/},
+  admin:{dash:/Active jobs/i, jobs:/^Jobs$/, cal:/Calendar/, materials:/Materials/, cust:/Customers/, log:/Messages/, settings:/Settings/},
   worker:{today:/Today/, jobs:/My jobs/, cal:/Calendar/},
   customer:{home:/Decking & finishes/, cupd:/Updates/, cmsg:/Messages/, cquo:/Quotes/}
 };
 
 for (const width of [1366,390]) {
-  test('All 13 primary screens through the office, crew and homeowner menus at ' + width + 'px', async t => {
+  test('All 14 primary screens through the office, crew and homeowner menus at ' + width + 'px', async t => {
     const page = await open(t, origin + (width===390 ? 'patriot-pools/' : ''), width);
     for (const [persona, routes] of Object.entries(tabs)) {
       if (persona !== 'admin') {
@@ -86,7 +86,7 @@ for (const location of ['/', '/patriot-pools/', 'file']) {
   test('Office startup and valid and unknown homeowner links from ' + location, async t => {
     const url = location==='file' ? pathToFileURL(resolve(__dirname,'../index.html')).href : new URL(location,origin).href;
     const page = await open(t,url);
-    await expectPage(page,'admin','dash',/dashboard/i);
+    await expectPage(page,'admin','dash',/Active jobs/i);
     await checkBrand(page);
     const id = await page.evaluate(() => Pools.state.jobs[0].id);
     await page.goto(url+'?c='+encodeURIComponent(id)+'#/settings');

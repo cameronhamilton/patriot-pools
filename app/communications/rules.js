@@ -125,7 +125,7 @@
     const phase = j.milestones.find(m => m.id === id);
     const finished = (phase ? milestoneSteps(s,j,id) : done).filter(t => t.status === 'done');
     const next = P.progress(j,true,s).next;
-    const visit = P.publicVisits(j,s).find(v => v.date >= P.ymd());
+    const visit = P.publicSchedule(j,s)[0];
     const label=t=>[t.title,crewName(s,t)].filter(Boolean).join(' · ');
     return [
       phase ? `${phase.name} is complete.` : `Project update for ${j.address}`,
@@ -180,11 +180,19 @@
     delete q.ackAt;
     if (!accept) return;
     q.releasedAt = q.answeredAt;
-    let taskId = '';
+    let taskId = q.taskId||s.materials.find(m=>m.jobId===j.id&&m.quoteId===id&&m.taskId)?.taskId||'';
     if (q.proposedTask && !j.tasks.some(t => t.quoteId === id)) {
       taskId = P.uid();
       j.tasks.push({id:taskId,title:q.proposedTask,quoteId:id,milestoneId:q.proposedMilestone || P.phaseFor(q.proposedTask),
         ownerId:'',who:'',createdAt:q.answeredAt,status:'todo',description:'',internal:false});
+    }
+    if(taskId){
+      q.taskId=taskId;
+      for(const m of s.materials)if(m.jobId===j.id&&m.quoteId===id)m.taskId=taskId;
+    }
+    if(q.baseId){
+      q.reviewSchedule=true;
+      for(const a of s.appts.filter(a=>a.jobId===j.id&&a.taskId===taskId&&taskId&&P.upcoming(a)))a.needsReview=true;
     }
     if (q.proposedMaterial && !s.materials.some(m => m.jobId === j.id && m.quoteId === id)) {
       s.materials.push({id:P.uid(),jobId:j.id,taskId,quoteId:id,name:q.proposedMaterial,qty:q.proposedQty || '',

@@ -47,7 +47,9 @@
     },{jobId:id,close:true,detail:text});
     if(ok && P.role==='admin') P.go(officePath(j)+'/'+newId);
   };
-  const thumbs=u=>u.photos.length ? `<div class="cm-photos">${u.photos.map((id,i)=>
+  const compare=(photos,id)=>`<div class="op-compare">${photos.map((key,i)=>`<button type="button" data-cm="gallery" data-id="${e(id)}" data-value="${i}" ${id?'':'disabled'}>
+    <img data-file="${e(key)}:t" alt=""><b>${i?'After':'Before'}</b></button>`).join('')}</div>`;
+  const thumbs=u=>u.comparison&&u.photos.length===2?compare(u.photos,u.id):u.photos.length ? `<div class="cm-photos">${u.photos.map((id,i)=>
     `<button type="button" class="cm-photo" data-cm="gallery" data-id="${e(u.id)}" data-value="${i}" aria-label="Open photo ${i+1}"><img data-file="${e(id)}:t" alt="Project photo ${i+1}"></button>`).join('')}</div>`:'';
   const visibleUpdate=(j,id)=>C.published(P.state,j).find(u=>u.id===id);
   actions.gallery=(id,n)=>{
@@ -128,6 +130,7 @@
         ${area('Customer note','text',u.text,'required maxlength="5000"')}
         ${u.photos.length ? `<div class="cm-photos">${u.photos.map((photo,k)=>`<label class="cm-tight"><img class="cm-thumb" data-file="${e(photo)}:t" alt="Photo ${k+1}">
           <span class="cm-choice"><input name="photo" type="checkbox" value="${k}" checked>Photo ${k+1}</span></label>`).join('')}</div>`:''}
+        ${u.photos.length>=2?'<label class="cm-choice"><input name="compare" type="checkbox"> Show two selected photos as Before and After, in upload order</label>':''}
         ${choice('Notify customer','channel',[['app','App only'],['text','App + SMS (simulated)'],['email','App + email (simulated)']])}
         <small>The original submission stays private. Check the note and selected photos before publishing.</small></section>
       <section data-preview hidden class="cm-stack"></section>`,'Preview');
@@ -138,12 +141,12 @@
       dialog.querySelector('[form="cm-form"]').textContent='Preview';
     });
   };
-  function publish(s,j,uid,tid,text,indices,channel) {
+  function publish(s,j,uid,tid,text,indices,channel,comparison=false) {
     const u=s.updates.find(x=>x.id===uid&&x.jobId===j.id);
     C.require(u&&!u.sentAt&&!j.archived&&text&&(!tid||P.visibleTasks(j,s).some(t=>t.id===tid)));
     const photos=indices.map(i=>u.photos[i]);
     C.require(photos.every(Boolean),'Select available photos.');
-    const at=Date.now(), pub={id:P.uid(),jobId:j.id,taskId:tid,at,text,photos,submissionId:u.id};
+    const at=Date.now(), pub={id:P.uid(),jobId:j.id,taskId:tid,at,text,photos,comparison,submissionId:u.id};
     u.sentAt=at; u.ackAt=at;
     s.publications.push(pub);
     const notice={id:P.uid(),jobId:j.id,at,from:'office',senderName:C.sender(s),body:text,updId:pub.id};
@@ -159,11 +162,13 @@
     const j=getJob(P.state,id), u=P.state.updates.find(x=>x.id===uid&&x.jobId===id);
     C.require(text,'Enter a customer note.');
     C.require(channel==='app'||(channel==='text'?!!j.phone:C.validEmail(j.email)),'Choose App only or add the missing contact details first.');
+    const comparison=values.has('compare');
+    C.require(!comparison||indices.length===2,'Select two photos for the comparison.');
     const preview=form.querySelector('[data-preview]');
     if(preview.hidden) {
       const selected=indices.map(i=>u.photos[i]),t=j.tasks.find(t=>t.id===tid);
       preview.innerHTML=`<p class="cm-label">Customer preview</p><strong>${e(t?.title||'Project update')}</strong>
-        <p class="cm-copy">${e(text)}</p><div class="cm-photos">${selected.map((p,i)=>`<img class="cm-thumb" data-file="${e(p)}:t" alt="Selected photo ${i+1}">`).join('')}</div>
+        <p class="cm-copy">${e(text)}</p>${comparison?compare(selected,''):`<div class="cm-photos">${selected.map((p,i)=>`<img class="cm-thumb" data-file="${e(p)}:t" alt="Selected photo ${i+1}">`).join('')}</div>`}
         <small>${channel==='app'?'App only':'Simulated · '+e(channel==='text'?j.phone:j.email)}</small>
         ${channel==='app'?'':`<small class="cm-copy">The notification includes a link to this update and the following signature.\n${e(C.signature(P.state,channel))}</small>`}
         <button type="button" class="btn ghost" data-edit-again>Edit selection</button>`;
@@ -172,7 +177,7 @@
       form.closest('dialog').querySelector('[form="cm-form"]').textContent='Publish';
       return;
     }
-    P.commit('Update published',s=>publish(s,getJob(s,id),uid,tid,text,indices,channel),{jobId:id,detail:text,close:true});
+    P.commit('Update published',s=>publish(s,getJob(s,id),uid,tid,text,indices,channel,comparison),{jobId:id,detail:text,close:true});
   };
   Object.assign(C,{publication,feed,officeUpdates,publish});
   P.openPost=openPost;

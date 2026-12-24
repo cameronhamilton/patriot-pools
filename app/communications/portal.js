@@ -6,118 +6,150 @@
   const statusPill=t=>pill(status[t.status],({done:'success',blocked:'warn',doing:'active',next:'active'})[t.status]||'');
   const stepPath=t=>'home/'+t.id;
   const crew=t=>C.crewName(P.state,t)?`<small>Assigned to ${e(C.crewName(P.state,t))}</small>`:'';
-  const groupsByJob=new Map();
   function description(t) {
     if(t.description) return t.description;
-    const examples=[
-      [/permit/i,'The office coordinates permit paperwork and confirms approval before construction.'],
-      [/drop off tile|tile delivery/i,'The crew receives the tile and checks that the materials are ready for installation.'],
-      [/tile|coping/i,'The crew fits and installs the selected finishes around the pool edge.'],
-      [/concrete pad/i,'The crew prepares the base, pours the concrete and allows time for curing.'],
-      [/plumb/i,'The crew runs the water lines between the pool and its equipment.'],
-      [/pressure/i,'The crew checks the lines for leaks before they are covered.'],
-      [/fence/i,'The crew lays out and installs the agreed fence and gates.'],
-      [/electric/i,'Electrical connections for the pool equipment are prepared and checked.'],
-      [/rebar|steel/i,'Steel reinforcement is set in place to support the pool shell.'],
-      [/backfill/i,'The trenches are filled and the ground is leveled around the work area.'],
-      [/start|school/i,'The crew checks the equipment and explains how to care for the pool.']
-    ];
-    return examples.find(([match])=>match.test(t.title))?.[1] || `The team will coordinate ${t.title.toLowerCase()} as part of your project. Ask the office for details or timing.`;
+    if(t.status==='done') return 'This step is complete. Contact the office if you have questions about the work.';
+    return 'The team will confirm timing and preparation for this step. You can ask the office a question here.';
   }
-  const delay=t=>t.status==='blocked'&&t.publicReason?`<p class="cm-callout cm-warning">${e(t.publicReason)}</p>`:'';
-  const visits=j=>P.publicVisits(j).filter(v=>v.date>=P.ymd());
+  function changes(j,t,withReceipt=false){
+    return C.visibleQuotes(P.state,j).filter(q=>q.baseId&&q.status==='accepted'&&
+      (q.taskId?q.taskId===t.id:t.quoteId===q.id||P.state.materials.some(m=>m.jobId===j.id&&m.taskId===t.id&&m.quoteId===q.id)))
+      .map(q=>`<small>Approved ${e(C.date(q.answeredAt))} · ${e(q.title)}${withReceipt?go('cquo/'+q.id,'View approval receipt'):''}</small>`).join('');
+  }
+  const delay=t=>t.status==='blocked'&&(t.publicReason||t.publicCheck)?`<p class="cm-callout cm-warning">${e(t.publicReason||"")}${t.publicCheck?`<br>Next check-in · ${e(P.date(t.publicCheck))}`:""}</p>`:'';
+  const visits=j=>P.publicSchedule(j);
   const stepDate=(t,appts)=>{
     if(t.status==='done') return t.doneAt ? `Completed ${C.date(t.doneAt)}`:'Completion date unavailable';
     const visit=appts.find(a=>a.taskId===t.id);
     return visit ? [C.date(visit.date),C.time(visit.time)].filter(Boolean).join(' · '):'Date to be confirmed';
   };
-  function stepRow(j,t,posts,appts) {
-    const updates=posts.filter(u=>u.taskId===t.id), photo=updates.find(u=>u.photos.length)?.photos[0];
-    return `<button type="button" class="cm-linkrow" data-cm="go" data-id="${e(stepPath(t))}" id="step-${e(t.id)}">
-      ${photo?`<img class="cm-thumb" data-file="${e(photo)}:t" alt="">`:''}
-      <span class="cm-grow cm-tight"><strong>${e(t.title)}</strong><span class="cm-row">${statusPill(t)}
-        ${updates.length?`<small>${updates.length} update${updates.length===1?'':'s'}</small>`:''}</span>
-        <small>${e(stepDate(t,appts))}</small>${crew(t)}${t.status==='blocked'&&t.publicReason?`<small>${e(t.publicReason)}</small>`:''}
-      </span></button>`;
+  const control=(direction,kind)=>`<button class="journey-arrow" data-shift="${direction}" aria-label="${direction<0?'Previous':'Next'} ${kind}">${P.icon('arrow')}</button>`;
+  function track(items,label,kind,style,before,after){
+    return `<div class="journey-track ${style}" role="group" aria-label="${label}" data-before="${e(before||'')}" data-after="${e(after||'')}">
+      ${control(-1,kind)}<div class="journey-scroll">${items.join('')}</div>${control(1,kind)}
+    </div>`;
   }
-  function timeline(j,selected) {
+  function timeline(j,phase,id) {
     const steps=P.visibleTasks(j),{done,total,pct,next}=P.progress(j,true);
-    const appts=visits(j), posts=C.published(P.state,j);
+    const appts=visits(j), posts=C.published(P.state,j), visit=appts[0];
     const groups=j.milestones.map(m=>({...m,steps:steps.filter(t=>t.milestoneId===m.id)})).filter(m=>m.steps.length);
     const active=groups.find(m=>m.id===next?.milestoneId)||groups.at(-1);
-    const recent=steps.filter(t=>t.status==='done').sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).at(-1);
-    const openSteps=steps.filter(t=>['doing','blocked'].includes(t.status));
-    const upcoming=steps.find(t=>t.status==='next') || steps.find(t=>t.status==='todo');
-    const alerts=C.visibleQuotes(P.state,j).filter(q=>q.status==='sent');
-    const focus=groups.find(m=>m.id===selected);
-    const saved=groupsByJob.get(j.id);
-    const open=m=>focus ? m===focus : saved ? saved.has(m.id) : m===active||m.steps.some(t=>t.status==='doing');
-    const timeline=groups.map((m,i)=>{
-      const finished=m.steps.filter(t=>t.status==='done').length;
-      const complete=finished===m.steps.length;
-      return `<details class="cm-phase ${complete?'is-done':''}" ${open(m)?'open':''} data-phase="${e(m.id)}">
-        <summary><span class="cm-number">${complete?'✓':i+1}</span>
-          <span class="cm-grow cm-tight"><strong>${e(m.name)}</strong><small>${finished} of ${m.steps.length} steps complete</small></span></summary>
-        <div class="cm-steps">${m.steps.map(t=>stepRow(j,t,posts,appts)).join('')}</div></details>`;
-    }).join('');
-    return `<div class="cm cm-page">
-      <section class="cm-box cm-hero">
-        <div class="cm-tight"><p class="cm-label">${e(j.address || 'Your project')}</p>
-          <h1>${e(j.handoverAt?'Handed over':!total?'Your project':!next?'Handover pending':active?.name || 'Your project')}</h1></div>
-        <div class="cm-tight"><div class="cm-row cm-between"><strong>${total?`${done} of ${total} steps complete`:'No steps yet'}</strong>${total?`<strong>${pct}%</strong>`:''}</div>
-          <div class="cm-line" aria-hidden="true"><i style="width:${pct}%"></i></div></div>
-        ${openSteps.length?`<div class="cm-tight">${openSteps.map(t=>`<div class="cm-row">${statusPill(t)}${go(stepPath(t),t.title)}</div>${delay(t)}`).join('')}</div>`:''}
-        <div class="cm-project-facts">
-          ${recent?`<div class="cm-tight"><small>Last completed</small>${go(stepPath(recent),recent.title)}</div>`:''}
-          <div class="cm-tight">${upcoming?`<small>Up next</small>${go(stepPath(upcoming),upcoming.title)}`:j.handoverAt?`<small>Handed over on ${C.date(j.handoverAt)}</small>`:
-            `<small>${next?'We’ll share the next step as work progresses.':total?'The office will confirm final handover.':'Your plan is being prepared.'}</small>`}</div>
-          <div class="cm-tight"><small>Next confirmed visit</small><strong>${e(appts[0]?C.visitLabel(appts[0]):'Date to be confirmed')}</strong></div>
-        </div>
-        ${alerts.length?`<div>${go('cquo',`Review ${alerts.length} pending quote${alerts.length===1?'':'s'}`,'btn ghost sm')}</div>`:''}
+    const target=steps.find(t=>t.id===id);
+    if(id&&!target)return `<div class="cm cm-page">${go('home','‹ Back to timeline')}<h1>Step unavailable</h1></div>`;
+    const group=groups.find(m=>m.id===(target?.milestoneId||phase))||active;
+    const selected=target||(group===active&&next)||group?.steps.find(t=>t.status!=='done')||group?.steps.at(-1);
+    const requests=C.visibleQuotes(P.state,j).filter(q=>q.status==='sent');
+    const headline=j.partial?'Partial handover':j.handoverAt?'Handed over':!total?'Your project':!next?'Handover pending':active?.name||'Your project';
+    const summary=`<header class="journey-header">
+      <div class="journey-ring" style="--arc:${pct}%"><b>${pct}%</b></div>
+      <div class="journey-intro"><span>${e(j.address||'Your pool')}</span><h1>${e(headline)}</h1><p>${total?`${done} of ${total} steps complete`:'No steps scheduled yet'}</p></div>
+      <div class="journey-visit"><span>${P.icon('cal')} Next confirmed visit</span>
+      ${visit?`<b>${e(visit.title)}</b>${e([C.date(visit.date),C.time(visit.time)].filter(Boolean).join(' · '))}`:'Date to be confirmed'}
+      ${appts.length>1?b('visits','All visits ('+appts.length+')',j.id,'','cm-text'):''}</div>
+    </header>`;
+    const phases=groups.map((m,i)=>{
+      const finished=m.steps.filter(t=>t.status==='done').length,complete=finished===m.steps.length;
+      return `<button data-cm="phase" data-id="${e(m.id)}" data-phase="${e(m.id)}" aria-pressed="${group===m}" class="journey-point ${complete?'finished':active===m?'current':''}">
+        ${P.stageArt(m.id)}<span class="journey-node">${complete?P.icon('check'):i+1}</span>
+        <b>${e(m.name)}</b><small>${complete?'Complete':active===m?'Current phase':finished?finished+' of '+m.steps.length+' steps':'Upcoming'}</small></button>`;
+    });
+    const position=groups.indexOf(group);
+    const before=groups[position-1]?.steps.at(-1),after=groups[position+1]?.steps[0];
+    const events=(group?.steps||[]).map(t=>{
+      const shared=posts.some(u=>u.taskId===t.id&&u.photos.length);
+      const date=t.status==='done'?t.doneAt:appts.find(a=>a.taskId===t.id)?.date;
+      return `<button data-cm="go" data-id="${e(stepPath(t))}" aria-label="${e(t.title+' · '+status[t.status]+(shared?' · Photos available':''))}" id="step-${e(t.id)}" aria-pressed="${t===selected}" class="journey-point ${t.status==='done'?'finished':next===t?'current':''}">
+        <span class="journey-node">${t.status==='done'?P.icon('check'):''}</span>
+        <b>${e(t.title)}</b><small>${date?e(P.date(date)):status[t.status]} ${shared?P.icon('cupd'):''}</small>
+      </button>`;
+    });
+    const reset=selected!==next&&next?go(stepPath(next),'Jump to current step'):'';
+    return `<div class="cm cm-page journey">${summary}
+      <section class="journey-body cm-timeline">
+        <div class="journey-line"><h2>Project timeline</h2>
+        ${requests.length?go(requests.length===1?'cquo/'+requests[0].id:'cquo',requests.length===1?'Review pending quote':'Review '+requests.length+' quotes','journey-request'):''}</div>
+        ${group?`${track(phases,'Project milestones','milestone','journey-phases')}
+          <div class="journey-line journey-subhead"><h3>${e(group.name)}</h3>${reset}</div>
+          ${track(events,'Steps in selected milestone','step','journey-events',before?.id,after?.id)}`:'<p>Your milestones will appear here once the office adds them.</p>'}
       </section>
-      <div class="cm-detail">
-        <section class="cm-stack"><h2>Project timeline</h2>
-          ${groups.length?`<div class="cm-timeline">${timeline}</div>`:'<p>Milestones will appear here once the office adds them.</p>'}
-        </section>
-        <aside class="cm-stack">
-          ${appts.length?`<section class="cm-box"><h2>Upcoming visits</h2>
-            <div class="cm-list">${appts.map(a=>`<div class="cm-tight"><small>${C.date(a.date)}${a.time?' · '+e(C.time(a.time)):''}</small><strong>${e(a.title)}</strong>
-              ${a.taskId?go('home/'+a.taskId,'View step'):''}</div>`).join('')}</div></section>`:''}
-          <section class="cm-box"><h2>Questions?</h2>
-            ${P.state.settings.senderName?`<strong>${e(C.sender(P.state))}</strong>`:''}
-            ${go('cmsg','Message the office','btn accent')}
-            ${P.state.settings.phone?`<a href="tel:${e(P.state.settings.phone.replace(/[^\d+]/g,''))}">${e(P.state.settings.phone)}</a>`:''}
-            ${P.state.settings.replyTo?`<a href="mailto:${e(P.state.settings.replyTo)}">${e(P.state.settings.replyTo)}</a>`:''}</section>
-        </aside>
-      </div></div>`;
+      ${selected?detail(j,selected,steps,posts,!!target):''}</div>`;
   }
-  function detail(j,id) {
-    const steps=P.visibleTasks(j),t=steps.find(x=>x.id===id);
-    if(!t) return `<div class="cm cm-page">${go('home','‹ Back to timeline')}<h1>Step unavailable</h1></div>`;
-    const ordered=j.milestones.flatMap(m=>steps.filter(t=>t.milestoneId===m.id));
-    const position=ordered.indexOf(t),previous=ordered[position-1],next=ordered[position+1];
-    const updates=C.published(P.state,j).filter(u=>u.taskId===id);
-    const adjacent=step=>`<div class="cm-tight">
-      ${step.milestoneId!==t.milestoneId?`<small>${e(P.milestone(j,step).name)}</small>`:''}
-      ${go(stepPath(step),step.title)}<small>${e(stepDate(step,visits(j)))}</small></div>`;
-    return `<div class="cm cm-page">${b('timeline','‹ Back to timeline',j.id,'','cm-text')}
-      <div class="cm-detail">
-        <section class="cm-stack">
-          <section class="cm-box cm-hero">
-            <div class="cm-tight"><p class="cm-label">${e(P.milestone(j,t).name)}</p><h1>${e(t.title)}</h1></div>
-            <div class="cm-row">${statusPill(t)}<small>${e(stepDate(t,visits(j)))}</small>${crew(t)}</div>${delay(t)}
-            <div class="cm-tight"><h2>What this step involves</h2><p>${e(description(t))}</p></div>
-            ${t.preparation?`<div class="cm-callout cm-tight"><strong>Before the visit</strong><p>${e(t.preparation)}</p></div>`:''}
-            ${P.preview?'':b('ask-step','Ask about this step',j.id,t.id,'btn ghost')}
-          </section>
-          <section class="cm-box"><h2>Photos and notes</h2><div class="cm-list">${updates.map(u=>C.publication(j,u,false)).join('')||'<p class="cm-quiet">No updates have been shared for this step yet.</p>'}</div></section>
-        </section>
-        <aside class="cm-box"><h2>What happens next</h2>
-          ${next?`${adjacent(next)}
-          ${next.preparation?`<p>${e(next.preparation)}</p>`:''}`:`<p>${j.handoverAt?'Your project has been handed over.':'The office will confirm any remaining visits and handover.'}</p>`}
-          ${previous?`<h3>Previous step</h3>${adjacent(previous)}`:''}
-        </aside>
-      </div></div>`;
+  function detail(j,t,steps,posts,drilled) {
+    const ordered=j.milestones.flatMap(m=>steps.filter(x=>x.milestoneId===m.id));
+    const pos=ordered.indexOf(t),prev=ordered[pos-1],after=ordered[pos+1];
+    const updates=posts.filter(u=>u.taskId===t.id);
+    const latest=t===P.progress(j,true).next&&posts.find(u=>u.photos.length);
+    const adjacent=(step,label)=>step?`<div><small>${label}</small>${go(stepPath(step),step.title)}</div>`:'';
+    return `<section class="journey-selection" aria-label="Selected step" aria-live="polite">
+      <div class="journey-copy">
+        <div class="cm-row">${statusPill(t)}<small>${e(stepDate(t,visits(j)))}</small>${crew(t)}</div>
+        <h2>${e(t.title)}</h2>${changes(j,t,true)}${delay(t)}
+        <p>${e(description(t))}</p>
+        ${t.preparation&&t.status!=='done'?`<p class="journey-prep"><b>Before the visit</b> ${e(t.preparation)}</p>`:''}
+        ${P.preview?'':b('ask-step','Ask about this step',j.id,t.id,'cm-text')}
+      </div>
+      ${updates.length?`<aside class="journey-posts"><h3>Photos and notes</h3>${updates.map(u=>C.publication(j,u,false)).join('')}</aside>`:
+      latest?`<aside class="journey-latest"><button data-cm="go" data-id="cupd/${e(latest.id)}"><img data-file="${e(latest.photos[0])}:t" alt=""><span>Latest site photo<small>${e(C.date(latest.at))}</small></span>${P.icon('arrow')}</button></aside>`:''}
+      <footer>${adjacent(prev,'Previous step')}${drilled?b('timeline','‹ Back to timeline',j.id,'','cm-text'):''}${adjacent(after,'Next in plan')}</footer>
+    </section>`;
+  }
+  actions.visits=id=>{
+    const j=C.getJob(P.state,id,['customer'],false);
+    P.modal('Upcoming visits',`<div class="cm cm-list">${visits(j).map(a=>`<div class="cm-tight"><strong>${e(a.title)}</strong>${e([C.date(a.date),C.time(a.time)].filter(Boolean).join(' · '))}${stepsLink(a)}</div>`).join('')}</div>`);
+    function stepsLink(a){
+      return P.visibleTasks(j).some(t=>t.id===a.taskId)?go('home/'+a.taskId,'View step'):'';
+    }
+  };
+  function showTrack(selector){
+    const track=document.querySelector(selector);
+    if(!track)return;
+    if(matchMedia('(max-width: 760px)').matches)track.scrollIntoView({block:'start'});
+    else if(selector==='.journey-subhead'){
+      const info=document.querySelector('.journey-selection');
+      if(info&&info.getBoundingClientRect().bottom>innerHeight)window.scrollTo(0,Math.max(0,document.querySelector('.journey-body').getBoundingClientRect().top-105));
+    }
+  }
+  actions.phase=id=>{
+    P.go('home/milestone/'+id,P.route[1]==='milestone');
+    showTrack('.journey-phases');
+  };
+  let centers;
+  function bindTimeline(){
+    centers??=new ResizeObserver(entries=>{
+      for(const {target:box} of entries){
+        const item=box.querySelector('[aria-pressed=true]');
+        if(item)box.scrollLeft=item.offsetLeft-(box.clientWidth-item.offsetWidth)/2;
+      }
+    });
+    centers.disconnect();
+    const tracks=document.querySelectorAll('.journey-track');
+    for(const track of tracks){
+      const items=[...track.querySelectorAll('.journey-point')];
+      const index=items.findIndex(item=>item.getAttribute('aria-pressed')==='true');
+      const item=items[index],box=track.querySelector('.journey-scroll');
+      if(!item)continue;
+      centers.observe(box);
+      const adjacent=dir=>dir<0?track.dataset.before:track.dataset.after;
+      const move=(dir,from=index)=>{
+        const point=items[from+dir];
+        if(point)point.click();
+        else if(adjacent(dir))actions.go('home/'+adjacent(dir));
+        else return;
+        const selector=track.classList.contains('journey-phases')?'.journey-phases':'.journey-events';
+        document.querySelector(selector+' [aria-pressed=true]')?.focus({preventScroll:true});
+      };
+      for(const arrow of track.querySelectorAll('[data-shift]')){
+        const delta=Number(arrow.dataset.shift);
+        arrow.disabled=!items[index+delta]&&!adjacent(delta);
+        arrow.onclick=()=>move(delta);
+      }
+      box.onkeydown=ev=>{
+        const delta={ArrowRight:1,ArrowLeft:-1}[ev.key];
+        if(!delta)return;
+        ev.preventDefault();
+        move(delta,items.indexOf(ev.target));
+      };
+    }
   }
   actions.timeline=()=>{
     if(history.state?.fromTimeline) P.back('home');
@@ -130,15 +162,15 @@
   };
   actions.go=path=>{
     const fromTimeline=P.role==='customer' && P.route[0]==='home' && (!P.route[1]||P.route[1]==='milestone') && path.startsWith('home/');
-    if(fromTimeline) groupsByJob.set(P.actor,new Set([...document.querySelectorAll('.cm-phase[open]')].map(el=>el.dataset.phase)));
     const adjacent=P.role==='customer' && P.route[0]==='home' && !fromTimeline && path.startsWith('home/');
     const returnToTimeline=fromTimeline || adjacent&&history.state?.fromTimeline;
     P.go(path,adjacent);
+    if(fromTimeline||adjacent)showTrack('.journey-subhead');
     if(returnToTimeline) history.replaceState({...history.state,fromTimeline:true},'');
   };
   function portalPage(j) {
     const [key,id,phase]=P.route;
-    if(key==='home') return id&&id!=='milestone'?detail(j,id):timeline(j,phase);
+    if(key==='home') return timeline(j,phase,id==='milestone'?'':id);
     if(key==='cupd') return C.feed(j,id);
     if(key==='cquo') return `<div class="cm cm-page"><h1>Quotes</h1>${C.quotes(j,true,id)}</div>`;
     return `<div class="cm cm-page"><h1>Messages</h1>${C.conversation(j,true)}</div>`;
@@ -151,10 +183,7 @@
   function afterComms() {
     C.afterMessages();
     const [key,id,tab,target]=P.route;
-    if(key==='home' && id==='milestone' && !history.state?.y) {
-      const current=[...document.querySelectorAll('[data-phase]')].find(el=>el.dataset.phase===tab);
-      if(current) requestAnimationFrame(()=>current.scrollIntoView({block:'center'}));
-    }
+    if(key==='home')bindTimeline();else centers?.disconnect();
     if(P.readOnly||P.preview) return;
     const read={quiet:true,render:false};
     if(P.role==='customer') {

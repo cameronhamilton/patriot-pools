@@ -8,7 +8,9 @@ require('../app/communications/rules.js');
 require('../app/communications/messages.js');
 require('../app/communications/updates.js');
 require('../app/communications/quotes.js');
+require('../app/communications/stages.js');
 require('../app/communications/portal.js');
+globalThis.Pools.icon=()=>'';
 const P=globalThis.Pools, C=P.comm;
 function sample() {
   const s=P.resetData(),j=s.jobs[0],q=s.quotes[1];

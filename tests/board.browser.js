@@ -67,10 +67,13 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   await cards.last().locator('.grip').dragTo(cards.first(),{targetPosition:{x:20,y:45}});
   const desired=['482 Bramblewood Court','740 Maple Fern Way'];
   assert.deepEqual(await order(p),desired);
+  await cards.first().locator('.card-menu summary').press('Enter');
   await p.locator('[data-board=down]').first().press('Enter');
   assert.deepEqual(await order(p),desired.slice().reverse());
+  await cards.last().locator('.card-menu summary').press('Enter');
   await p.locator('[data-board=up]').last().press('Enter');
-  await click('[data-board=remove]');
+  await p.locator('.card-menu summary').first().click();
+  await click('.card-menu[open] [data-board=remove]');
   assert.equal(await cards.count(),1);
   assert.equal(await p.locator('.available-job').count(),6);
   await click('#toast button');
@@ -78,7 +81,7 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   await tv.reload();
   assert.deepEqual(await order(p),desired);
   assert.deepEqual(await labels(tv),[bramble,maple]);
-  const assigned=await cards.last().locator('[data-board=assign]').innerText();
+  const assigned=await cards.last().locator('[data-board=assign]').getAttribute('aria-label');
   assert.ok(assigned.includes(lead.name)&&assigned.includes(owner.name+' (lead)'));
   await click('[data-board=preview]');
   await p.frameLocator('.lobby-frame').getByText(bramble,{exact:true}).waitFor();
@@ -86,7 +89,7 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   await click('nav [data-go=log]');
   const snapshot=await p.evaluate(()=>JSON.parse(localStorage.getItem('pp.lobby.1')));
   assert.deepEqual(Object.keys(snapshot).sort(),['at','cards','theme','version']);
-  for(const card of snapshot.cards) assert.deepEqual(Object.keys(card).sort(),['crew','label','phase','progress']);
+  for(const card of snapshot.cards) assert.deepEqual(Object.keys(card).sort(),['crew','current','done','label','last','phase','progress','scene','status','total']);
   assert.equal(await tv.evaluate(()=>typeof globalThis.Pools),'undefined');
   assert.equal(await tv.locator('button,a,form,input,main img').count(),0);
   const logo=tv.locator('img');
@@ -141,11 +144,11 @@ test('Seven projects rotate, recover after a stale connection and disappear from
   const tv=await context.newPage();
   await tv.clock.install();
   await tv.goto(url+'lobby.html');
-  assert.deepEqual(await labels(tv),projects.slice(0,6));
+  assert.deepEqual(await labels(tv),projects.slice(0,4));
   assert.equal(await tv.evaluate(()=>document.documentElement.scrollHeight),720);
   await tv.clock.fastForward(12500);
   await tv.getByText('Page 2 of 2').waitFor();
-  assert.deepEqual(await labels(tv),projects.slice(6));
+  assert.deepEqual(await labels(tv),projects.slice(4));
   await p.evaluate(()=>Pools.commit('Archive',s=>{s.jobs.find(j=>j.id===s.board.jobIds[6]).archived=true}));
   await tv.getByText('Page 1 of 1').waitFor();
   assert.deepEqual(await labels(tv),projects.slice(0,6));
@@ -183,7 +186,8 @@ test('Quota failure and a second editor cannot replace the saved board or publis
   await p.locator('[data-session=take]').waitFor();
   await second.locator('[data-board=add]').first().click();
   await p.locator('.active-job').waitFor();
-  await click('[data-board=remove]');
+  await p.locator('.card-menu summary').first().click();
+  await click('.card-menu[open] [data-board=remove]');
   assert.match(await p.locator('#toast').innerText(),/read-only/);
   assert.equal(await second.locator('.active-job').count(),1);
 });
@@ -220,10 +224,14 @@ test('Dashboard review opens the precise submission and Back retains the board a
     return {target:id,address};
   });
   await p.fill('#job-search',address);
+  await click('.alert-link');
   await click('[data-board=filter][data-id=updates]');
   await p.locator('#attention a.btn[href$="/upd/'+target+'"]').click();
   assert.ok(p.url().endsWith('/upd/'+target));
   await click('button[data-back]');
+  await p.locator('#attention').waitFor();
+  assert.ok(await p.locator('[data-id=updates].chosen').isVisible());
+  await click('.attention-page a[href="#/dash"]');
   await p.locator('#job-search').waitFor();
   assert.deepEqual(await order(p),initialOrder);
   assert.equal(await p.locator('#job-search').inputValue(),address);
@@ -267,4 +275,71 @@ test('Mobile contact creation and explicit merge keep jobs distinct and preserve
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
   await click('#toast button');
   assert.equal(await p.evaluate(()=>Pools.state.jobs[0].customerId===Pools.state.jobs[1].customerId),false);
+});
+
+test('Lobby activity and step counts follow public progress without copying job text',async t=>{
+  const {p,context,click,url}=await workspace(t);
+  const tv=await context.newPage();
+  await tv.goto(url+'lobby.html');
+  const first=tv.locator('article').first();
+  assert.match(await first.innerText(),/Material delivery/);
+  assert.match(await first.innerText(),/7 of 13 steps/);
+  assert.equal(await tv.locator('.scene svg').count(),4);
+  const counts=await p.evaluate(()=>Pools.state.board.jobIds.reduce((a,id)=>a+Pools.progress(Pools.job(id),true).done,0));
+  assert.equal(await tv.locator('.metric b').last().innerText(),String(counts));
+  assert.match(await tv.locator('article').nth(2).innerText(),/Awaiting\s+Inspection/);
+  await p.evaluate(()=>Pools.commit('Customize public step',s=>{
+    const j=s.jobs[0],t=Pools.progress(j,true,s).next;
+    t.title='Personal logistics at house 123';
+    t.description='Note to homeowner';
+    t.publicReason='Unapproved TV copy';
+    t.lobbyActivity='Do not show this text';
+    j.lobbyScene='Unapproved scene';
+    const internal=j.tasks.find(v=>v.internal);
+    internal.title='Private equipment purchase';
+    internal.doneAt=Date.now();
+  }));
+  await first.getByText('Finishing work').waitFor();
+  await click('[data-board=labels]');
+  await p.selectOption('#labels [name=scene]','none');
+  await p.selectOption('#labels [name=activity]','layout');
+  await click('[form=labels]');
+  await first.getByText('Site layout').waitFor();
+  assert.equal(await first.locator('.scene').count(),0);
+  const snapshot=()=>p.evaluate(()=>localStorage.getItem('pp.lobby.1'));
+  assert.doesNotMatch(await snapshot(),/Personal logistics|Note to homeowner|Unapproved|Do not show|equipment purchase|Maple Fern|Jordan Lee/);
+  await p.evaluate(()=>{const j=Pools.state.jobs[0];Pools.changeStatus(j.id,Pools.progress(j,true).next.id,'done')});
+  await first.getByText('8 of 13 steps').waitFor();
+  assert.match(await first.locator('.done').innerText(),/Site layout/);
+  assert.match(await first.locator('.next').innerText(),/Stonework/);
+  const saved=JSON.parse(await snapshot());
+  saved.cards[0].current='Do not publish';
+  await p.evaluate(s=>localStorage.setItem('pp.lobby.1',JSON.stringify(s)),saved);
+  await tv.getByText('Waiting for the project board').waitFor();
+  assert.doesNotMatch(await tv.locator('body').innerText(),/Do not publish/);
+});
+test('Lobby cards fit at TV sizes with one to six long labels and older snapshots',async t=>{
+  const {p,context,url}=await workspace(t);
+  const tv=await context.newPage();
+  await tv.goto(url+'lobby.html');
+  for(const [width,height] of [[1280,720],[1920,1080],[1366,640]]){
+    await tv.setViewportSize({width,height});
+    for(let n=1;n<=6;n++){
+      await p.evaluate(n=>Pools.commit('Layout sample',s=>{
+        s.board.jobIds=s.jobs.filter(j=>!j.archived).slice(0,n).map((j,i)=>{
+          j.displayLabel='W'.repeat(31)+i;
+          j.crewAlias='W'.repeat(26);
+          return j.id;
+        });
+      },{quiet:true}),n);
+      await tv.waitForFunction(n=>document.querySelectorAll('article').length===n,n);
+      assert.ok(await tv.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&
+        document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('article')].every(card=>
+          card.querySelector('.bottom').getBoundingClientRect().bottom<=card.getBoundingClientRect().bottom+1)));
+    }
+  }
+  await p.evaluate(()=>localStorage.setItem('pp.lobby.1',JSON.stringify({version:1,at:Date.now(),cards:[
+    {label:'Earlier pool',crew:'Crew A',progress:33,phase:'Planning'}]})));
+  await tv.getByText('Earlier pool').waitFor();
+  assert.match(await tv.locator('article').innerText(),/33%/);
 });

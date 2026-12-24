@@ -43,7 +43,8 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await button('Concrete pad').click();
   await button('‹ Back to timeline').click();
   await page.waitForSelector('.cm-timeline');
-  assert.ok(await page.locator('details[open]').count()>0);
+  assert.equal(await page.locator('.cm-timeline details').count(),0);
+  assert.equal(await page.locator('.journey-phases [aria-pressed=true]').getAttribute('data-phase'),'finishes');
   await page.locator(`.cm-timeline [data-id="home/${ids.delivery}"]`).click();
   await button('Ask about this step').click();
   const compose=page.locator('textarea[name=body]');
@@ -151,6 +152,7 @@ test('saved revision preview, immutable approval, selected attachment and linked
 });
 test('Undo cancels queued mail and one simulated delivery survives reload and repeated completion',async t=>{
   const {page,ids,button,go}=await launch(t,1280);
+  page.on('dialog',async d=>{assert.match(d.message(),/Continue with this step/);await d.accept()});
   const finish=await page.evaluate(()=>Pools.visibleTasks(Pools.state.jobs[0])
     .filter(t=>t.milestoneId==='finishes' && t.status!=='done').map(t=>t.id));
   const last=finish.pop();
