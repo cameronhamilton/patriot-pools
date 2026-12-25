@@ -3,10 +3,12 @@
   const P=globalThis.Pools;
   const portal=new URLSearchParams(location.search).get('c');
   const views={
-    admin:{dash:'Dashboard',jobs:'Jobs',cal:'Calendar',materials:'Materials',cust:'Customers',log:'Messages',settings:'Settings'},
+    admin:{jobs:'Jobs',cal:'Calendar',log:'Messages',tv:'Lobby TV',materials:'Materials',cust:'Customers',settings:'Settings'},
     worker:{today:'Today',jobs:'My jobs',cal:'Calendar'},
     customer:{home:'Project',cupd:'Updates',cmsg:'Messages',cquo:'Quotes'}
   };
+  // The remaining office pages sit under More.
+  const primary=['jobs','cal','log','tv'];
   const home=()=>Object.keys(views[P.role])[0];
   function session() {
     let stored;
@@ -27,7 +29,9 @@
     navigate();
   }
   function readRoute() {
-    const route=location.hash.replace(/^#\/?/,'').split('/');
+    let route=location.hash.replace(/^#\/?/,'').split('/');
+    // Bookmarks from before the dashboard was folded into Jobs and Calendar.
+    if(P.role==='admin'&&route[0]==='dash')route=!route[1]||route[1]==='board'?['jobs']:route[1]==='attention'?['jobs','attention']:['cal',...route.slice(1)];
     if(!Object.hasOwn(views[P.role],route[0]))return [home()];
     return route;
   }
@@ -70,5 +74,5 @@
     });
     navigate();
   }
-  Object.assign(P,{views,portal,startNavigation,go,back,switchView});
+  Object.assign(P,{views,primary,portal,startNavigation,go,back,switchView});
 })();

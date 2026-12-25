@@ -1,9 +1,15 @@
 (() => {
   'use strict';
   const P=globalThis.Pools, e=P.esc, icon=(name)=>P.icon(name);
-  let query='', dragId='', activeFilter='';
-  const assigned=j=>[...new Set([j.leadId,...j.memberIds].filter(Boolean))].map(id=>P.person(id)).filter(Boolean);
-  const crewLabel=j=>j.crewAlias || assigned(j)[0]?.alias || 'Unassigned';
+  let dragId='';
+  const crewLabel=j=>j.crewAlias || P.crewOf(j)[0]?.alias || 'Crew being scheduled';
+  // Visitors see "Jordan L." for a person and the full name of a crew or subcontractor.
+  const publicName=p=>{
+    const words=p.name.trim().split(/\s+/);
+    return (p.type==='person'&&words.length>1?words[0]+' '+words.at(-1)[0].toUpperCase()+'.':p.name.trim()).slice(0,28);
+  };
+  // A crew label typed for this job replaces the names.
+  const team=j=>P.state.settings.lobbyNames===false||j.crewAlias?[]:P.crewOf(j).map(publicName);
   const phaseOf=(j,next,total)=>{
     if(!total)return 'Planning';
     if(!next)return j.handoverAt?'Complete':'Handover pending';
@@ -39,7 +45,7 @@
   }
   function snapshot(){
     const cards=P.state.board.jobIds.map(P.job).filter(j=>j&&!j.archived).map(j=>{
-      const alias=crewLabel(j);
+      const alias=crewLabel(j),names=team(j);
       const {done,total,next,pct}=P.progress(j,true);
       const last=P.visibleTasks(j).filter(t=>t.status==='done'&&t.doneAt).sort((a,b)=>b.doneAt-a.doneAt)[0];
       const status=!total?'planning':!next?(j.handoverAt?'complete':'handover'):
@@ -47,32 +53,35 @@
       return {
         label:P.lobbyLabelAllowed(j.displayLabel)?j.displayLabel.slice(0,32):'Pool '+Number(j.number),
         crew:P.lobbyLabelAllowed(alias)?alias.slice(0,26):'Assigned',
-        phase:phaseOf(j,next,total),progress:pct,done,total,status,scene:scene(j),last:activity(last),current:activity(next)
+        phase:phaseOf(j,next,total),progress:pct,done,total,status,scene:scene(j),
+        team:names.slice(0,3),extra:Math.max(0,names.length-3),last:activity(last),current:activity(next)
       };
     });
     return {version:1,at:Date.now(),theme:PoolTheme.normalize(P.state.settings.theme),cards};
   }
   function publishBoard(){
     if(P.readOnly)return;
-    try{localStorage.setItem(P.displayKey,JSON.stringify(snapshot()))}
+    const text=JSON.stringify(snapshot());
+    P.castBoard?.(text);
+    try{localStorage.setItem(P.displayKey,text)}
     catch{P.toast('Lobby refresh failed. Check available browser storage.')}
   }
   function labels(j){
     const {next}=P.progress(j,true);
     const options=(list,selected)=>Object.entries(list).map(([k,v])=>`<option value="${k}" ${selected===k?'selected':''}>${e(v)}</option>`).join('');
-    const d=P.modal('Lobby labels',`<form class="stack" id="labels">
-      <p class="sub">These labels are visible to visitors. Leave out names, addresses and private instructions.</p>
+    const d=P.modal('What the TV shows',`<form class="stack" id="labels">
+      <p class="sub">Visitors can read this. Leave out customer names, addresses and private instructions.</p>
       <label class="field">Project label<input maxlength="32" name="project" required value="${e(j.displayLabel)}"></label>
-      <label class="field">Crew alias<input maxlength="26" name="crew" value="${e(j.crewAlias)}" placeholder="${e(crewLabel(j))}"></label>
-      <label class="field">Milestone<select name="phase"><option value="">Follow project progress</option>${P.MILESTONES.map(m=>`<option value="${m.id}" ${m.id===j.displayPhase?'selected':''}>${e(m.name)}</option>`).join('')}</select></label>
       <label class="field">Pool illustration<select name="scene"><option value="">Automatic</option>${options(scenes,j.lobbyScene)}</select></label>
+      <label class="field">Crew label · replaces the crew names for this job<input maxlength="26" name="crew" value="${e(j.crewAlias)}" placeholder="${e(team(j).join(', ')||crewLabel(j))}"></label>
+      <label class="field">Milestone<select name="phase"><option value="">Follow project progress</option>${P.MILESTONES.map(m=>`<option value="${m.id}" ${m.id===j.displayPhase?'selected':''}>${e(m.name)}</option>`).join('')}</select></label>
       ${next?`<label class="field">Activity for “${e(next.title)}”<select name="activity"><option value="">Automatic · ${e(activities[activity({...next,lobbyActivity:''})])}</option>${options(activities,next.lobbyActivity)}</select></label>`:''}
       <p class="sub">The TV shows preset activity names for the latest completed step and current work. Custom step titles and notes stay private.</p>
-      </form>`,'<button class="btn ghost" data-close>Cancel</button><button class="btn accent" form="labels">Save labels</button>');
+      </form>`,'<button class="btn ghost" data-close>Cancel</button><button class="btn accent" form="labels">Save</button>');
     d.querySelector('form').onsubmit=ev=>{
       ev.preventDefault();
       const v=Object.fromEntries(new FormData(ev.target));
-      P.commit('Lobby labels saved',s=>{
+      P.commit('TV details saved',s=>{
         const job=s.jobs.find(x=>x.id===j.id);
         const label=v.project.trim(),crew=v.crew.trim();
         if(!P.lobbyLabelAllowed(label,s)||crew&&!P.lobbyLabelAllowed(crew,s))throw Error('Choose anonymous labels for the lobby.');
@@ -82,191 +91,87 @@
       },{close:true,jobId:j.id});
     };
   }
-  const grip='<span class="grip" aria-hidden="true"></span>';
-  const btn=(id,act,title,inner,css='icon-btn',extra='')=>`<button class="${css}" data-board="${act}" data-id="${id}" aria-label="${e(title)}" title="${e(title)}" ${extra}>${inner}</button>`;
-  const go=(j,tab='steps')=>`<a data-go="jobs/${j.id}/${tab}" href="#/jobs/${j.id}/${tab}" class="board-link" draggable="false">${e(j.address)}</a>`;
-  function available(j){
-    const pr=P.progress(j);
-    return `<div class="available-job" data-board-id="${j.id}" draggable="true">
-      ${grip}<div class="grow">${go(j)}<div class="sub">${e(j.client||j.displayLabel)} · ${pr.total?pr.pct+'%':'No steps yet'}</div></div>
-      ${btn(j.id,'add','Add '+j.address+' to Active Jobs',icon('plus'),'icon-btn quick-add')}
-    </div>`;
-  }
-  function activeCard(j,index,all){
-    const {next:t,done,total,pct}=P.progress(j),people=assigned(j);
-    const names=people.map(p=>p.name+(p.id===j.leadId?' (lead)':'')).join(', ');
-    const avatars=people.slice(0,3).map(p=>`<span aria-hidden="true">${e(p.name.split(/\s+/).slice(0,2).map(v=>v[0]?.toUpperCase()).join(''))}</span>`).join('');
-    const phase=t?P.milestone(j,t).name:total?'Ready for handover':'Planning';
-    const state=t?.status==='blocked'?'Blocked':t?.status==='doing'?'In progress':'Next';
-    const owner=P.person(t?.ownerId)?.name||'Assign step';
+  const btn=(id,act,title,inner,css='icon-btn',extra='')=>`<button type="button" class="${css}" data-board="${act}" data-id="${id}" aria-label="${e(title)}" title="${e(title)}" ${extra}>${inner}</button>`;
+  const link=j=>`<a data-go="jobs/${j.id}/steps" href="#/jobs/${j.id}/steps" class="board-link" draggable="false">${e(j.address)}</a>`;
+  function shownRow(j,index,all){
+    const label=j.address;
     return `<article class="active-job" draggable="true" data-board-id="${j.id}">
-      <div class="card-top">
-        ${grip}<div class="grow">${go(j)}<div class="sub">${e(j.client||j.displayLabel)}</div></div>
-        <details class="card-menu"><summary aria-label="Options for ${e(j.address)}">${icon('dots')}</summary>
-          <div>
-          ${btn(j.id,'up','Move up',icon('up')+' Move up','',index===0?'disabled':'')}
-          ${btn(j.id,'down','Move down',icon('down')+' Move down','',index===all.length-1?'disabled':'')}
-          ${t?btn(j.id,'done','Complete '+t.title,icon('check')+' Complete step',''):''}
-          ${btn(j.id,'remove','Remove from board',icon('close')+' Remove from board','')}</div>
-        </details>
-      </div>
-      <div class="card-progress">
-        <div><b>${e(phase)}</b><span title="Office checklist including internal work">${done} of ${total} <b>${pct}%</b></span></div>
-        <div class="card-track"><i style="width:${pct}%"></i></div>
-      </div>
-      <div class="card-next ${t?.status==='blocked'?'delay':''}">
-        <span><small>${t?state:'Checklist'}</small> ${e(t?.title||(total?'All steps complete':'No steps yet'))}</span>
-        ${t?btn(j.id,'owner','Assign step',e(owner)+icon('down'),'step-pick'):''}
-      </div>
-      <div class="card-foot">
-        ${btn(j.id,'assign',names?'Assign crew · '+names:'Assign crew',avatars+'<b>'+(names?e(people[0].name)+(people.length>1?' +'+(people.length-1):''):'Assign crew')+'</b>'+icon('down'),'crew-pick')}
-        ${btn(j.id,'labels','Edit lobby labels',icon('tv')+e(j.displayLabel),'tv-name')}
-      </div>
-    </article>`;
+      <span class="grip" aria-hidden="true"></span>
+      <div class="grow">${link(j)}<div class="sub">Shown as “${e(j.displayLabel)}” · ${e(team(j).join(', ')||crewLabel(j))}</div></div>
+      <div class="tv-actions">
+        ${btn(j.id,'labels','Edit what the TV shows for '+label,'Edit','btn ghost sm')}
+        ${btn(j.id,'up','Move '+label+' up',icon('up'),'icon-btn',index===0?'disabled':'')}
+        ${btn(j.id,'down','Move '+label+' down',icon('down'),'icon-btn',index===all.length-1?'disabled':'')}
+        ${btn(j.id,'remove','Take '+label+' off the TV',icon('close'))}
+      </div></article>`;
   }
-  function reminders(s){
-    const rows=[],today=P.ymd(),soon=new Date();
-    soon.setDate(soon.getDate()+14);
-    const add=(j,title,subtitle,action,type='tasks')=>rows.push({j,title,subtitle,action,type});
-    for(const j of s.jobs){
-      const path='cust/'+j.id+'/';
-      if(j.partial)add(j,'Partial handover',P.person(j.partial.ownerId)?.name+' · '+P.date(j.partial.date),P.work.link('Follow up','jobs/'+j.id+'/history'),'visits');
-      for(const m of s.materials.filter(m=>m.jobId===j.id&&m.qtyPending&&P.committed(m)))add(j,m.name,'Confirm amount · '+P.date(m.qtyDue),P.work.btn('Review','material',m.id));
-      if(P.waiting(j).length)add(j,'Reply to '+(j.client||j.address),'Customer message',`<a class="btn sm ghost" data-go="${path}msgs" href="#/${path}msgs">Reply</a>`,'replies');
-      for(const q of s.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&(!q.ackAt||q.reviewSchedule)))
-        add(j,q.title,q.reviewSchedule?'Approved · Review dates':'Quote '+q.status,`<a class="btn sm ghost" href="#/${path}quo/${q.id}">Review</a>`,'quotes');
-      for(const u of s.updates.filter(u=>u.jobId===j.id&&!u.sentAt))
-        add(j,'Update from '+(u.by||'the office'),P.date(u.at),`<a class="btn sm ghost" href="#/${path}upd/${u.id}">Review</a>`,'updates');
-      if(j.archived)continue;
-      for(const a of s.appts.filter(a=>a.jobId===j.id&&(a.changeRequest||a.needsReview||a.shareRequested)))
-        add(j,a.title,a.changeRequest?'Reschedule request':a.shareRequested?'Sharing requested':'Check appointment',btn(a.id,'visit','Review visit','Review','btn ghost sm'),'visits');
-      for(const t of j.tasks.filter(t=>P.committed(t)&&t.status==='blocked'))
-        add(j,t.title,'Blocked · '+(t.reason||'Check with the crew'),`<a class="btn ghost sm" href="#/jobs/${j.id}/steps">Open job</a>`);
-      for(const m of s.materials.filter(m=>m.jobId===j.id&&P.committed(m)&&(m.needsReview || m.needBy && (m.status==='order'&&m.needBy<=P.ymd(soon)||m.status==='ordered'&&m.needBy<=today))))
-        add(j,m.name,(m.needsReview?'Review date':m.status==='order'?'To order':'Check delivery')+(m.needBy?' · Needed '+P.date(m.needBy):''),btn(m.id,'material','Review '+m.name,'Review','btn ghost sm'));
-      const pr=P.progress(j);
-      if(!j.partial&&(!pr.total||!pr.next||pr.next.status==='todo'))add(j,!pr.total?'No steps yet':!pr.next?'Review handover':'Choose the next step',j.client,`<a class="btn ghost sm" href="#/jobs/${j.id}/steps">Open job</a>`);
-    }
-    return rows;
-  }
-  function summary(title,iconName,count,type){
-    return `<button class="metric ${activeFilter===type?'chosen':''}" data-board="filter" data-id="${type}"><span>${icon(iconName)}${title}</span><b>${count}</b></button>`;
-  }
-  function attentionList(alerts){
-    const visible=alerts.filter(a=>!activeFilter||activeFilter===a.type||activeFilter==='tasks'&&a.type==='visits');
-    return `<section class="panel" id="attention"><div class="spread"><h2>Needs attention</h2>${activeFilter?btn('','filter','Show all alerts','Show all','office-back'):'<span class="pill">'+alerts.length+'</span>'}</div>
-    <div class="office-list">${visible.map(a=>`<div><div class="grow"><b>${e(a.title)}</b><div class="sub">${e(a.subtitle)} · ${go(a.j)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up.</p>'}</div></section>`;
-  }
-  function dashboard(){
-    const s=P.state, jobs=s.jobs.filter(j=>!j.archived), chosen=s.board.jobIds.map(P.job), list=jobs.filter(j=>!chosen.includes(j));
-    const alerts=reminders(s), count=kind=>alerts.filter(x=>x.type===kind).length;
-    const date=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-    const mode=P.route[1];
-    if(mode==='attention')return `<div class="board-page attention-page">
-      <a href="#/dash">‹ Active jobs</a>
-      <div class="metrics">${summary('Needs reply','log',count('replies'),'replies')+summary('Quote decisions','cquo',count('quotes'),'quotes')+summary('Crew updates','cupd',count('updates'),'updates')+summary('Job reminders','clock',count('tasks')+count('visits'),'tasks')}</div>
-      ${attentionList(alerts)}</div>`;
-    if(mode&&mode!=='board')return P.operations(alerts);
-    return `<div class="board-page board-home">
-      <div class="spread board-heading"><div><p class="date-line">${date}</p><h1>Active jobs <span>${chosen.length}</span></h1></div>
-      <div class="row">
-        <a class="alert-link" href="#/dash/attention" aria-label="Needs attention · ${alerts.length}" title="Needs attention">${icon('bell')}<b>${alerts.length}</b></a>
-        <a class="btn ghost" href="#/dash/dispatch">${icon('clock')} Dispatch</a>
-        ${btn('','new','New job',icon('plus')+' New job','btn')}
-      </div></div>
-      <div class="board-grid">
-        <aside class="board-side">
-        <section class="pool-rail panel" data-drop="remove">
-          <div class="spread"><h2>Available jobs</h2><span class="sub">${list.length}</span></div>
-          <label class="pool-search">${icon('search')}<input id="job-search" type="search" aria-label="Search available jobs" value="${e(query)}" placeholder="Find a job or customer"></label>
-          <div id="available">${list.map(available).join('')}</div>
-          <p class="empty" id="no-matches" hidden>${list.length?'No matching jobs.':'All open jobs are on the board.'}</p>
-          <a class="all-jobs" data-go="jobs" href="#/jobs">View all jobs ${icon('arrow')}</a>
+  const hiddenRow=j=>`<div class="available-job" data-board-id="${j.id}" draggable="true">
+      <span class="grip" aria-hidden="true"></span><div class="grow">${link(j)}<div class="sub">${e(j.client||j.displayLabel)}</div></div>
+      ${btn(j.id,'add','Show '+j.address+' on the TV',icon('plus')+' Add','btn ghost sm')}</div>`;
+  function tvPage(){
+    const s=P.state, shown=s.board.jobIds.map(P.job), rest=s.jobs.filter(j=>!j.archived&&!shown.includes(j));
+    return `<div class="tv-page">
+      <div class="spread"><div><h1>Lobby TV</h1><p id="lobbyAck" class="sub" role="status"></p></div>
+        <div class="row"><a class="btn ghost" href="lobby.html" target="_blank" rel="noopener">Open in a tab</a>
+        <button type="button" class="btn accent" data-board="cast">${icon('tv')} <span id="castLabel">Cast to TV</span></button></div></div>
+      <div class="tv-grid">
+        <div class="stack">
+          <section class="panel" data-drop="add" aria-label="Jobs on the TV"><h2>On the TV <span class="sub">${shown.length}</span></h2>
+            ${shown.map(shownRow).join('')||'<p class="empty board-empty">Nothing on the TV yet. Add a job below.</p>'}</section>
+          ${rest.length?`<section class="panel" data-drop="remove" aria-label="Jobs not on the TV"><h2>Not shown <span class="sub">${rest.length}</span></h2>${rest.map(hiddenRow).join('')}</section>`:''}
+        </div>
+        <section class="panel tv-preview" aria-label="Preview">${frame}
+          <label class="tv-names"><input type="checkbox" id="lobbyNames" ${s.settings.lobbyNames===false?'':'checked'}>
+            <span><b>Show crew names</b><small class="sub">First name and last initial. When off, the TV shows labels such as “Crew A”.</small></span></label>
+          <p class="sub">Customer names and addresses never appear on the TV. Keep this office tab open while casting.</p>
         </section>
-        <section class="lobby-control">
-          <div class="spread"><h2>${icon('tv')} Lobby display</h2>${btn('','preview','Preview lobby display','Preview','preview-link')}</div>
-          <span id="lobbyAck"></span>
-          <a href="lobby.html" target="_blank" rel="noopener">Open lobby display ${icon('arrow')}</a>
-        </section></aside>
-        <section class="active-area" data-drop="add" aria-label="Active jobs">
-          ${chosen.length?`<div class="active-grid">${chosen.map(activeCard).join('')}</div>`:`<div class="board-empty">
-          <svg viewBox="0 0 126 92" width="126" height="92" fill="none" aria-hidden="true">
-            <rect x="7" y="23" width="77" height="52" rx="9" transform="rotate(-10 7 23)" fill="var(--board-illustration,#d6e6f7)" stroke="#97b8d8"/>
-            <rect x="29" y="20" width="81" height="56" rx="9" fill="var(--board-card-icon,#fff)" stroke="#8aaacc"/>
-            <rect x="40" y="32" width="16" height="16" rx="5" fill="#e7f3fc"/>
-            <path d="m44 40 3 3 5-6" stroke="#1b6599" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M64 36h33M64 44h23M42 59h39" stroke="#c4d6e6" stroke-width="4" stroke-linecap="round"/>
-            <path d="M42 59h19" stroke="var(--pool)" stroke-width="4" stroke-linecap="round"/>
-            <circle cx="104" cy="68" r="15" fill="#b22234"/><path d="M97 68h14m-7-7v14" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
-          </svg>
-          <h3>Drag jobs here to get started</h3><p>Or use the <b>+</b> beside a job. The lobby will show your active projects in priority order.</p></div>`}
-        </section>
-      </div>
-    </div>`;
+      </div></div>`;
   }
+  const frame='<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>';
+  function fitFrame(wrap){
+    const fit=new ResizeObserver(()=>{wrap.firstElementChild.style.transform='scale('+wrap.clientWidth/1280+')'});
+    fit.observe(wrap);
+    return fit;
+  }
+  let fitted;
   function afterBoard(){
-    P.lobbyAck?.();
-    const list=document.getElementById('available');
-    if(!list)return;
-    const q=query.toLowerCase().trim();
-    let found=false;
-    for(const el of list.children){
-      const j=P.job(el.dataset.boardId);
-      el.hidden=![j.client,j.address,j.displayLabel,j.number].join(' ').toLowerCase().includes(q);
-      if(!el.hidden)found=true;
-    }
-    document.getElementById('no-matches').hidden=found;
+    fitted?.disconnect();
+    P.castStatus?.();
+    const wrap=document.querySelector('.tv-preview .screen-wrap');
+    if(wrap)fitted=fitFrame(wrap);
   }
   function move(id,before,remove=false){
     const exists=P.state.board.jobIds.includes(id);
-    if(P.commit(remove?'Removed from board':exists?'Priority updated':'Added to Active Jobs',s=>P.moveJob(s,id,before,remove),{undo:true})){
-      document.querySelector(`[data-board-id="${id}"] [data-board="${remove?'add':'assign'}"]`)?.focus({preventScroll:true});
+    if(P.commit(remove?'Taken off the lobby TV':exists?'Order updated':'Added to the lobby TV',s=>P.moveJob(s,id,before,remove),{undo:true})){
+      document.querySelector(`[data-board-id="${id}"] [data-board="${remove?'add':'labels'}"]`)?.focus({preventScroll:true});
     }
   }
-  document.addEventListener('input',ev=>{
-    if(ev.target.id==='job-search'){query=ev.target.value;afterBoard()}
+  document.addEventListener('change',ev=>{
+    if(ev.target.id!=='lobbyNames'||P.role!=='admin')return;
+    const on=ev.target.checked;
+    if(!P.commit(on?'Crew names shown on the TV':'Crew names hidden on the TV',s=>{s.settings.lobbyNames=on}))ev.target.checked=!on;
   });
   document.addEventListener('click',ev=>{
-    for(const menu of document.querySelectorAll('.card-menu[open]')){
-      if(!menu.querySelector('summary').contains(ev.target))menu.open=false;
-    }
     const target=ev.target.closest('[data-board]');
     if(!target||P.role!=='admin')return;
     const {id,board:action}=target.dataset;
     const list=P.state.board.jobIds, index=list.indexOf(id);
-    const j=P.job(id),task=j&&P.progress(j).next;
+    const j=P.job(id);
     switch(action){
       case 'add':return move(id);
       case 'remove':return move(id,null,true);
       case 'up':return move(id,list[index-1]);
       case 'down':return move(id,list[index+2]);
       case 'labels':return labels(j);
-      case 'assign':return P.assign(id);
-      case 'owner':return P.assign(id,task.id);
-      case 'done':return P.changeStatus(id,task.id,'done');
-      case 'new':return P.editJob();
-      case 'visit':return P.editAppt(id);
-      case 'material':return P.editMaterial(id);
+      case 'cast':return P.cast();
       case 'preview':{
         publishBoard();
-        const dlg=P.modal('Lobby preview','<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>','<p class="sub grow">Open the lobby display, then use Chrome’s Cast tab option. Keep the office tab open. Never mirror the entire desktop.</p><a class="btn" href="lobby.html" target="_blank" rel="noopener">Open lobby display ↗</a>');
+        const dlg=P.modal('Lobby preview',frame,'<a class="btn" href="#/tv" data-go="tv">Manage the lobby TV</a>');
         dlg.classList.add('preview-window');
-        const wrap=dlg.querySelector('.screen-wrap');
-        const fit=new ResizeObserver(()=>{wrap.firstElementChild.style.transform='scale('+wrap.clientWidth/1280+')'});
-        fit.observe(wrap);
+        const fit=fitFrame(dlg.querySelector('.screen-wrap'));
         dlg.addEventListener('close',()=>fit.disconnect(),{once:true});
         break;
       }
-      case 'filter':
-        activeFilter=activeFilter===id?'':id;
-        P.render();
-        document.getElementById('attention').scrollIntoView({block:'center'});
-    }
-  });
-  document.addEventListener('keydown',ev=>{
-    if(ev.key==='Escape'){
-      const menu=document.querySelector('.card-menu[open]');
-      if(menu){menu.open=false;menu.querySelector('summary').focus()}
     }
   });
   function clean(){
@@ -285,8 +190,7 @@
     const el=ev.target.closest('.active-job');
     if(!el)return {};
     const box=el.getBoundingClientRect();
-    const two=el.parentElement.clientWidth>box.width*1.5;
-    const after=two ? ev.clientX>box.x+box.width/2 : ev.clientY>box.y+box.height/2;
+    const after=ev.clientY>box.y+box.height/2;
     return {el,after,before:(after?el.nextElementSibling:el)?.dataset.boardId};
   }
   document.addEventListener('dragover',ev=>{
@@ -309,5 +213,5 @@
     clean();
   });
   document.addEventListener('dragend',clean);
-  Object.assign(P,{dashboard,publishBoard,afterBoard,publicSnapshot:snapshot});
+  Object.assign(P,{tvPage,publishBoard,afterBoard,publicSnapshot:snapshot});
 })();

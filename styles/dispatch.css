@@ -46,9 +46,8 @@ html[data-theme=dark] .op-counts a:first-child b{color:#ff8890}
  .op-agenda{display:block}
 }
 @media(max-width:740px){
- .board-grid .active-area{order:-1}
  .op-row{grid-template-columns:1fr 1fr;padding:12px;gap:6px}
- .op-row.op-label,.op-counts svg,#lobbyAck{display:none}
+ .op-row.op-label,.op-counts svg{display:none}
  .op-head{padding:12px}
  .op-head h2{font-size:16px}
  .op-name,.op-owner,.op-time{padding:5px 0}
@@ -67,12 +66,6 @@ html[data-theme=dark] .op-counts a:first-child b{color:#ff8890}
 .op-est-line input{width:100%}
 #estimateTotal{font-weight:700}
 
-.op-search{position:relative;min-width:185px;flex:1;max-width:310px;margin-left:auto;margin-right:6px}
-.op-search input{min-width:0;width:100%;font:inherit;padding:8px 12px;border-radius:9px;color:var(--ink);background:var(--panel);border:1px solid var(--line)}
-#opMatches{position:absolute;top:100%;right:0;width:100%;z-index:5;max-height:290px;overflow:auto;border-radius:10px;border:1px solid var(--line);box-shadow:0 8px 20px #05162821;background:var(--panel)}
-#opMatches a{display:block;padding:12px;border-bottom:1px solid var(--line)}
-#opMatches a:hover{background:var(--wash)}
-@media(max-width:950px){.op-search{max-width:none;margin:0 0 8px}}
 
 .op-visit-state{display:flex;gap:4px;flex-wrap:wrap}
 .op-visit-state .wk-badge{font-size:11px;padding:3px 5px;white-space:normal}

@@ -33,11 +33,10 @@
       review:messages.length>0};
   }
   function toolbar(records,view){
-    return `<div class="spread"><div><a href="#/dash">‹ Active jobs</a><h1>Dispatch</h1></div>
-      <div class="op-search"><input id="opFind" type="search" aria-label="Find an open job" placeholder="Find any open job…" autocomplete="off"><div id="opMatches" hidden></div></div></div>
+    return `<div class="spread"><h1>Calendar</h1>${P.calendarTabs('cal/dispatch')}</div>
       <div class="op-counts">${filters.map(([key,title,icon])=>{
         const n=records.filter(r=>key==='due'?r.due.length:r[key]).length;
-        return `<a href="#/dash${view===key?'/dispatch':'/'+key}" class="${key===view?'on':''}">${P.icon(icon)}<span>${title}</span><b>${n}</b></a>`;
+        return `<a href="#/cal${view===key?'/dispatch':'/'+key}" class="${key===view?'on':''}">${P.icon(icon)}<span>${title}</span><b>${n}</b></a>`;
       }).join('')}</div>`;
   }
   function detail(row,rec,view){
@@ -68,13 +67,12 @@
     const day=P.dayOffset(P.route[2]==='tomorrow'?1:0);
     const filter=filters.find(([k])=>k===view);
     let rows;
-    if(view==='all')rows=records.map(r=>r.next);
-    else if(filter)rows=records.filter(r=>r[view]).map(r=>view==='review'?r.next:r[view]);
+    if(filter)rows=records.filter(r=>r[view]).map(r=>view==='review'?r.next:r[view]);
     else rows=records.flatMap(r=>r.rows.filter(x=>x.a.date===day)).sort((x,y)=>P.bySlot(x.a,y.a));
     const chosen=rows.find(r=>r.id===selected);
-    const heading=view==='all'?'All open jobs':filter?filter[1]:'Stops · '+P.date(day);
-    const controls=view==='all'?link('By phase & search','jobs/phase'):filter?link('Clear filter','dash/dispatch'):
-      `<div class="row">${link('Today','dash/dispatch','btn sm '+(day===P.ymd()?'accent':'ghost'))}${link('Tomorrow','dash/day/tomorrow','btn sm '+(day!==P.ymd()?'accent':'ghost'))}</div>`;
+    const heading=filter?filter[1]:'Stops · '+P.date(day);
+    const controls=filter?link('Clear filter','cal/dispatch'):
+      `<div class="row">${link('Today','cal/dispatch','btn sm '+(day===P.ymd()?'accent':'ghost'))}${link('Tomorrow','cal/day/tomorrow','btn sm '+(day!==P.ymd()?'accent':'ghost'))}</div>`;
     return `<div class="op-layout ${chosen?'':'list-only'}"><section class="panel op-list">
       <div class="spread op-head"><h2>${e(heading)}</h2>${controls}</div>
       ${rows.length?'<div class="op-row op-label"><span>Project</span><span>Next action</span><span>Step owner</span><span>Status</span></div>':''}
@@ -86,7 +84,7 @@
           <div><button class="op-name" aria-expanded="${chosen===row}">${e(j.address)}</button>${muted(j.client)}</div>
           <div><b>${e(t?.title||a?.title||'Review handover')}</b>${v&&t&&v.taskId!==t.id&&v.title!==t.title?muted('Next visit · '+v.title):''}${v?`<button data-work="visit" data-w-id="${v.id}" class="op-time">${e(W.when(v))}</button>`:muted('Unscheduled')}</div>
           <div>${t?`<select class="op-pick" data-pick="${t.id}" aria-label="Assign ${e(t.title)} at ${e(j.address)}">${W.options([['','Unassigned'],...W.people()],t.ownerId)}</select>`:e(P.person(a&&P.crewFor(a))?.name||'—')}${muted('Lead · '+lead)}</div>
-          <div>${badge(state,state==='Awaiting update'?'warn':tone(status))}${j.partial?muted('Partial handover'):''}${view==='all'?muted('Finish · '+W.date(j.proposedEnd)):''}</div></div>`;
+          <div>${badge(state,state==='Awaiting update'?'warn':tone(status))}${j.partial?muted('Partial handover'):''}</div></div>`;
       }).join('')||empty(filter?'No jobs need attention here.':'No stops scheduled. Add an appointment or check Crew week.')}
       <div class="op-bottom">${btn('+ Appointment','newVisit',day)}${link('Open calendar →','cal/'+day)}</div>
     </section>${chosen?detail(chosen,records.find(r=>r.j===chosen.j),view):''}</div>`;
@@ -159,28 +157,13 @@
     if(innerWidth<=900)detail?.scrollIntoView({block:'start'});
     else detail?.focus({preventScroll:true});
   });
-  document.addEventListener('input',ev=>{
-    if(ev.target.id!=='opFind'||P.role!=='admin')return;
-    const q=ev.target.value.trim().toLowerCase(),box=document.querySelector('#opMatches');
-    box.hidden=!q;
-    if(!q)return;
-    const rows=P.state.jobs.filter(j=>!j.archived&&W.searchText(j).includes(q));
-    box.innerHTML=rows.map(j=>link(j.address+' · '+j.client,'jobs/'+j.id+'/steps')).join('')||empty('No open jobs found.');
-  });
-  document.addEventListener('click',ev=>{
-    const box=document.getElementById('opMatches');
-    if(box&&!ev.target.closest('.op-search'))box.hidden=true;
-  });
-  document.addEventListener('keydown',ev=>{
-    if(ev.key==='Escape'&&ev.target.id==='opFind')document.getElementById('opMatches').hidden=true;
-  });
   let lastRoute;
   P.operations=alerts=>{
     if(lastRoute!==P.route)selected='';
     lastRoute=P.route;
     const view=P.route[0]==='materials'?'orders':P.route[1];
     const records=P.state.jobs.filter(j=>!j.archived).map(j=>collect(j,alerts));
-    if(view==='week')return `<div class="board-page"><div class="spread"><h1>Calendar</h1>${link('Month view','cal')}</div>${week(records)}</div>`;
+    if(view==='week')return `<div class="board-page"><div class="spread"><h1>Calendar</h1>${P.calendarTabs('cal/week')}</div>${week(records)}</div>`;
     if(view==='orders')return `<div class="board-page"><div class="spread"><h1>Materials</h1>
       <div class="order-switch">${[['','Open'],['received','Received'],['all','All']].map(([key,text])=>
         link(text,'materials'+(key?'/'+key:''),(P.route[1]||'')===key?'selected':'')).join('')}</div></div>${orders(records,false)}</div>`;

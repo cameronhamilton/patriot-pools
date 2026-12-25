@@ -26,9 +26,10 @@ async function open(t){
 }
 test('dispatch fits three rows, moves linked crew and leaves board priority intact across all views',async t=>{
   const {p,go}=await open(t);
-  assert.equal(await p.locator('.active-job').count(),4);
+  assert.equal(await p.locator('.job-row').count(),7);
   assert.equal(await p.locator('.op-counts').count(),0);
-  await p.locator('a[href="#/dash/dispatch"]').click();
+  await p.locator('nav [data-go=cal]').click();
+  await p.getByRole('link',{name:'Today',exact:true}).click();
   assert.equal(await p.locator('[data-select]').count(),3);
   assert.ok(await p.locator('[data-select]').last().evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
   const row=p.locator('[data-select]').filter({hasText:'Larkspur'});
@@ -43,18 +44,18 @@ test('dispatch fits three rows, moves linked crew and leaves board priority inta
   const order=await p.evaluate(()=>Pools.state.board.jobIds);
   for(const width of [1366,390]){
     await p.setViewportSize({width,height:844});
-    for(const route of ['dash','materials','cal/week','dash/attention']){
+    for(const route of ['jobs','tv','materials','cal/week','jobs/attention']){
       await go(route);
       assert.equal(await p.locator('.op-counts').count(),0);
       assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
     }
     for(const view of ['day/tomorrow','risk','gaps','due','review']){
-      await go('dash/'+view);
+      await go('cal/'+view);
       assert.equal(await p.locator('.op-counts a').count(),4);
       assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
     }
   }
-  await go('dash/gaps');
+  await go('cal/gaps');
   assert.match(await p.locator('.op-list').innerText(),/White Oak Bend/);
   assert.deepEqual(await p.evaluate(()=>Pools.state.board.jobIds),order);
 });
@@ -72,7 +73,7 @@ test('crew-only requests enter office review, overlapping visits and shared edit
   assert.ok(await field('title').isVisible());
   await click('Save appointment');
   assert.ok(await p.evaluate(()=>Pools.state.appts.at(-1).internal&&Pools.state.appts.at(-1).shareRequested));
-  await role('admin');await go('dash/review');
+  await role('admin');await go('cal/review');
   await p.locator('.op-list [data-select]').filter({hasText:'Maple Fern'}).locator('.op-name').click();
   assert.match(await p.locator('.op-detail').innerText(),/Confirm staging area/);
   await p.evaluate(()=>Pools.editAppt(Pools.state.appts.at(-1).id));
@@ -205,7 +206,7 @@ test('the horizontal tracks navigate every shared step, retain deep links and ne
 });
 test('dispatch, job controls and received stock stay out of the primary workflow until requested',async t=>{
   const {p,go,ids}=await open(t);
-  await p.locator('.board-heading a[href="#/dash/dispatch"]').click();
+  await go('cal/dispatch');
   assert.equal(await p.locator('.op-detail').count(),0);
   await p.locator('.op-name').first().click();
   await p.getByLabel('Close job details').click();

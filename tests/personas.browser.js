@@ -31,6 +31,12 @@ async function open(t, url, width = 1366) {
   return page;
 }
 
+// Less-used office pages open from the More menu.
+async function visit(page,route) {
+  const link=page.locator('nav [data-go="'+route+'"]');
+  if(!await link.isVisible())await page.locator('.nav-more summary').click();
+  await link.click();
+}
 async function expectPage(page, persona, route, heading) {
   const current = await page.evaluate(() => ({
     persona:document.body.dataset.persona,
@@ -58,7 +64,7 @@ async function checkBrand(page) {
 }
 
 const tabs = {
-  admin:{dash:/Active jobs/i, jobs:/^Jobs$/, cal:/Calendar/, materials:/Materials/, cust:/Customers/, log:/Messages/, settings:/Settings/},
+  admin:{jobs:/^Jobs$/, cal:/Calendar/, log:/Messages/, tv:/Lobby TV/, materials:/Materials/, cust:/Customers/, settings:/Settings/},
   worker:{today:/Today/, jobs:/My jobs/, cal:/Calendar/},
   customer:{home:/Decking & finishes/, cupd:/Updates/, cmsg:/Messages/, cquo:/Quotes/}
 };
@@ -75,7 +81,7 @@ for (const width of [1366,390]) {
       await checkBrand(page);
       assert.deepEqual(await page.locator('nav a').evaluateAll(links => links.map(a => a.dataset.go)), Object.keys(routes));
       for (const [route,heading] of Object.entries(routes)) {
-        await page.locator('nav [data-go="'+route+'"]').click();
+        await visit(page,route);
         await expectPage(page,persona,route,heading);
       }
     }
@@ -86,7 +92,7 @@ for (const location of ['/', '/patriot-pools/', 'file']) {
   test('Office startup and valid and unknown homeowner links from ' + location, async t => {
     const url = location==='file' ? pathToFileURL(resolve(__dirname,'../index.html')).href : new URL(location,origin).href;
     const page = await open(t,url);
-    await expectPage(page,'admin','dash',/Active jobs/i);
+    await expectPage(page,'admin','jobs',/^Jobs$/);
     await checkBrand(page);
     const id = await page.evaluate(() => Pools.state.jobs[0].id);
     await page.goto(url+'?c='+encodeURIComponent(id)+'#/settings');
@@ -99,19 +105,19 @@ for (const location of ['/', '/patriot-pools/', 'file']) {
     await page.goto(url+'?c=missing-project#/dash');
     await expectPage(page,'customer',undefined,/Project unavailable/);
     assert.equal(await page.locator('nav,[data-session="switch"]').count(),0);
-    assert.doesNotMatch(await page.locator('main').innerText(),/Maple Fern|Active Jobs|Settings/);
+    assert.doesNotMatch(await page.locator('main').innerText(),/Maple Fern|Lobby TV|Settings/);
   });
 }
 
 test('The company logo returns to the right home screen for each persona',async t=>{
   const page=await open(t,origin,390);
-  for(const [name,path] of [['admin','dash'],['worker','today'],['customer','home']]){
+  for(const [name,path] of [['admin','jobs'],['worker','today'],['customer','home']]){
     if(name!=='admin'){
       await page.locator('[data-session="switch"]').click();
       await page.getByLabel('Demo view').selectOption(name);
       await page.getByRole('button',{name:'Open view'}).click();
     }
-    await page.locator('nav a').last().click();
+    await visit(page,Object.keys(tabs[name]).at(-1));
     await page.getByRole('link',{name:'Patriot Pools & Spas',exact:true}).click();
     await expectPage(page,name,path,tabs[name][path]);
   }
@@ -122,7 +128,7 @@ test('Stock branding replaces the legacy placeholder while custom company settin
   await page.evaluate(()=>Pools.commit('Legacy demo',s=>{s.settings.company='Pools & Spa Co.'}));
   await page.reload();
   await checkBrand(page);
-  await page.locator('nav [data-go=settings]').click();
+  await visit(page,'settings');
   const field=page.locator('#prefs [name=company]');
   assert.equal(await field.inputValue(),'Patriot Pools');
   await field.fill('Sample Pools');

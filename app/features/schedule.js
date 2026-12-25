@@ -208,8 +208,12 @@
       s.appts = s.appts.filter(x => x.id !== id);
     },{jobId:a.jobId,undo:true,close:true,detail:a.title});
   }
+  // These calendar views are drawn by dispatch.js.
+  const dayViews=['week','dispatch','day','risk','gaps','due','review'];
+  const calendarTabs=active=>`<div class="order-switch" role="group" aria-label="Calendar view">${[['cal/dispatch','Today'],['cal/week','Crew week'],['cal','Month']]
+    .map(([route,label])=>link(label,route,route===active?'selected':'')).join('')}</div>`;
   function calendarPage() {
-    if(admin()&&P.route[1]==='week')return P.operations([]);
+    if(admin()&&dayViews.includes(P.route[1]))return P.operations(P.reminders());
     const today = P.ymd();
     const param = P.route[1] || '';
     const selected = /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : '';
@@ -245,7 +249,7 @@
     const events = selected ? groups.get(selected) || [] : all.filter(v => v.date >= day && v.date.startsWith(month));
     const requests = admin() ? all.filter(v => v.a?.changeRequest) : [];
     const head = first.toLocaleDateString('en-US',{month:'long',year:'numeric'});
-    return `<div class="work wk-stack"><div class="wk-split"><h1>Calendar</h1><div class="wk-line">${admin()?link('Crew week','cal/week'):link(personal?'All site activity':'My visits','cal/'+day+(personal?'':'/mine'))}${btn('+ Add appointment','newVisit',day,'accent')}</div></div>
+    return `<div class="work wk-stack"><div class="wk-split"><h1>Calendar</h1><div class="wk-line">${admin()?calendarTabs('cal'):link(personal?'All site activity':'My visits','cal/'+day+(personal?'':'/mine'))}${btn('+ Add appointment','newVisit',day,'accent')}</div></div>
       ${requests.length ? `<div class="wk-section"><div class="wk-panel-head"><h2>Schedule requests</h2></div>${requests.map(v => visitRow(v.a)).join('')}</div>` : ''}
       <div class="wk-cal"><section class="wk-section">
         <div class="wk-panel-head wk-split"><h2>${e(head)}</h2>
@@ -270,5 +274,5 @@
       if (j && owns(a,j) && j.startApptId === id) requestChange(a,j);
     }
   });
-  Object.assign(P,{calendarPage,editAppt});
+  Object.assign(P,{calendarPage,calendarTabs,editAppt});
 })();

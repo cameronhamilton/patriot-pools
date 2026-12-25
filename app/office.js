@@ -24,7 +24,7 @@
   }
   function editPerson(id='',callback){
     const x=P.person(id)||{};
-    form(id?'Edit crew member':'Add to roster',`${input('Name','name',x.name,'text','required maxlength="80"')}<label class="field">Type<select name="type">${[['person','Individual'],['crew','Crew'],['subcontractor','Subcontractor']].map(([k,n])=>opt(k,n,x.type)).join('')}</select></label>${input('Anonymous lobby alias','alias',x.alias||'Crew '+(P.state.people.length+1),'text','maxlength="26" required')}<p class="sub">Use a generic label such as Crew A. This alias can appear on the lobby screen.</p>`,'Save',v=>{
+    form(id?'Edit crew member':'Add to roster',`${input('Name','name',x.name,'text','required maxlength="80"')}<label class="field">Type<select name="type">${[['person','Individual'],['crew','Crew'],['subcontractor','Subcontractor']].map(([k,n])=>opt(k,n,x.type)).join('')}</select></label>${input('Lobby TV label','alias',x.alias||'Crew '+(P.state.people.length+1),'text','maxlength="26" required')}<p class="sub">Shown on the lobby TV when crew names are turned off. Use something generic such as Crew A.</p>`,'Save',v=>{
       const name=v.name.trim(), alias=v.alias.trim();
       if(!name||!P.lobbyLabelAllowed(alias)||alias.toLowerCase()===name.toLowerCase())return P.toast('Use a separate public alias without names or contact information.');
       if(P.state.people.some(p=>p.id!==id && p.name.toLowerCase()===name.toLowerCase()))return P.toast('That name is already in the roster.');
@@ -48,7 +48,7 @@
       ${!taskId?`<div class="form-grid crew-choices">${list.map(p=>`<label><input type="checkbox" name="members" value="${p.id}" ${selected.has(p.id)?'checked':''}> ${e(p.name)}</label>`).join('')}</div>
       <label class="field">Job lead<select name="lead">${choices(initial?.lead??j.leadId)}</select></label>`:''}
       ${task?`<label class="field">Step owner · ${e(task.title)}<select name="owner">${choices(initial?.owner??task.ownerId)}</select></label>`:''}
-      <div class="spread"><button type="button" id="addCrew" class="office-back">+ Add a person or crew</button><span class="sub">Linked visits follow the step owner unless separately assigned. The lobby uses the lead’s alias unless overridden.</span></div>`,'Save assignment',(v,form)=>{
+      <div class="spread"><button type="button" id="addCrew" class="office-back">+ Add a person or crew</button><span class="sub">Visits for this step follow its owner.</span></div>`,'Save assignment',(v,form)=>{
         const ids=new Set(new FormData(form).getAll('members'));
         if(v.lead)ids.add(v.lead);
         P.commit('Assignment updated',s=>{

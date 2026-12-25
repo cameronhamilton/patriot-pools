@@ -84,6 +84,7 @@ test('Dark mode updates the cast tab and preview, preserves unsaved fields and f
     await theme(office,'dark');
     assert.ok(await office.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),role+' overflows on mobile');
   }
+  await office.locator('.nav-more summary').click();
   await office.locator('nav [data-go=settings]').click();
   await toggle(office).press('Space');
   await checkSaved(office,'light');

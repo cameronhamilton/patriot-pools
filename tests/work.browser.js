@@ -24,17 +24,17 @@ async function office(t,width=1200) {
 
 test('Job route ignores the prior filter. Changes preserve proposals and a single scheduled start.', async t => {
   const {page,click,link,field} = await office(t);
-  await page.locator('#workSearch').fill('Bramblewood');
-  assert.equal(await page.locator('.wk-job-link').count(),1);
+  await page.locator('#jobSearch').fill('Bramblewood');
+  assert.equal(await page.locator('.job-row:visible').count(),1);
   assert.equal(await page.locator('[data-work-step]').count(),0);
-  await link('Dashboard');
+  await link('Calendar');
   await page.evaluate(() => Pools.go('jobs/'+Pools.state.jobs[0].id+'/steps'));
   await page.getByRole('heading',{name:'740 Maple Fern Way'}).waitFor();
   await click('← Back');
-  await page.waitForURL(/#\/dash$/);
+  await page.waitForURL(/#\/cal$/);
   await link('Jobs');
-  assert.equal(await page.locator('#workSearch').inputValue(),'Bramblewood');
-  await page.locator('.wk-job-link').click();
+  assert.equal(await page.locator('#jobSearch').inputValue(),'Bramblewood');
+  await page.locator('.job-link:visible').click();
   await click('Edit job');
   await field('proposedStart').fill('2029-06-03');
   await field('proposedEnd').fill('2029-06-02');
@@ -89,7 +89,7 @@ test('Job route ignores the prior filter. Changes preserve proposals and a singl
 test('Record installation, archive and retrieve the original warranty record after reopening', async t => {
   const {page,click,link,field,noOverflow}=await office(t,390);
   await noOverflow();
-  await page.locator('.wk-job-link').first().click();
+  await page.locator('.job-link').first().click();
   await noOverflow();
   await page.getByLabel('Job sections').getByRole('link',{name:'Materials',exact:true}).click();
   const tile = page.locator('.wk-row').filter({hasText:'Glass waterline tile'});
@@ -107,7 +107,7 @@ test('Record installation, archive and retrieve the original warranty record aft
   await click('Save closeout');
   await page.reload();
   await link('Jobs');
-  await click('History');
+  await link(/^Closed/);
   for (const query of ['Glass waterline tile','TILE-242','Tile supply']) {
     await page.locator('#workSearch').fill(query);
     assert.equal(await page.locator('.wk-job-link').count(),1);
@@ -179,7 +179,7 @@ test('Create a contact and job, then schedule, move and undo field work on a pho
 
 test('Crew sheets require a named recipient and exclude unapproved scope. Visit permissions follow assignment IDs.', async t => {
   const {page,click,link} = await office(t);
-  await page.locator('.wk-job-link').first().click();
+  await page.locator('.job-link').first().click();
   await link('Notes');
   await click('Send to crew');
   assert.match(await page.locator('dialog').innerText(), /Gate code/);
