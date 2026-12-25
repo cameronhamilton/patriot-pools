@@ -24,18 +24,18 @@ async function open(t){
   const ids=await p.evaluate(()=>Pools.state.jobs.map(j=>j.id));
   return {p,go,role,click,field,ids};
 }
-test('dispatch fits three rows, moves linked crew and leaves board priority intact across all views',async t=>{
+test('Today fits three visits and moves linked crew. Old links reach the merged pages without overflow.',async t=>{
   const {p,go}=await open(t);
   assert.equal(await p.locator('.job-row').count(),7);
-  assert.equal(await p.locator('.op-counts').count(),0);
   await p.locator('nav [data-go=cal]').click();
+  await p.locator('.op-week-grid').waitFor();
   await p.getByRole('link',{name:'Today',exact:true}).click();
-  assert.equal(await p.locator('[data-select]').count(),3);
-  assert.ok(await p.locator('[data-select]').last().evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
-  const row=p.locator('[data-select]').filter({hasText:'Larkspur'});
+  const rows=p.locator('[data-visit]');
+  assert.equal(await rows.count(),3);
+  assert.ok(await rows.last().evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
+  const row=rows.filter({hasText:'Larkspur'});
   assert.match(await row.innerText(),/Lead · Marcus Hill/);
-  const pick=row.locator('select');
-  await pick.selectOption({label:'Ben Walker'});
+  await row.locator('select').selectOption({label:'Ben Walker'});
   assert.deepEqual(await p.evaluate(()=>{
     const a=Pools.state.appts.find(a=>a.title==='Backfill trenches');
     return [Pools.person(a.crewId).name,Pools.person(Pools.progress(Pools.job(a.jobId)).next.ownerId).name];
@@ -44,54 +44,95 @@ test('dispatch fits three rows, moves linked crew and leaves board priority inta
   const order=await p.evaluate(()=>Pools.state.board.jobIds);
   for(const width of [1366,390]){
     await p.setViewportSize({width,height:844});
-    for(const route of ['jobs','tv','materials','cal/week','jobs/attention']){
+    for(const route of ['jobs','tv','materials','cal','cal/week','cal/month','cal/dispatch','cal/day/tomorrow','jobs/attention']){
       await go(route);
-      assert.equal(await p.locator('.op-counts').count(),0);
-      assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
+      assert.equal(await p.evaluate(()=>document.body.scrollWidth),width,route);
     }
-    for(const view of ['day/tomorrow','risk','gaps','due','review']){
-      await go('cal/'+view);
-      assert.equal(await p.locator('.op-counts a').count(),4);
-      assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
+    for(const old of ['risk','gaps','due','review'])for(const base of ['cal/','dash/']){
+      await go(base+old);
+      assert.match(await p.locator('main').innerText(),/needs attention/i,base+old);
     }
   }
-  await go('cal/gaps');
-  assert.match(await p.locator('.op-list').innerText(),/White Oak Bend/);
+  assert.match(await p.locator('main').innerText(),/White Oak Bend/);
   assert.deepEqual(await p.evaluate(()=>Pools.state.board.jobIds),order);
+});
+test('dragging a visit changes its day or person, asks before the homeowner sees it and can be undone',async t=>{
+  const {p,go,ids}=await open(t);
+  const id=await p.evaluate(jobId=>{
+    const [a,b]=Pools.state.people, day=Pools.dayOffset(-((new Date(Pools.ymd()+'T12:00').getDay()+6)%7),Pools.ymd());
+    Pools.commit('Prepare',s=>{
+      s.appts=s.appts.filter(x=>x.jobId!==jobId||x.id===s.jobs[0].startApptId);
+      s.jobs[0].memberIds=[a.id];s.jobs[0].leadId=a.id;
+      for(const x of s.jobs[0].tasks){x.ownerId=a.id;x.who=a.name}
+      s.appts.push({id:'drag-me',jobId,title:'Check forms',type:'visit',date:day,time:'06:00',crewId:a.id,taskId:'',internal:true,notes:''});
+    });
+    return 'drag-me';
+  },ids[0]);
+  await go('cal');
+  const shift=p.locator('.op-week-grid [data-shift="'+id+'"]');
+  const read=()=>p.evaluate(id=>{const a=Pools.state.appts.find(a=>a.id===id);return [a.date,a.crewId]},id);
+  const cell=([day,crew])=>p.locator('td[data-day="'+day+'"][data-crew="'+crew+'"]');
+  const [day,crew]=await read();
+  const next=await p.evaluate(d=>Pools.dayOffset(1,d),day), other=await p.evaluate(()=>Pools.state.people[1].id);
+  const prompts=[];let accept=true;
+  p.on('dialog',async d=>{prompts.push(d.message());accept?await d.accept():await d.dismiss()});
+  // A crew-only visit moves to another day without asking.
+  await shift.dragTo(cell([next,crew]));
+  assert.deepEqual(await read(),[next,crew]);
+  assert.deepEqual(prompts,[]);
+  // Someone new to the job is confirmed, and refusing changes nothing.
+  accept=false;
+  await shift.dragTo(cell([next,other]));
+  assert.match(prompts.at(-1),/will join the crew/);
+  assert.deepEqual(await read(),[next,crew]);
+  accept=true;
+  await shift.dragTo(cell([next,other]));
+  assert.deepEqual(await read(),[next,other]);
+  assert.ok(await p.evaluate(id=>Pools.state.jobs[0].memberIds.includes(id),other));
+  await p.locator('#toast button').click();
+  assert.deepEqual(await read(),[next,crew]);
+  assert.equal(await p.evaluate(id=>Pools.state.jobs[0].memberIds.includes(id),other),false);
+  // The homeowner sees shared visits, so a new date asks first.
+  await p.evaluate(id=>Pools.commit('Share',s=>{s.appts.find(a=>a.id===id).internal=false}),id);
+  accept=false;
+  await shift.dragTo(cell([day,crew]));
+  assert.match(prompts.at(-1),/homeowner will see/);
+  assert.deepEqual(await read(),[next,crew]);
 });
 test('crew-only requests enter office review, overlapping visits and shared edits require confirmation',async t=>{
   const {p,role,field,click,go,ids}=await open(t);
   await role('worker');
-  await click('+ Add appointment');
+  await click('+ Add visit');
   await field('title').fill('Confirm staging area');
   await field('jobId').selectOption(ids[0]);
   await field('time').fill('13:30');
   const prompts=[];
   p.on('dialog',async d=>{prompts.push(d.message());if(prompts.length===1)await d.dismiss();else await d.accept()});
-  await click('Save appointment');
+  await click('Save visit');
   assert.match(prompts[0],/overlapping visits/);
   assert.ok(await field('title').isVisible());
-  await click('Save appointment');
+  await click('Save visit');
   assert.ok(await p.evaluate(()=>Pools.state.appts.at(-1).internal&&Pools.state.appts.at(-1).shareRequested));
-  await role('admin');await go('cal/review');
-  await p.locator('.op-list [data-select]').filter({hasText:'Maple Fern'}).locator('.op-name').click();
-  assert.match(await p.locator('.op-detail').innerText(),/Confirm staging area/);
+  await role('admin');await go('jobs/attention');
+  // Tile install is booked after the drop-off it waits for, so it is not a problem.
+  assert.doesNotMatch(await p.locator('main').innerText(),/Waiting for Drop off tile/);
+  assert.match(await p.locator('main').innerText(),/Confirm staging area/);
   await p.evaluate(()=>Pools.editAppt(Pools.state.appts.at(-1).id));
   await field('internal').uncheck();
-  await click('Save appointment');
+  await click('Save visit');
   assert.match(prompts.at(-1),/homeowner/);
   assert.ok(await p.evaluate(()=>Pools.publicVisits(Pools.state.jobs[0]).some(a=>a.title==='Confirm staging area')));
 });
 test('a partial handover stays open, keeps the follow-up and cannot mark a half-finished job complete',async t=>{
   const {p,role,field,click,go,ids}=await open(t);
   await go('jobs/'+ids[0]+'/history');
-  await click('Review handover & archive');
+  await click('Hand over or close');
   await field('handover').check();
-  await click('Save closeout');
-  assert.match(await p.locator('#workForm [role=alert]').innerText(),/disposition/);
+  await click('Save');
+  assert.match(await p.locator('#workForm [role=alert]').innerText(),/open work/);
   await field('note').fill('Owner has keys. Jordan coordinating remaining finishes and dates.');
   await field('followDate').fill(await p.evaluate(()=>Pools.dayOffset(2)));
-  await click('Save closeout');
+  await click('Save');
   await p.reload();
   assert.ok(await p.evaluate(()=>Pools.state.jobs[0].partial&&!Pools.state.jobs[0].handoverAt));
   await role('customer');
@@ -110,7 +151,7 @@ test('missing quantities require follow-up and warranty results link to the matc
   await field('qtyDue').fill(await p.evaluate(()=>Pools.dayOffset(2)));
   await click('Save material');
   await go('dash/due');
-  assert.match(await p.locator('.op-orders').innerText(),/Corner coping/);
+  assert.match(await p.locator('main').innerText(),/Corner coping/);
   await go('jobs/history');
   await p.locator('#workSearch').fill('TW27-63851');
   assert.match(await p.locator('.wk-job-link').innerText(),/Tideway VS 2.7/);
@@ -204,22 +245,67 @@ test('the horizontal tracks navigate every shared step, retain deep links and ne
   assert.match(await p.locator('dialog').innerText(),/Tile drop-off/);
   assert.doesNotMatch(await p.locator('dialog').innerText(),/Gate code|Driver will call/);
 });
-test('dispatch, job controls and received stock stay out of the primary workflow until requested',async t=>{
-  const {p,go,ids}=await open(t);
-  await go('cal/dispatch');
-  assert.equal(await p.locator('.op-detail').count(),0);
-  await p.locator('.op-name').first().click();
-  await p.getByLabel('Close job details').click();
-  assert.equal(await p.locator('.op-detail').count(),0);
+test('step controls and received stock stay out of the way until requested',async t=>{
+  const {p,go,click,field,ids}=await open(t);
   await go('jobs/'+ids[0]+'/steps');
-  const row=p.locator('.task-brief').first();
-  assert.ok(!(await row.locator('[data-work=step]').isVisible()));
-  await row.getByText('Step actions').click();
-  await row.getByRole('button',{name:'Edit step'}).click();
-  await p.locator('dialog[open]').waitFor();
-  await p.keyboard.press('Escape');
+  assert.deepEqual(await p.getByLabel('Job sections').getByRole('link').allInnerTexts(),['Steps','Schedule','Materials','Customer','Notes & history']);
+  assert.equal(await p.locator('.task-brief').getByRole('button',{name:/Report delay|Post update|Move up/}).count(),0);
+  const step=p.locator('.task-brief.wk-current').first(), id=await step.getAttribute('data-work-step');
+  await step.locator('.step-name').click();
+  await p.locator('.step-bar').waitFor();
+  await field('title').fill('Unsaved name');
+  assert.ok(await p.locator('.step-bar').getByRole('button',{name:'Report delay'}).isDisabled());
+  await click('Cancel');
+  await step.locator('.step-name').click();
+  await p.locator('.step-bar').getByRole('button',{name:'Report delay'}).click();
+  await field('reason').fill('Waiting on parts');
+  await click('Mark blocked');
+  assert.equal(await p.evaluate(id=>Pools.state.jobs[0].tasks.find(t=>t.id===id).status,id),'blocked');
+  await p.getByLabel('Job sections').getByRole('link',{name:'Customer'}).click();
+  await p.locator('.office-list').getByText('Quotes',{exact:true}).click();
+  await p.waitForURL(new RegExp('#/cust/'+ids[0]+'/quo'));
   await go('materials');
   assert.doesNotMatch(await p.locator('.op-orders').innerText(),/Compact heat pump/);
   await p.locator('.order-switch a[href="#/materials/received"]').click();
   assert.match(await p.locator('.op-orders').innerText(),/Compact heat pump/);
+});
+test('a new job needs a customer, an address, a start date and its crew, and goes on the TV',async t=>{
+  const {p,field,click}=await open(t);
+  await click('+ New job');
+  await field('address').fill('9 Quick Lane');
+  await field('client').fill('Quick Customer');
+  await field('scheduledStart').fill('2029-06-06');
+  assert.equal(await field('email').isVisible(),false);
+  assert.equal(await field('proposedStart').isVisible(),false);
+  const [a,b,c]=await p.evaluate(()=>Pools.state.people.map(x=>x.name));
+  const box=name=>p.locator('.crew-picker').getByLabel(name,{exact:true}), leads=name=>p.locator('.crew-picker').getByLabel(name+' leads',{exact:true});
+  await box(b).check();
+  assert.ok(await leads(b).isChecked());
+  await box(a).check();
+  assert.ok(await leads(b).isChecked());
+  assert.equal(await leads(c).isVisible(),false);
+  await click('Create job');
+  await p.getByRole('heading',{name:'9 Quick Lane'}).waitFor();
+  const job=()=>p.evaluate(()=>{
+    const j=Pools.job(Pools.route[1]), name=id=>Pools.person(id)?.name||'';
+    return {lead:name(j.leadId),crew:j.memberIds.map(name),owners:[...new Set(j.tasks.filter(t=>t.status!=='done').map(t=>name(t.ownerId)))].sort(),
+      tv:Pools.state.board.jobIds.includes(j.id),start:Pools.work.start(j).date};
+  });
+  assert.deepEqual(await job(),{lead:b,crew:[a,b],owners:[b],tv:true,start:'2029-06-06'});
+  // One step given away stays put when the lead changes. The rest follow the new lead.
+  await p.locator('.task-brief').last().getByRole('button',{name:b}).click();
+  await field('owner').selectOption({label:c});
+  await click('Save');
+  await p.evaluate(()=>Pools.assign(Pools.route[1]));
+  await leads(a).check();
+  await click('Save');
+  const after=await job();
+  assert.equal(after.lead,a);
+  assert.deepEqual(after.owners,[a,c].sort());
+  // Someone who leaves hands their steps to the lead.
+  await p.evaluate(()=>Pools.assign(Pools.route[1]));
+  await box(a).uncheck();
+  assert.ok(await leads(b).isChecked());
+  await click('Save');
+  assert.deepEqual((await job()).owners,[b,c].sort());
 });

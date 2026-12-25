@@ -51,14 +51,12 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   assert.match(await job.innerText(),/63%/);
   await assign.click();
   for(const person of [lead,owner])await p.getByLabel(person.name,{exact:true}).check();
-  await p.selectOption('select[name=lead]',lead.id);
-  await p.selectOption('select[name=owner]',owner.id);
   await click('[form=off-form]');
   const members=()=>tv.locator('.member>span').allTextContents();
   await tv.getByText('Jordan L.',{exact:true}).waitFor({timeout:2000});
   assert.deepEqual(await members(),['Jordan L.','Marcus H.']);
   await assign.click();
-  await p.selectOption('select[name=lead]',owner.id);
+  await p.getByLabel(owner.name+' leads',{exact:true}).check();
   await click('[form=off-form]');
   await tv.waitForFunction(()=>document.querySelector('.member>span').textContent==='Marcus H.');
   assert.deepEqual(await p.evaluate(()=>{
@@ -117,7 +115,7 @@ test('The lobby rejects private labels and updates after a crew member completes
   await click('[form=labels]');
   await click('nav [data-go=jobs]');
   await click('.job-crew');
-  await p.selectOption('select[name=owner]',{index:1});
+  await p.locator('[name=members]').first().check();
   await click('[form=off-form]');
   const snapshot=await p.evaluate(()=>{
     const j=Pools.state.jobs[0],t=Pools.progress(j).next;

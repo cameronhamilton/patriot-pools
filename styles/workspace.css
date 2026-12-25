@@ -9,8 +9,6 @@
 .panel,.cm-box,.work .wk-section{border-color:transparent;box-shadow:var(--shadow)}
 .wk-section .wk-section{box-shadow:none}
 .board-page{gap:24px}
-.op-counts a{border-color:transparent;box-shadow:var(--shadow)}
-.op-counts b{font-size:18px}
 .op-row .op-pick{border-color:transparent;background:transparent;padding-left:0}
 .op-row .op-pick:hover{border-color:var(--line-strong)}
 @media(max-width:900px){
@@ -24,9 +22,9 @@
 
 .task-brief>.wk-split>.wk-line .btn{background:none;border-color:transparent;color:var(--action)}
 .task-brief>.wk-split>.wk-line .btn:hover{background:var(--wash)}
-.step-options>summary,.job-facts>summary,.people-panel>summary{font-weight:600;cursor:pointer;color:var(--action);font-size:14px;width:fit-content}
+.job-facts>summary,.people-panel>summary{font-weight:600;cursor:pointer;color:var(--action);font-size:14px;width:fit-content}
 .people-panel>summary{font-size:18px;color:var(--ink)}
-.step-options[open] .wk-line,.job-facts[open]>:last-child,.people-panel[open]>.row{margin-top:12px}
+.job-facts[open]>:last-child,.people-panel[open]>.row{margin-top:12px}
 .job-glance .wk-line{gap:22px}
 .wk-section:has(>.task-brief){overflow:hidden}
 .order-switch{display:flex;gap:4px;background:var(--track);padding:4px;border-radius:12px}
@@ -40,8 +38,6 @@
 }
 @media(max-width:365px){.shell nav a{font-size:9px}}
 
-.op-layout.list-only{grid-template-columns:minmax(0,1fr)}
-.op-detail [data-work=closeSelection]{display:grid;place-items:center;min-width:32px;min-height:32px;border-radius:50%;color:var(--muted);background:var(--inset)}
 @media(min-width:901px) and (max-height:820px){
  #page:has(.journey){padding-top:18px}
  .journey{gap:14px}

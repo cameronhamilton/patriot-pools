@@ -31,7 +31,8 @@
   function readRoute() {
     let route=location.hash.replace(/^#\/?/,'').split('/');
     // Bookmarks from before the dashboard was folded into Jobs and Calendar.
-    if(P.role==='admin'&&route[0]==='dash')route=!route[1]||route[1]==='board'?['jobs']:route[1]==='attention'?['jobs','attention']:['cal',...route.slice(1)];
+    if(P.role==='admin'&&route[0]==='dash')route=!route[1]||route[1]==='board'?['jobs']:['dispatch','day','week'].includes(route[1])?['cal',...route.slice(1)]:['jobs','attention'];
+    if(P.role==='admin'&&route[0]==='cal'&&['risk','gaps','due','review'].includes(route[1]))route=['jobs','attention'];
     if(!Object.hasOwn(views[P.role],route[0]))return [home()];
     return route;
   }

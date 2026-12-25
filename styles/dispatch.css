@@ -1,32 +1,15 @@
 /* Dense controls for dispatch and review at laptop widths. */
-.op-head,.op-bottom,.op-action,.op-facts div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.op-counts,.op-layout{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.op-counts a{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-weight:650;text-decoration:none}
-.op-counts b{font-size:22px;margin-left:auto;color:var(--action)}
-.op-counts a:first-child b{color:#bd3645}
-html[data-theme=dark] .op-counts a:first-child b{color:#ff8890}
-.op-counts svg{color:var(--action)}
-.op-counts a:hover,.op-counts a.on,.op-row.picked,.op-row[data-select]:hover,.op-shift:hover{background:var(--wash);border-color:var(--wash-border)}
-.op-layout{grid-template-columns:minmax(0,2.3fr) minmax(295px,1fr);align-items:start}
-.op-layout>.op-list,.board-page .op-orders,.board-page .op-week{padding:0;overflow:hidden}
-.op-head,.op-bottom{padding:14px 18px}
-.op-head h2,.op-detail h2{font-size:18px}
+.op-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.op-head{padding:14px 18px}
+.op-head h2{font-size:18px}
 .op-row{display:grid;align-items:center;grid-template-columns:1.26fr 1.27fr 1fr 1fr;gap:10px;padding:13px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
-.op-row[data-select]{cursor:pointer}
-.op-row.picked{box-shadow:inset 4px 0 var(--action)}
-.op-row b,.op-owner,.op-name,.op-time{display:block;text-align:left}
-.op-owner,.op-time,.op-name{padding:3px 0;color:var(--action);font-weight:650;background:none;border:none;cursor:pointer}
+.op-row b,.op-name,.op-time{display:block;text-align:left}
+.op-time,.op-name{padding:3px 0;color:var(--action);font-weight:650;background:none;border:none;cursor:pointer}
 .op-name{color:var(--ink);font-weight:750}
-.op-owner:hover,.op-time:hover,.op-name:hover:hover{text-decoration:underline}
+.op-time:hover,.op-name:hover{text-decoration:underline}
 .op-time{font-size:13px}
 .op-label{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .op-row.op-label{padding-block:10px;background:var(--inset)}
-.op-bottom,.op-action{border-top:1px solid var(--line)}
-.op-detail{display:grid;gap:9px;overflow-wrap:anywhere;scroll-margin-top:90px}
-.op-facts div{border-top:1px solid var(--line);padding:7px 0;font-size:13px}
-.op-action{padding-top:10px}
-.op-advice{padding:12px;border-radius:9px;background:var(--wash);line-height:1.45}
-.op-advice p{margin-top:4px;font-size:13px}
 .op-orders h3,.op-agenda h3{font-size:14px;padding:11px 18px;background:var(--inset);border-top:1px solid var(--line)}
 .op-week-grid{overflow:auto}
 .op-week-grid table{border-collapse:collapse;width:100%;table-layout:fixed;min-width:990px;text-align:left}
@@ -38,20 +21,15 @@ html[data-theme=dark] .op-counts a:first-child b{color:#ff8890}
 .op-agenda{display:none}
 .op-agenda .op-shift{max-width:calc(100% - 24px);margin:8px auto}
 @media(max-width:950px){
- .op-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .op-layout{grid-template-columns:minmax(0,1fr)}
- .op-counts a{padding:9px 11px;font-size:13px;gap:6px}
- .op-counts b{font-size:18px}
  .op-week-grid{display:none}
  .op-agenda{display:block}
 }
 @media(max-width:740px){
  .op-row{grid-template-columns:1fr 1fr;padding:12px;gap:6px}
- .op-row.op-label,.op-counts svg{display:none}
+ .op-row.op-label{display:none}
  .op-head{padding:12px}
  .op-head h2{font-size:16px}
- .op-name,.op-owner,.op-time{padding:5px 0}
- .op-detail{scroll-margin-top:68px}
+ .op-name,.op-time{padding:5px 0}
  .op-orders .op-row{grid-template-columns:1fr 1fr}
  .op-row .row{gap:5px}
 }
@@ -66,6 +44,15 @@ html[data-theme=dark] .op-counts a:first-child b{color:#ff8890}
 .op-est-line input{width:100%}
 #estimateTotal{font-weight:700}
 
-
-.op-visit-state{display:flex;gap:4px;flex-wrap:wrap}
-.op-visit-state .wk-badge{font-size:11px;padding:3px 5px;white-space:normal}
+.op-week,.op-list{padding:0;overflow:hidden}
+.op-shift:hover{border-color:var(--action)}
+.op-row>div>.op-name{padding:3px 0}
+.op-shift[draggable]{cursor:grab}
+.op-week-grid .op-who{display:none}
+.op-week-grid .op-now{box-shadow:inset 0 0 0 99px color-mix(in srgb,var(--wash) 45%,transparent)}
+.op-week-grid td{height:52px}
+.op-week-grid .op-drop{outline:2px solid var(--action);outline-offset:-2px}
+.op-tip{padding:12px 18px}
+@media(max-width:950px){.op-tip{display:none}}
+.op-agenda .wk-muted{padding:10px 18px}
+@media(max-width:480px){.tab-more{display:none}}

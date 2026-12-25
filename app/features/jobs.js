@@ -7,31 +7,48 @@
   const crewOf=j=>[...new Set([j.leadId,...j.memberIds].filter(Boolean))].map(id=>P.person(id)).filter(Boolean);
   const initials=name=>name.split(/\s+/).slice(0,2).map(v=>v[0]?.toUpperCase()).join('');
 
-  // type is used by the Today view. shown marks items the job row already states.
   function reminders(s=P.state){
     const rows=[],today=P.ymd(),soon=P.dayOffset(14);
     for(const j of s.jobs){
-      const add=(title,subtitle,action,type='tasks',shown=false)=>rows.push({j,title,subtitle,action,type,shown});
+      // shown marks items the job row already states.
+      const add=(title,subtitle,action,shown=false)=>rows.push({j,title,subtitle,action,shown});
       const path='cust/'+j.id+'/';
       const go=(label,route)=>W.link(label,route,'btn ghost sm');
-      if(j.partial)add('Partial handover',P.person(j.partial.ownerId)?.name+' · '+P.date(j.partial.date),go('Follow up','jobs/'+j.id+'/history'),'visits');
+      if(j.partial)add('Partial handover',P.person(j.partial.ownerId)?.name+' · '+P.date(j.partial.date),go('Follow up','jobs/'+j.id+'/history'));
       for(const m of s.materials.filter(m=>m.jobId===j.id&&m.qtyPending&&P.committed(m)))
         add(m.name,'Confirm amount · '+P.date(m.qtyDue),btn('Review','material',m.id));
-      if(P.waiting(j).length)add('Reply to '+(j.client||j.address),'Customer message',go('Reply',path+'msgs'),'replies');
+      if(P.waiting(j).length)add('Reply to '+(j.client||j.address),'Customer message',go('Reply',path+'msgs'));
       for(const q of s.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&(!q.ackAt||q.reviewSchedule)))
-        add(q.title,q.reviewSchedule?'Approved · Review dates':'Quote '+q.status,go('Review',path+'quo/'+q.id),'quotes');
+        add(q.title,q.reviewSchedule?'Approved · Review dates':'Quote '+q.status,go('Review',path+'quo/'+q.id));
       for(const u of s.updates.filter(u=>u.jobId===j.id&&!u.sentAt))
-        add('Update from '+(u.by||'the office'),P.date(u.at),go('Review',path+'upd/'+u.id),'updates');
+        add('Update from '+(u.by||'the office'),P.date(u.at),go('Review',path+'upd/'+u.id));
       if(j.archived)continue;
       for(const a of s.appts.filter(a=>a.jobId===j.id&&(a.changeRequest||a.needsReview||a.shareRequested)))
-        add(a.title,a.changeRequest?'Reschedule request':a.shareRequested?'Sharing requested':'Check appointment',btn('Review visit','visit',a.id),'visits');
-      const pr=P.progress(j);
+        add(a.title,a.changeRequest?'Reschedule request':a.shareRequested?'Sharing requested':'Check the date',btn('Review visit','visit',a.id));
+      const pr=P.progress(j), next=pr.next, open=W.visits(j).filter(a=>P.upcoming(a));
+      if(!j.leadId&&!j.memberIds.length)add('No crew assigned','Choose who is on this job',btn('Assign crew','assign'));
+      else if(next&&!next.ownerId)add('Nobody has '+next.title,'Current step',btn('Assign','assign',next.id));
+      for(const a of open){
+        const step=j.tasks.find(t=>t.id===a.taskId);
+        if(!P.crewFor(a)&&a.id!==j.startApptId&&!(step&&step===next))add(a.title,'Nobody assigned · '+W.when(a),btn('Review visit','visit',a.id));
+        if(P.conflicts(a).length)add(a.title,'Overlaps another visit for '+P.person(P.crewFor(a)).name+' · '+W.when(a),btn('Review visit','visit',a.id));
+      }
+      for(const t of new Set([next,...open.map(a=>j.tasks.find(t=>t.id===a.taskId))].filter(t=>t?.dependsOn))){
+        const first=j.tasks.find(x=>x.id===t.dependsOn&&P.committed(x));
+        // A visit booked after the step it waits for is simply in order.
+        const visit=open.find(a=>a.taskId===t.id), before=first&&open.find(a=>a.taskId===first.id);
+        if(first&&first.status!=='done'&&!(visit&&before&&P.bySlot(before,visit)<0))add(t.title,'Waiting for '+first.title,go('Open job','jobs/'+j.id+'/steps'));
+      }
       for(const t of j.tasks.filter(t=>P.committed(t)&&t.status==='blocked'))
-        add(t.title,'Blocked · '+(t.reason||'Check with the crew'),go('Open job','jobs/'+j.id+'/steps'),'tasks',t===pr.next);
-      for(const m of s.materials.filter(m=>m.jobId===j.id&&P.committed(m)&&(m.needsReview||m.needBy&&(m.status==='order'&&m.needBy<=soon||m.status==='ordered'&&m.needBy<=today))))
-        add(m.name,(m.needsReview?'Review date':m.status==='order'?'To order':'Check delivery')+(m.needBy?' · Needed '+P.date(m.needBy):''),btn('Review','material',m.id));
+        add(t.title,'Blocked · '+(t.reason||'Check with the crew'),go('Open job','jobs/'+j.id+'/steps'),t===pr.next);
+      for(const m of s.materials.filter(m=>m.jobId===j.id&&P.committed(m)&&(m.needsReview||m.status!=='delivered'))){
+        const visit=open.find(a=>a.taskId&&a.taskId===m.taskId), due=[m.needBy,visit?.date].filter(Boolean).sort()[0]||'', late=m.deliveryDate&&(m.deliveryDate<today||due&&m.deliveryDate>due);
+        const issue=m.needsReview?'Check the date':m.status==='order'?due&&due<=soon&&'To order':late?'Delivery '+P.date(m.deliveryDate)+' is late':
+          due&&(due<=today||!m.deliveryDate&&due<=soon)?'Confirm delivery':'';
+        if(issue)add(m.name,issue+(due?' · Needed '+P.date(due):''),btn('Review','material',m.id));
+      }
       if(!j.partial&&(!pr.total||!pr.next||pr.next.status==='todo'))
-        add(!pr.total?'No steps yet':!pr.next?'Review handover':'Choose the next step',j.client,go('Open job','jobs/'+j.id+'/steps'),'tasks',true);
+        add(!pr.total?'No steps yet':!pr.next?'Hand over':'Choose the next step',j.client,go('Open job','jobs/'+j.id+'/steps'),true);
     }
     return rows;
   }
@@ -39,7 +56,7 @@
   function current(j,next,total){
     if(j.archived)return {state:'Closed',title:'Job closed'};
     if(!total)return {state:'Planning',title:'No steps yet',action:W.link('Add steps','jobs/'+j.id+'/steps','btn ghost sm')};
-    if(!next)return {state:'Complete',tone:'good',title:'All steps complete',action:W.link(j.handoverAt?'Archive':'Hand over','jobs/'+j.id+'/history','btn accent sm')};
+    if(!next)return {state:'Complete',tone:'good',title:'All steps complete',action:W.link(j.handoverAt?'Close job':'Hand over','jobs/'+j.id+'/history','btn accent sm')};
     if(next.status==='blocked')return {state:'Blocked',tone:'alert',title:next.title,note:next.reason,action:btn('Resume','doing',next.id)};
     return {state:next.status==='doing'?'In progress':'Up next',tone:next.status==='doing'?'good':'sky',title:next.title,action:btn('Mark done','done',next.id)};
   }

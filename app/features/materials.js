@@ -170,25 +170,25 @@
     const scheduled = W.visits(j).filter(a => !a.outcome && (a.date>=P.ymd() || a.type==='inspection' && !j.tasks.some(t=>t.id===a.taskId&&t.status==='done'))).length;
     const decisions=P.state.quotes.filter(q=>q.jobId===j.id&&q.status==='sent').length;
     const open = pending || remaining || scheduled || decisions || materials(j).some(m=>m.qtyPending);
-    dialog('Job closeout',`<div class="wk-title">${e(j.address)}</div>`+
+    dialog(j.handoverAt?'Close job':'Hand over or close',`<div class="wk-title">${e(j.address)}</div>`+
       (open ? hint([pending+' open steps',remaining+' outstanding materials',scheduled+' scheduled visits',decisions+' pending quotes',materials(j).filter(m=>m.qtyPending).length+' unconfirmed quantities'].join(' · '),'warn') : '')+
       (j.handoverAt ? hint('Handover recorded '+date(j.handoverAt),'good') :
-        check('Record handover to the homeowner','handover',!open)) +
-      check('Archive job and remove from Active Jobs','archive',!!j.handoverAt) +
-      (open ? hint('Open work requires a partial handover with an owner and follow-up. For archive only, document how remaining work was resolved or transferred.')+
+        check('Handed over to the homeowner','handover',!open)) +
+      check('Close job','archive',!!j.handoverAt) +
+      (open ? hint('Some work is still open. To hand over now, choose who follows up and when. To close without a handover, note what happens to the remaining work.')+
         select('Follow-up owner','followOwner',[['','Choose a person'],...W.people()],j.partial?.ownerId||j.leadId)+
         input('Follow-up date','followDate',j.partial?.date,'date')+
-        check('For archive only · remaining work resolved or transferred','resolved',false) : '')+
-      area('Handover or closeout notes','note')+
-      muted('Archiving retains the project history, appointments and warranty details. Reopen the job to make further changes.'),
-      'Save closeout',data => {
-        ensure(data.handover || data.archive,'Select handover or archive.');
+        check('Closing without handover · remaining work is settled','resolved',false) : '')+
+      area('Notes','note')+
+      muted('A closed job keeps its history, visits and warranty details. You can reopen it at any time.'),
+      'Save',data => {
+        ensure(data.handover || data.archive,'Choose handed over, close job, or both.');
         if(open){
-            ensure(data.note,'Record a disposition for each outstanding item.');
-            if(data.archive)ensure(!data.handover&&data.resolved,'Keep a partial handover open. Confirm disposition to archive without handover.');
-            else ensure(data.followOwner&&data.followDate>=P.ymd(),'Choose a follow-up owner and date for partial handover.');
+            ensure(data.note,'Note what happens to the open work.');
+            if(data.archive)ensure(!data.handover&&data.resolved,'A job handed over with open work stays open. To close it instead, untick handed over and confirm the remaining work is settled.');
+            else ensure(data.followOwner&&data.followDate>=P.ymd(),'Choose who follows up and a date.');
           }
-        return P.commit(data.archive ? 'Job archived' : 'Handover recorded',s => {
+        return P.commit(data.archive ? 'Job closed' : 'Handover recorded',s => {
           const job = current(s,id,true), at = Date.now();
           if(data.handover && open)job.partial={ownerId:data.followOwner,date:data.followDate,at,note:data.note};
           else if(data.handover)job.handoverAt=at;
@@ -210,7 +210,7 @@
       ensure(j?.archived);
       if (!(j.closeouts || []).some(x => x.archived && x.at===j.closedAt)) {
         (j.closeouts ||= []).push({at:j.closedAt || null,archived:true,client:j.client,address:j.address,
-          handoverAt:j.handoverAt,products:structuredClone(materials(j,s)),note:'Previous closeout'});
+          handoverAt:j.handoverAt,products:structuredClone(materials(j,s)),note:'Closed earlier'});
       }
       j.archived=false;
       j.closedAt=null;
@@ -242,12 +242,12 @@
       ${muted([m.orderedAt && 'Ordered '+date(m.orderedAt),m.deliveredAt && 'Received '+date(m.deliveredAt)].filter(Boolean).join(' · '))}</div>`).join('');
     return `<div class="wk-stack">
       ${found.length?`<section class="wk-section wk-pad"><h2>Matching products</h2>${products([...new Map(found.map(m=>[materialText(m),m])).values()])}</section>`:''}
-      <section class="wk-section wk-pad wk-stack"><div class="wk-split"><h2>Handover &amp; closeout</h2>
-        ${!j.archived ? btn('Review handover & archive','closeout',j.id,'accent sm') : badge('Read-only','good')}</div>
+      <section class="wk-section wk-pad wk-stack"><div class="wk-split"><h2>Handover</h2>
+        ${!j.archived ? btn('Hand over or close','closeout',j.id,'accent sm') : badge('Read-only','good')}</div>
         ${closeouts(j).reverse().map(x => `<details class="wk-detail wk-rule">
-          <summary>${x.archived?'Archived':x.partial?'Partial handover':'Handover'} · ${e(fullDate(x.at))} ${e(x.by)}</summary>
+          <summary>${x.archived?'Closed':x.partial?'Partial handover':'Handover'} · ${e(fullDate(x.at))} ${e(x.by)}</summary>
           ${muted([x.client,x.address].filter(Boolean).join(' · '))}${x.partial?muted('Follow up · '+(P.person(x.partial.ownerId)?.name||'Office')+' · '+date(x.partial.date)):''}${x.note ? hint(x.note) : ''}${products(snapshot(x))}</details>`).join('') ||
-          muted(j.archived ? 'Archived · '+fullDate(j.closedAt) : 'No prior handover recorded.')}
+          muted(j.archived ? 'Closed · '+fullDate(j.closedAt) : 'No prior handover recorded.')}
       </section>
       <section class="wk-section"><div class="wk-panel-head"><h2>Materials &amp; warranty</h2></div>
         ${products(materials(j)) || empty('No products recorded.')}</section>

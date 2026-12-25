@@ -92,7 +92,7 @@
     return `<div class="work wk-stack">
       <div class="wk-split"><div><h1>Today</h1>${muted([P.actorName(),date(today)].join(' · '))}</div>
         <div class="wk-line">${P.state.settings.phone ? `<a href="tel:${e(P.state.settings.phone.replace(/[^\d+]/g,''))}" class="btn ghost">Call office</a>` : ''}
-          ${btn('+ Add appointment','newVisit',today,'accent')}</div></div>
+          ${btn('+ Add visit','newVisit',today,'accent')}</div></div>
       <div class="wk-field-layout">
         <div class="wk-stack">
           <h2>Today's stops · ${todayRows.length}</h2>
