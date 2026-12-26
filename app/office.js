@@ -96,7 +96,7 @@
     const row=(title,note,tab,urgent)=>`<a href="#/cust/${j.id}/${tab}" data-go="cust/${j.id}/${tab}"><div class="grow"><strong>${title}</strong><div class="sub">${note}</div></div>${urgent?`<span class="pill red">${urgent} to review</span>`:''}${P.icon('arrow')}</a>`;
     return `<section class="panel stack"><div class="spread"><div><h2>${e(c?.client||j.client||'Customer')}</h2>
       <p class="row">${c?.phone?`<a href="tel:${e(c.phone.replace(/[^\d+]/g,''))}">${e(c.phone)}</a>`:''}${c?.email?`<a href="mailto:${e(c.email)}">${e(c.email)}</a>`:''}</p></div>
-      ${button('See what the homeowner sees','preview',j.id)}</div>
+      ${button('Preview as homeowner','preview',j.id)}</div>
       <div class="office-list">${row('Messages',waiting?'Waiting for a reply':'All answered','msgs',waiting)}${row('Updates','Photos and notes shared with the homeowner','upd',updates)}
       ${row('Quotes',sent?sent+' waiting for the homeowner':quotes.length?quotes.length+' on file':'None yet','quo',answered)}${row('Contact details','Notes and other jobs','over')}</div></section>`;
   }
@@ -131,13 +131,13 @@
     const decision=j&&P.state.quotes.filter(q=>q.jobId===id&&q.status==='sent').length;
     return `<div class="stack"><button class="btn ghost sm office-back" data-back="cust">← Back</button><section class="panel stack">
       <div class="spread contact-summary"><div class="grow"><h1>${e(c.client||c.address||'Customer')}</h1><p class="sub">${e(j?.address||c.address)}</p></div>
-      <div class="row">${button('Edit contact','contact',c.id)}${j?button('Preview project','preview',id):''}</div></div>${tabsHtml}</section>
+      <div class="row">${button('Edit contact','contact',c.id)}${j?button('Preview as homeowner','preview',id):''}</div></div>${tabsHtml}</section>
       ${j&&tab!=='over'?P.customerTab(j,tab):`<div class="office-columns">
         <section class="panel stack">
           ${j?`<div class="spread"><h2>Project</h2><a data-go="jobs/${id}/steps" href="#/jobs/${id}/steps">Open job →</a></div>
           <div><div class="sub">Next homeowner visit</div><b>${visit?e(visit.title)+' · '+P.date(visit.date)+' · '+P.clock(visit.time):'No visit booked'}</b></div>
-          ${decision?`<a href="#/cust/${id}/quo">${decision} awaiting approval</a>`:''}
-          <div class="row">${['materials','notes','history'].map(k=>`<a class="btn ghost sm" href="#/jobs/${id}/${k}">${k[0].toUpperCase()+k.slice(1)}</a>`).join('')}</div>`:''}
+          ${decision?`<a href="#/cust/${id}/quo">${decision} quote${decision===1?'':'s'} waiting for approval</a>`:''}
+          `:''}
           <div class="spread"><h3>Jobs for this customer</h3>${button('+ Start a job','start',c.id)}</div>
           ${jobs.map(job=>`<a href="#/cust/${job.id}/over">${e(job.address)} · ${job.archived?'Closed':'Open'}</a>`).join('')}
         </section>
@@ -181,7 +181,7 @@
   }
   function settingsPage(){
     const s=P.state.settings;
-    return `<div class="stack"><div class="spread"><h1>Settings</h1>${button('Switch demo view','view')}</div>
+    return `<div class="stack"><h1>Settings</h1>
       <section class="panel appearance" aria-labelledby="theme-name">
         <span class="appearance-icon">${P.icon('moon')}</span>
         <div class="theme-copy"><h2 id="theme-name">Dark mode</h2>

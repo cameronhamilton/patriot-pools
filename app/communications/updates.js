@@ -80,7 +80,7 @@
     return `<article class="cm-stack" id="published-${e(u.id)}">
       <div class="cm-tight"><h3>${e(title)}</h3><small>${C.date(u.at,true)}${u.photos.length ? ` · ${u.photos.length} photo${u.photos.length>1?'s':''}`:''}</small></div>
       <p class="cm-copy">${e(u.text)}</p>${thumbs(u)}
-      ${linkStep&&t || linkPost ? `<div class="cm-row">${linkStep&&t?go('home/'+t.id,'View step'):''}${linkPost?go('cupd/'+u.id,'Open update'):''}</div>`:''}
+      ${linkStep&&t || linkPost ? `<div class="cm-row">${linkStep&&t?go('home/'+t.id,'View step'):''}${linkPost&&!t?go('cupd/'+u.id,'Open update'):''}</div>`:''}
     </article>`;
   }
   function feed(j,id) {
@@ -103,11 +103,10 @@
         const visible=pub&&!!visibleUpdate(j,pub.id);
         return `<article class="cm-box">
           <div class="cm-row cm-between"><strong>${e(t?.title||'Project update')}</strong>${pub?pill(visible?'Published':'Hidden',visible?'success':'warn'):pill('Needs review','warn')}</div>
-          <small>${e(u.by||'Office')} · ${C.date(u.at,true)} · Internal submission</small>
-          <p class="cm-copy">${e(u.text)}</p>${thumbs(u)}
-          ${pub?`<div class="cm-callout cm-tight"><strong>Customer version · ${C.date(pub.at,true)}</strong><p class="cm-copy">${e(pub.text)}</p>
-            <small>${e(j.tasks.find(x=>x.id===pub.taskId)?.title || 'General project update')} · ${pub.photos.length} photos</small>${thumbs(pub)}</div>`:''}
-          ${j.archived?'':`<div class="cm-row">${pub?b('link-update','Assign to step',j.id,pub.id):b('review-update','Review for customer',j.id,u.id,'btn accent')}</div>`}
+          ${pub?`<small>Shared ${C.date(pub.at,true)}</small><p class="cm-copy">${e(pub.text)}</p>${thumbs(pub)}
+            <details class="update-original"><summary>Original from ${e(u.by||'Office')}</summary><div class="cm-stack"><small>${C.date(u.at,true)} · Private to the office</small><p class="cm-copy">${e(u.text)}</p>${thumbs(u)}</div></details>`:
+            `<small>${e(u.by||'Office')} · ${C.date(u.at,true)} · Private until you share it</small><p class="cm-copy">${e(u.text)}</p>${thumbs(u)}`}
+          ${j.archived?'':`<div class="cm-row">${pub?b('link-update',pub.taskId?'Change step':'Assign to step',j.id,pub.id):b('review-update','Review for customer',j.id,u.id,'btn accent')}</div>`}
         </article>`;
       }).join('') || '<div class="cm-box">No updates here yet.</div>'}
     </section>`;

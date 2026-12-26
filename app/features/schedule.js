@@ -26,10 +26,11 @@
         time:'',crewId:'',taskId:'',internal:false,notes:''});
     }
   }
-  function visibility(a,j){
+  // Shared is the usual case, so lists flag only what the homeowner cannot see.
+  function visibility(a,j,list=false){
     const privateVisit=a.internal||j?.tasks.some(t=>t.id===a.taskId&&t.internal);
     const state=a.outcome || (!P.upcoming(a)&&a.time?'Awaiting update':'');
-    return badge(a.shareRequested?'Pending review':privateVisit?'Crew only':'Shared with homeowner',a.shareRequested?'warn':'')+
+    return (list&&!a.shareRequested&&!privateVisit?'':badge(a.shareRequested?'Pending review':privateVisit?'Crew only':'Shared with homeowner',a.shareRequested?'warn':''))+
       (state?badge(state,a.outcome?'good':'warn'):'');
   }
   function visitRow(a,showAddress = true) {
@@ -40,7 +41,7 @@
     return `<div class="wk-row wk-stack wk-compact">
       <div class="wk-line"><b>${e(when(a))}</b>${locked ? badge('Locked','sky') : ''}
       ${worker() && owns(a,j) ? badge('Your visit','good') : ''}
-      ${visibility(a,j)}${a.changeRequest ? badge('Change requested','warn') : ''}
+      ${visibility(a,j,true)}${a.changeRequest ? badge('Change requested','warn') : ''}
       ${admin() && a.needsReview ? badge('Review dates','warn') : ''}</div>
       <div class="wk-split"><div class="wk-fill"><span class="wk-title">${e(a.title)}</span>
       ${muted([showAddress && j?.address, name, t && t.title !== a.title ? t.title : ''].filter(Boolean).join(' · '))}</div>
@@ -128,13 +129,14 @@
       input('Visit title','title',values.title,'text',req) +
       select('Job','jobId',[...(admin() ? [['','No job']] : []),...choices],j?.id,false,fixed?'disabled':'') +
       `<div class="wk-fields">${select('Step','taskId',[],'')}
-       ${admin() ? select('Crew','crewId',[['','Unassigned'],...people()],a?.crewId || task?.ownerId || '') : muted('Assigned to you')}
-       ${select('Type','type',types,values.type,true)}</div>` +
-      dayInput(values) + input('Duration in minutes (optional)','duration',a?.duration||'','number','min="1" max="1440"') +
-      select('Visit status','outcome',[['','Scheduled'],['Visited','Visited'],['Cancelled','Cancelled']],a?.outcome)+area('Site notes for this visit','notes',a?.notes) +
+       ${admin() ? select('Crew','crewId',[['','Unassigned'],...people()],a?.crewId || task?.ownerId || '') : muted('Assigned to you')}</div>` +
+      dayInput(values) + (a ? select('Visit status','outcome',[['','Scheduled'],['Visited','Visited'],['Cancelled','Cancelled']],a.outcome) : '')+area('Site notes for this visit','notes',a?.notes) +
       (admin() ? check('Crew only · hide from the homeowner','internal',a ? a.internal : true) : (a&&!a.internal ? hint('Shared visit. Changes to title, date or time will update the homeowner after confirmation. Site notes stay private.') :
         check('Request office review to share this visit', 'shareRequested',a?a.shareRequested:true)+muted('Crew only until the office shares it.'))) +
+      `<details class="wk-detail more-fields" ${a?.duration ? 'open' : ''}><summary>More details</summary><div class="wk-fields">${select('Type','type',types,values.type)}
+        ${input('Duration in minutes','duration',a?.duration||'','number','min="1" max="1440"')}</div></details>`+
       '<div id="wkVisitSite"></div>', 'Save visit', data => {
+        data.outcome ||= '';
         const jobId = fixed ? j.id : data.jobId;
         ensure(data.title && data.date, 'Enter the visit title and date.');
         const shared=jobId && !data.internal && (admin() || a&&!a.internal) && !P.job(jobId)?.tasks.some(t=>t.id===(fixedStep?a?.taskId:data.taskId)&&t.internal);
@@ -259,8 +261,8 @@
       </section>
       <section class="wk-section" id="workAgenda"><div class="wk-panel-head wk-split"><h2>${selected ? e(date(selected)) : month === today.slice(0,7) ? 'Upcoming this month' : 'Month agenda'}</h2>
        ${selected ? link('Month agenda','cal/'+month+(personal?'/mine':'')) : ''}</div>
-       ${events.map(v => v.a ? visitRow(v.a) : `<div class="wk-row wk-stack wk-compact"><div>${badge(date(v.date),v.tone)} <b>${e(v.title)}</b></div>
-         ${muted(P.job(v.m.jobId).address)}<div>${btn('View material','material',v.m.id)}</div></div>`).join('') || empty('Nothing scheduled.')}
+       ${events.map(v => v.a ? visitRow(v.a) : `<div class="wk-row wk-stack wk-compact"><div class="wk-line"><b>${e(date(v.date))}</b>${badge(v.tone === 'good' ? 'Delivery' : 'Needed',v.tone)}</div>
+         <div class="wk-split"><div class="wk-fill"><span class="wk-title">${e(v.m.name)}</span>${muted(P.job(v.m.jobId).address)}</div>${btn('View material','material',v.m.id)}</div></div>`).join('') || empty('Nothing scheduled.')}
        ${selected ? `<div class="wk-row">${btn('+ Add visit','newVisit',day)}</div>` : ''}</section></div></div>`;
   }
   Object.assign(W,{confirmStart,visits,owns,visitPanel,visitRow,visibility});

@@ -72,7 +72,7 @@
 .journey-latest small,.journey-selection footer small{display:block;font-weight:400}
 .journey-latest img{width:110px;height:88px;border-radius:12px;object-fit:cover;background:var(--wash)}
 .journey-selection footer{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:16px}
-.journey-selection footer div:last-child{text-align:right}
+.journey-selection footer div:last-child,.journey .journey-selection footer div:last-child .cm-text{text-align:right}
 @media(max-width:760px){
  .journey{gap:12px}
  .journey-header{padding:17px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 15px}

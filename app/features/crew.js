@@ -120,7 +120,7 @@
     const mine=P.state.updates.filter(u=>u.jobId===j.id&&u.authorId===P.actor).sort((a,b)=>b.at-a.at);
     return '<section class="wk-section">'+(mine.map(u=>'<div class="wk-row wk-stack wk-compact">'+
       badge(u.sentAt?'Published by office':'Pending review',u.sentAt?'good':'warn')+
-      muted([date(u.at),j.tasks.find(t=>t.id===u.taskId)?.title,u.photos.length+' photos'].filter(Boolean).join(' · '))+
+      muted([date(u.at),j.tasks.find(t=>t.id===u.taskId)?.title,u.photos.length+(u.photos.length===1?' photo':' photos')].filter(Boolean).join(' · '))+
       e(u.text)+'</div>').join('')||empty('No updates submitted by you yet.'))+'</section>';
   };
   Object.assign(W,{siteHints,notesPanel});

@@ -5,13 +5,13 @@
   const {e,btn,link,empty,muted,badge}=W;
   let supplier=true, dragId='';
   const tone=value=>({'Blocked':'alert','At risk':'warn','Delivery due':'sky','Ready':'good','Unassigned':'warn'})[value]||'';
-  const page=(view,html)=>`<div class="board-page"><div class="spread"><h1>Calendar</h1>${P.calendarTabs(view)}</div>${html}</div>`;
+  const page=(view,html,day=P.ymd())=>`<div class="board-page"><div class="spread"><h1>Calendar</h1><div class="row">${P.calendarTabs(view)}${btn('+ Add visit','newVisit',day,'accent')}</div></div>${html}</div>`;
   function today(jobs){
     const day=P.dayOffset(P.route[2]==='tomorrow'?1:0);
     const rows=jobs.flatMap(j=>W.visits(j).filter(a=>!a.outcome&&a.date===day).map(a=>({j,a,t:W.tasks(j).find(t=>t.id===a.taskId)}))).sort((x,y)=>P.bySlot(x.a,y.a));
     return `<section class="panel op-list">
       <div class="spread op-head"><h2>${day===P.ymd()?'Today':'Tomorrow'} · ${P.date(day)}</h2>
-        <div class="row">${link('Today','cal/dispatch','btn sm '+(day===P.ymd()?'accent':'ghost'))}${link('Tomorrow','cal/day/tomorrow','btn sm '+(day!==P.ymd()?'accent':'ghost'))}${btn('+ Add visit','newVisit',day)}</div></div>
+        <div class="row">${day===P.ymd()?link('Tomorrow ›','cal/day/tomorrow','btn ghost sm'):link('‹ Today','cal/dispatch','btn ghost sm')}</div></div>
       ${rows.length?'<div class="op-row op-label"><span>Job</span><span>Visit</span><span>Assigned to</span><span>Status</span></div>':''}
       ${rows.map(({j,a,t})=>{
         const [status,reason]=P.readiness(j,t,a);
@@ -39,11 +39,11 @@
     const today=P.ymd(), now=d=>d===today?'class="op-now"':'';
     return `${requests.length?`<section class="work"><div class="wk-section"><div class="wk-panel-head"><h2>Schedule requests</h2></div>${requests.map(a=>W.visitRow(a)).join('')}</div></section>`:''}
       <section class="panel op-week"><div class="spread op-head"><h2>${P.date(first)} – ${P.date(days[6])}</h2>
-      <div class="row">${link('‹ Previous','cal/week/'+P.dayOffset(-7,first),'btn ghost sm')}${link('This week','cal','btn ghost sm')}${link('Next ›','cal/week/'+P.dayOffset(7,first),'btn ghost sm')}${btn('+ Add visit','newVisit',days.includes(today)?today:first,'accent sm')}</div></div>
+      <div class="row">${link('‹ Previous','cal/week/'+P.dayOffset(-7,first),'btn ghost sm')}${link('This week','cal','btn ghost sm')}${link('Next ›','cal/week/'+P.dayOffset(7,first),'btn ghost sm')}</div></div>
       <div class="op-week-grid"><table><thead><tr><th>Crew</th>${days.map(d=>`<th ${now(d)}>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short'})} <b>${+d.slice(8)}</b></th>`).join('')}</tr></thead>
       <tbody>${[...W.people(),['','Unassigned']].map(([id,name])=>`<tr><th>${e(name)}</th>${days.map(d=>`<td data-day="${d}" data-crew="${e(id)}" ${now(d)}>${visits.filter(a=>P.crewFor(a)===id&&a.date===d).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="op-tip sub">Drag a visit to another day or person. Select it to change anything else.</p>
-      <div class="op-agenda">${days.map(d=>`<h3>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>${visits.filter(a=>a.date===d).map(cell).join('')||muted('No visits')}`).join('')}</div></section>`;
+      <div class="op-agenda">${days.filter(d=>visits.some(a=>a.date===d)).map(d=>`<h3>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>${visits.filter(a=>a.date===d).map(cell).join('')}`).join('')||muted('No visits this week.')}</div></section>`;
   }
   function moveVisit(id,day,crewId){
     const a=P.state.appts.find(x=>x.id===id);
@@ -122,6 +122,6 @@
     if(P.route[0]==='materials')return `<div class="board-page"><div class="spread"><h1>Materials</h1>
       <div class="order-switch">${[['','Open'],['received','Received'],['all','All']].map(([key,text])=>
         link(text,'materials'+(key?'/'+key:''),(P.route[1]||'')===key?'selected':'')).join('')}</div></div>${orders(jobs)}</div>`;
-    return ['dispatch','day'].includes(P.route[1])?page('cal/dispatch',today(jobs)):page('cal',week(jobs));
+    return ['dispatch','day'].includes(P.route[1])?page('cal/dispatch',today(jobs),P.dayOffset(P.route[2]==='tomorrow'?1:0)):page('cal',week(jobs));
   };
 })();

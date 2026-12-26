@@ -309,3 +309,51 @@ test('a new job needs a customer, an address, a start date and its crew, and goe
   await click('Save');
   assert.deepEqual((await job()).owners,[b,c].sort());
 });
+test('forms ask only for what the choice needs, and lists stay short',async t=>{
+  const {p,role,field,click,go,ids}=await open(t);
+  await go('jobs/'+ids[0]+'/history');
+  await click('Hand over or close');
+  const shown=()=>p.evaluate(()=>['wkFollow','wkSettled'].map(id=>document.getElementById(id).checkVisibility()));
+  assert.deepEqual(await shown(),[false,false]);
+  await field('handover').check();
+  assert.deepEqual(await shown(),[true,false]);
+  await field('handover').uncheck();
+  await field('archive').check();
+  assert.deepEqual(await shown(),[false,true]);
+  await p.locator('dialog [data-close]').first().click();
+  assert.equal(await p.locator('.wk-older').evaluate(n=>n.open),false);
+  assert.ok(await p.locator('.wk-older .wk-event-feed>div').count()>0);
+
+  await go('jobs/'+ids[0]+'/materials');
+  await click('+ Add material');
+  assert.equal(await field('qtyPending').isVisible(),false);
+  await field('status').selectOption('ordered');
+  assert.equal(await field('qtyPending').isVisible(),true);
+  assert.equal(await field('qtyDue').isVisible(),false);
+  await field('qtyPending').check();
+  assert.equal(await field('qtyDue').isVisible(),true);
+  await field('qtyPending').uncheck();
+  await field('qty').fill('4');
+  await field('unit').fill('boxes');
+  assert.equal(await field('qtyPending').isVisible(),false);
+  await p.locator('dialog [data-close]').first().click();
+
+  // A new visit saves with the hidden status and type defaults.
+  await go('cal');
+  await click('+ Add visit');
+  assert.equal(await field('outcome').count(),0);
+  assert.equal(await field('type').isVisible(),false);
+  await field('title').fill('Walk the site');
+  await click('Save visit');
+  assert.deepEqual(await p.evaluate(()=>{const a=Pools.state.appts.at(-1);return [a.title,a.type,a.outcome,a.date===Pools.ymd()]}),['Walk the site','visit','',true]);
+
+  await p.setViewportSize({width:390,height:844});
+  await go('cal/week/'+await p.evaluate(()=>Pools.dayOffset(400)));
+  assert.equal((await p.locator('.op-agenda').innerText()).trim(),'No visits this week.');
+  await go('cal');
+  assert.equal(await p.locator('.op-agenda h3').count(),await p.locator('.op-agenda h3+.op-shift').count());
+
+  await role('worker',await p.evaluate(()=>Pools.state.people.findIndex(x=>x.name==='Jordan Lee')));
+  await go('jobs/'+ids[0]+'/steps');
+  assert.equal(await p.locator('.wk-task .btn.accent:visible').count(),1);
+});

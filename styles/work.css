@@ -156,3 +156,8 @@ html[data-theme="dark"] .wk-mini-action:enabled:hover { color: var(--action); ba
 @media(max-width:450px) {
   .wk-fields { grid-template-columns: minmax(0,1fr); }
 }
+.wk-fold > summary { padding: 15px 20px; font-weight: 650; }
+.wk-fold[open] > summary { border-bottom: 1px solid var(--work-line); }
+.wk-older > summary, .update-original > summary { font-weight: 600; font-size: 14px; color: var(--action); width: fit-content; }
+.wk-older[open] > summary, .update-original[open] > summary { margin-bottom: 14px; }
+@media(max-width:760px) { .wk-fold > summary { padding: 15px; } }
