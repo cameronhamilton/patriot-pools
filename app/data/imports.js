@@ -205,7 +205,7 @@
         ambiguous.map(person => e(person.name)).join(', ') + '</p>' : ''}
       <p class="sub">Paste rows from a spreadsheet or choose a CSV. Review the changes before saving.</p>
       <div class="row">${action('customers','Import customers')}${action('jobs','Import jobs and steps')}</div>
-      <div class="row"><label class="field grow">Spreadsheet
+      <div class="row field-row"><label class="field grow">Spreadsheet
         <select id="dt-export"><option value="customers">Customers</option><option value="jobs">Jobs</option>
         <option value="steps">Steps</option><option value="materials">Materials</option><option value="quotes">Quotes</option>
         <option value="visits">Visits</option><option value="messages">Messages</option><option value="history">History</option></select></label>

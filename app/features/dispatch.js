@@ -40,7 +40,7 @@
     return `${requests.length?`<section class="work"><div class="wk-section"><div class="wk-panel-head"><h2>Schedule requests</h2></div>${requests.map(a=>W.visitRow(a)).join('')}</div></section>`:''}
       <section class="panel op-week"><div class="spread op-head"><h2>${P.date(first)} – ${P.date(days[6])}</h2>
       <div class="row">${link('‹ Previous','cal/week/'+P.dayOffset(-7,first),'btn ghost sm')}${link('This week','cal','btn ghost sm')}${link('Next ›','cal/week/'+P.dayOffset(7,first),'btn ghost sm')}${btn('+ Add visit','newVisit',days.includes(today)?today:first,'accent sm')}</div></div>
-      <div class="op-week-grid"><table><thead><tr><th>Crew</th>${days.map(d=>`<th ${now(d)}>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',day:'numeric'})}</th>`).join('')}</tr></thead>
+      <div class="op-week-grid"><table><thead><tr><th>Crew</th>${days.map(d=>`<th ${now(d)}>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short'})} <b>${+d.slice(8)}</b></th>`).join('')}</tr></thead>
       <tbody>${[...W.people(),['','Unassigned']].map(([id,name])=>`<tr><th>${e(name)}</th>${days.map(d=>`<td data-day="${d}" data-crew="${e(id)}" ${now(d)}>${visits.filter(a=>P.crewFor(a)===id&&a.date===d).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="op-tip sub">Drag a visit to another day or person. Select it to change anything else.</p>
       <div class="op-agenda">${days.map(d=>`<h3>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>${visits.filter(a=>a.date===d).map(cell).join('')||muted('No visits')}`).join('')}</div></section>`;

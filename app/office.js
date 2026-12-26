@@ -129,7 +129,7 @@
     const visit=j&&P.publicSchedule(j)[0];
     const tabsHtml=j?`<div class="office-tabs">${tabs.map(([k,n,count])=>`<a class="${k===tab?'on':''}" data-go="cust/${id}/${k}" href="#/cust/${id}/${k}">${n}${count?' ('+count+')':''}</a>`).join('')}</div>`:'';
     const decision=j&&P.state.quotes.filter(q=>q.jobId===id&&q.status==='sent').length;
-    return `<div class="stack"><button class="office-back" data-back="cust">← Back</button><section class="panel stack">
+    return `<div class="stack"><button class="btn ghost sm office-back" data-back="cust">← Back</button><section class="panel stack">
       <div class="spread contact-summary"><div class="grow"><h1>${e(c.client||c.address||'Customer')}</h1><p class="sub">${e(j?.address||c.address)}</p></div>
       <div class="row">${button('Edit contact','contact',c.id)}${j?button('Preview project','preview',id):''}</div></div>${tabsHtml}</section>
       ${j&&tab!=='over'?P.customerTab(j,tab):`<div class="office-columns">

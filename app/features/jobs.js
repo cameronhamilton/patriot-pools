@@ -93,15 +93,17 @@
       <div class="spread"><h1>Jobs</h1>${btn('+ New job','job','','accent')}</div>
       <div class="spread">${tabs(attention?'jobs/attention':'jobs')}
         <input id="jobSearch" type="search" aria-label="Search jobs" placeholder="Search address, customer or crew" value="${e(query)}"></div>
-      <section class="panel job-list">${jobs.map(j=>row(j,alerts.filter(a=>a.j===j),attention)).join('')}
+      <section class="panel job-list">${jobs.length?'<div class="job-head" aria-hidden="true"><span>Job</span><span>Current step</span><span>Crew</span><span>Progress</span></div>':''}${jobs.map(j=>row(j,alerts.filter(a=>a.j===j),attention)).join('')}
         <p class="empty" id="noJobs" ${jobs.length?'hidden':''}>${attention?'All caught up.':'No open jobs. Create a job to begin.'}</p></section>
     </div>`;
   }
   function filter(){
     const q=query.trim().toLowerCase(), rows=[...document.querySelectorAll('.job-row')];
+    // Headings make no sense above an empty result.
+    const head=document.querySelector('.job-head');
     for(const el of rows)el.hidden=!el.dataset.search.includes(q);
     const none=document.getElementById('noJobs');
-    if(rows.length){none.textContent='No matching jobs.';none.hidden=rows.some(el=>!el.hidden)}
+    if(rows.length){none.textContent='No matching jobs.';none.hidden=rows.some(el=>!el.hidden);head.hidden=!none.hidden}
   }
   W.after.push(()=>{
     const input=document.getElementById('jobSearch');

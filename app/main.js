@@ -113,7 +113,11 @@
       toggle.setAttribute('aria-checked',String(P.state.settings.theme==='dark'));
       toggle.disabled=!!P.readOnly;
     }
-    document.documentElement.style.setProperty('--company-color',/^#[\da-f]{6}$/i.test(color)?color:P.defaults.accent);
+    const own=/^#[\da-f]{6}$/i.test(color)?color:P.defaults.accent, root=document.documentElement.style;
+    // Main buttons use the company color, so a pale one needs dark text.
+    const [r,g,b]=[1,3,5].map(i=>parseInt(own.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    root.setProperty('--company-color',own);
+    root.setProperty('--on-brand',.2126*r+.7152*g+.0722*b>.19?'#10192d':'#fff');
     const patriot=/^Patriot Pools( & Spas)?$/i.test(company);
     document.title=patriot?'Patriot Pools & Spas':company;
     const nav=P.views[P.role], badges=P.badges?.()||{};

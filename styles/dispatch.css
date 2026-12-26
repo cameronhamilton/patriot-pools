@@ -1,23 +1,23 @@
 /* Dense controls for dispatch and review at laptop widths. */
 .op-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.op-head{padding:14px 18px}
-.op-head h2{font-size:18px}
-.op-row{display:grid;align-items:center;grid-template-columns:1.26fr 1.27fr 1fr 1fr;gap:10px;padding:13px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.op-head{padding:14px 20px}
+
+.op-row{display:grid;align-items:center;grid-template-columns:1.26fr 1.27fr 1fr 1fr;gap:10px 18px;padding:14px 20px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .op-row b,.op-name,.op-time{display:block;text-align:left}
 .op-time,.op-name{padding:3px 0;color:var(--action);font-weight:650;background:none;border:none;cursor:pointer}
-.op-name{color:var(--ink);font-weight:750}
+.op-name{color:var(--ink);font-weight:650}
 .op-time:hover,.op-name:hover{text-decoration:underline}
 .op-time{font-size:13px}
-.op-label{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.op-label{font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .op-row.op-label{padding-block:10px;background:var(--inset)}
-.op-orders h3,.op-agenda h3{font-size:14px;padding:11px 18px;background:var(--inset);border-top:1px solid var(--line)}
+.op-orders h3,.op-agenda h3{font-size:13px;color:var(--muted);padding:9px 20px;background:var(--inset);border-top:1px solid var(--line)}
 .op-week-grid{overflow:auto}
 .op-week-grid table{border-collapse:collapse;width:100%;table-layout:fixed;min-width:990px;text-align:left}
 .op-week-grid th,.op-week-grid td{padding:8px;vertical-align:top;border:1px solid var(--line);overflow-wrap:anywhere}
 .op-week-grid th{background:var(--inset)}
 .op-shift{display:grid;text-align:left;gap:4px;border:1px solid var(--wash-border);background:var(--wash);color:var(--ink);width:100%;padding:8px;border-radius:8px;cursor:pointer;margin-bottom:6px;font-size:13px}
 .op-shift small{font-size:12px;color:var(--muted)}
-.op-conflict{border-left:4px solid #d0444d}
+.op-conflict{border-left:3px solid var(--flag-red)}
 .op-agenda{display:none}
 .op-agenda .op-shift{max-width:calc(100% - 24px);margin:8px auto}
 @media(max-width:950px){
@@ -27,7 +27,7 @@
 @media(max-width:740px){
  .op-row{grid-template-columns:1fr 1fr;padding:12px;gap:6px}
  .op-row.op-label{display:none}
- .op-head{padding:12px}
+ .op-head,.op-orders h3,.op-agenda h3{padding-inline:12px}
  .op-head h2{font-size:16px}
  .op-name,.op-time{padding:5px 0}
  .op-orders .op-row{grid-template-columns:1fr 1fr}
@@ -35,7 +35,7 @@
 }
 
 .op-row>div{min-width:0}
-.op-pick{max-width:100%;font:inherit;font-weight:650;border:1px solid var(--line);background:var(--panel);color:var(--action);border-radius:8px;padding:6px 4px;cursor:pointer}
+.op-pick{max-width:100%;font:inherit;font-weight:650;border-color:var(--line);background-color:var(--panel);color:var(--action);border-radius:8px;padding:6px 32px 6px 4px;cursor:pointer}
 
 .op-estimate summary{cursor:pointer;font-weight:650;color:var(--action)}
 .op-estimate p{font-size:13px;color:var(--muted);margin:10px 0}
@@ -44,7 +44,7 @@
 .op-est-line input{width:100%}
 #estimateTotal{font-weight:700}
 
-.op-week,.op-list{padding:0;overflow:hidden}
+.op-week,.op-list,.op-orders{padding:0;overflow:hidden}
 .op-shift:hover{border-color:var(--action)}
 .op-row>div>.op-name{padding:3px 0}
 .op-shift[draggable]{cursor:grab}
@@ -54,5 +54,12 @@
 .op-week-grid .op-drop{outline:2px solid var(--action);outline-offset:-2px}
 .op-tip{padding:12px 18px}
 @media(max-width:950px){.op-tip{display:none}}
-.op-agenda .wk-muted{padding:10px 18px}
+.op-agenda .wk-muted{padding:10px 20px}
+@media(max-width:740px){.op-agenda .wk-muted{padding-inline:12px}}
 @media(max-width:480px){.tab-more{display:none}}
+.op-week-grid th{font-size:13px}
+.op-week-grid thead th{text-align:center;color:var(--muted)}
+.op-week-grid thead th:first-child{text-align:left}
+.op-week-grid thead b{display:block;font-size:17px;color:var(--ink)}
+.op-week-grid thead .op-now b{color:var(--action)}
+.op-week-grid :is(tr>:first-child){border-left:0}.op-week-grid :is(tr>:last-child){border-right:0}
