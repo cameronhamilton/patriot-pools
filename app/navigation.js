@@ -3,12 +3,10 @@
   const P=globalThis.Pools;
   const portal=new URLSearchParams(location.search).get('c');
   const views={
-    admin:{jobs:'Jobs',cal:'Calendar',log:'Messages',tv:'Lobby TV',materials:'Materials',cust:'Customers',settings:'Settings'},
+    admin:{dash:'Dashboard',jobs:'Jobs',cal:'Calendar',materials:'Materials',cust:'Customers',log:'Messages',settings:'Settings'},
     worker:{today:'Today',jobs:'My jobs',cal:'Calendar'},
     customer:{home:'Project',cupd:'Updates',cmsg:'Messages',cquo:'Quotes'}
   };
-  // The remaining office pages sit under More.
-  const primary=['jobs','cal','log','tv'];
   const home=()=>Object.keys(views[P.role])[0];
   function session() {
     let stored;
@@ -29,10 +27,7 @@
     navigate();
   }
   function readRoute() {
-    let route=location.hash.replace(/^#\/?/,'').split('/');
-    // Bookmarks from before the dashboard was folded into Jobs and Calendar.
-    if(P.role==='admin'&&route[0]==='dash')route=!route[1]||route[1]==='board'?['jobs']:['dispatch','day','week'].includes(route[1])?['cal',...route.slice(1)]:['jobs','attention'];
-    if(P.role==='admin'&&route[0]==='cal'&&['risk','gaps','due','review'].includes(route[1]))route=['jobs','attention'];
+    const route=location.hash.replace(/^#\/?/,'').split('/');
     if(!Object.hasOwn(views[P.role],route[0]))return [home()];
     return route;
   }
@@ -75,5 +70,5 @@
     });
     navigate();
   }
-  Object.assign(P,{views,primary,portal,startNavigation,go,back,switchView});
+  Object.assign(P,{views,portal,startNavigation,go,back,switchView});
 })();

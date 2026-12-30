@@ -24,17 +24,17 @@ async function office(t,width=1200) {
 
 test('Job route ignores the prior filter. Changes preserve proposals and a single scheduled start.', async t => {
   const {page,click,link,field} = await office(t);
-  await page.locator('#jobSearch').fill('Bramblewood');
-  assert.equal(await page.locator('.job-row:visible').count(),1);
+  await page.locator('#workSearch').fill('Bramblewood');
+  assert.equal(await page.locator('.wk-job-link').count(),1);
   assert.equal(await page.locator('[data-work-step]').count(),0);
-  await link('Calendar');
+  await link('Dashboard');
   await page.evaluate(() => Pools.go('jobs/'+Pools.state.jobs[0].id+'/steps'));
   await page.getByRole('heading',{name:'740 Maple Fern Way'}).waitFor();
   await click('← Back');
-  await page.waitForURL(/#\/cal$/);
+  await page.waitForURL(/#\/dash$/);
   await link('Jobs');
-  assert.equal(await page.locator('#jobSearch').inputValue(),'Bramblewood');
-  await page.locator('.job-link:visible').click();
+  assert.equal(await page.locator('#workSearch').inputValue(),'Bramblewood');
+  await page.locator('.wk-job-link').click();
   await click('Edit job');
   await field('proposedStart').fill('2029-06-03');
   await field('proposedEnd').fill('2029-06-02');
@@ -59,7 +59,7 @@ test('Job route ignores the prior filter. Changes preserve proposals and a singl
   await field('jobId').selectOption({label:'482 Bramblewood Court'});
   assert.equal(await field('taskId').inputValue(),'');
   assert.doesNotMatch(await page.locator('#wkVisitSite').textContent(),/Gate code/);
-  await click('Save visit');
+  await click('Save appointment');
   await page.evaluate(() => Pools.go('cal/2029-06-07'));
   await page.locator('#workAgenda').getByText('Scheduled start').waitFor();
   await click('Next month');
@@ -75,7 +75,7 @@ test('Job route ignores the prior filter. Changes preserve proposals and a singl
   });
   await field('internal').uncheck();
   page.once('dialog',d=>d.accept());
-  await click('Save visit');
+  await click('Save appointment');
   await page.evaluate(id=>Pools.commit('Flag the date for review',s=>{
     s.appts.find(a=>a.id===id).needsReview=true;
   }),detached);
@@ -89,7 +89,7 @@ test('Job route ignores the prior filter. Changes preserve proposals and a singl
 test('Record installation, archive and retrieve the original warranty record after reopening', async t => {
   const {page,click,link,field,noOverflow}=await office(t,390);
   await noOverflow();
-  await page.locator('.job-link').first().click();
+  await page.locator('.wk-job-link').first().click();
   await noOverflow();
   await page.getByLabel('Job sections').getByRole('link',{name:'Materials',exact:true}).click();
   const tile = page.locator('.wk-row').filter({hasText:'Glass waterline tile'});
@@ -99,15 +99,15 @@ test('Record installation, archive and retrieve the original warranty record aft
   await field('installedDate').fill('2026-07-12');
   await field('serial').fill('TILE-242');
   await click('Save material');
-  await link('Notes');
-  await click('Hand over or close');
+  await link('History');
+  await click('Review handover & archive');
   await field('archive').check();
   await field('resolved').check();
   await field('note').fill('Remaining work deferred.');
-  await click('Save');
+  await click('Save closeout');
   await page.reload();
   await link('Jobs');
-  await link(/^Closed/);
+  await click('History');
   for (const query of ['Glass waterline tile','TILE-242','Tile supply']) {
     await page.locator('#workSearch').fill(query);
     assert.equal(await page.locator('.wk-job-link').count(),1);
@@ -125,7 +125,6 @@ test('Create a contact and job, then schedule, move and undo field work on a pho
   await click('+ New job');
   await field('address').fill('101 Test Lane');
   await field('client').fill('Sample Customer');
-  await page.locator('#workForm summary').getByText('More details').click();
   await field('template').uncheck();
   await click('Create job');
   await page.getByRole('heading',{name:'101 Test Lane'}).waitFor();
@@ -158,11 +157,11 @@ test('Create a contact and job, then schedule, move and undo field work on a pho
   await click('Undo');
   assert.deepEqual(await statuses(),['next','todo']);
   await step.getByText('Schedule').click();
-  await click('Save visit');
+  await click('Save appointment');
   await page.locator('.wk-field-layout section').filter({hasText:'101 Test Lane'}).first().getByText('View visit').first().click();
   await click('Edit my visit');
   await field('date').fill('2029-06-20');
-  await click('Save visit');
+  await click('Save appointment');
   await link('Calendar');
   await noOverflow();
   await page.evaluate(() => Pools.go('cal/2029-06-06'));
@@ -180,8 +179,8 @@ test('Create a contact and job, then schedule, move and undo field work on a pho
 
 test('Crew sheets require a named recipient and exclude unapproved scope. Visit permissions follow assignment IDs.', async t => {
   const {page,click,link} = await office(t);
-  await page.locator('.job-link').first().click();
-  await link('Notes & history');
+  await page.locator('.wk-job-link').first().click();
+  await link('Notes');
   await click('Send to crew');
   assert.match(await page.locator('dialog').innerText(), /Gate code/);
   assert.doesNotMatch(await page.locator('dialog').innerText(), /Waterfall lights|LED waterfall/i);
@@ -238,7 +237,7 @@ test('Rescheduling a visit keeps the linked step even if it belongs to another c
     assert.equal(await field('taskId').isDisabled(),true);
     await field('date').fill('2029-06-10');
     page.once('dialog',d=>d.accept());
-    await click('Save visit');
+    await click('Save appointment');
     await page.reload();
     const saved=await page.evaluate(id=>{
       const {date,jobId,taskId,crewId}=Pools.state.appts.find(a=>a.id===id);

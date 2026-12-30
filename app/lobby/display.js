@@ -8,8 +8,6 @@
   function validCard(c){
     if(!c||!Number.isInteger(c.progress)||c.progress<0||c.progress>100||
       !['label','phase','crew'].every(k=>typeof c[k]==='string'&&c[k].length<=60))return false;
-    if(c.team!==undefined&&!(Array.isArray(c.team)&&c.team.length<=3&&c.team.every(n=>typeof n==='string'&&n&&n.length<=28)&&
-      Number.isSafeInteger(c.extra)&&c.extra>=0))return false;
     // Existing tabs can still publish the four-field, 5.5.0 snapshot.
     if(c.total===undefined)return Object.keys(c).length===4;
     return Number.isSafeInteger(c.total)&&Number.isSafeInteger(c.done)&&c.done>=0&&c.total>=c.done&&
@@ -18,28 +16,11 @@
   function valid(data){
     return data?.version===1 && Number.isFinite(data.at) && Array.isArray(data.cards) && data.cards.every(validCard);
   }
-  let received; // Set only on a cast TV, which cannot read this browser's storage.
-  function parse(text){
+  function read(){
     try{
-      const data=JSON.parse(text);
+      const data=JSON.parse(localStorage.getItem(KEY));
       return valid(data)?data:null;
     }catch{return null}
-  }
-  function read(){
-    if(received)return received;
-    try{return parse(localStorage.getItem(KEY))}catch{return null}
-  }
-  function receive(update){
-    const listen=c=>{
-      c.onmessage=ev=>{const data=parse(ev.data);if(data){received=data;update()}};
-      const ready=()=>{try{c.send('ready')}catch{}};
-      c.onconnect=ready;
-      if(c.state==='connected')ready();
-    };
-    navigator.presentation?.receiver?.connectionList.then(list=>{
-      list.connections.forEach(listen);
-      list.onconnectionavailable=ev=>listen(ev.connection);
-    }).catch(()=>{});
   }
   function node(tag,text,cls=''){
     const n=document.createElement(tag);
@@ -74,21 +55,14 @@
     if(c.current)body.append(event(c.status==='waiting'?'waiting':'next',statusLabels[c.status],activities[c.current]));
     else if(c.status==='handover')body.append(event('next','Up next','Final handover'));
     const bottom=node('div','','bottom'),crew=node('div','','crew');
-    if(c.team?.length){
-      crew.classList.add('team');
-      for(const name of c.team){
-        const person=node('span','','member');
-        person.append(node('i',name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()),node('span',name));
-        crew.append(person);
-      }
-      if(c.extra)crew.append(node('span','+'+c.extra,'member'));
-    }else crew.append(icon('crew'),node('span',c.crew));
+    if(c.crew.length>12)crew.classList.add('long');
+    crew.append(icon('crew'),node('span',c.crew));
     const progress=node('div','','progress'),meter=node('div','','bar'),bar=node('i','');
     bar.style.width=c.progress+'%';meter.append(bar);
     if(c.total)progress.append(node('span',c.done+' of '+c.total+' steps'));
     progress.append(meter,node('b',c.progress+'%'));
-    bottom.append(progress);
-    tile.append(heading,body,crew,bottom);
+    bottom.append(crew,progress);
+    tile.append(heading,body,bottom);
     return tile;
   }
   function metric(number,caption){
@@ -117,11 +91,15 @@
       const grid=node('section',''),footer=node('footer','');
       const totals=document.getElementById('totals');
       totals.replaceChildren(metric(cards.length,cards.length===1?'Active job':'Active jobs'));
+      if(cards.length&&cards.every(c=>c.total!==undefined)){
+        const done=cards.reduce((n,c)=>n+c.done,0);
+        totals.append(metric(done,done===1?'Step complete':'Steps complete'));
+      }
       if(!cards.length)grid.append(node('p',snapshot?'No active projects on display':'Waiting for the project board','blank'));
       const visible=cards.slice(page*perPage,(page+1)*perPage);
       grid.dataset.count=visible.length;
       visible.forEach((c,i)=>grid.append(card(c,i)));
-      const pageInfo=node('span',pages>1?`Page ${page+1} of ${pages}`:'','pages');
+      const pageInfo=node('span',`Page ${page+1} of ${pages}`,'pages');
       if(pages>1){
         const dots=node('span','','dots');
         for(let i=0;i<pages;i++)dots.append(node('i','',i===page?'on':''));
@@ -141,7 +119,6 @@
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
     setInterval(()=>{page++;render()},ROTATE);
     setInterval(update,5000);
-    receive(update);
     update();
   }
   const ack=typeof BroadcastChannel==='function'?new BroadcastChannel('pp.lobby.ack'):null;
@@ -150,15 +127,10 @@
     let last=0;
     const update=()=>{
       const el=document.getElementById('lobbyAck');
-      if(!el)return;
-      const casting=globalThis.Pools.casting?.(), open=Date.now()-last<20000;
-      const text=casting?'Casting now':open?'Open in another tab':'Not showing right now';
-      if(el.textContent!==text)el.textContent=text;
-      el.classList.toggle('on',!!(casting||open));
-      document.getElementById('castLabel').textContent=casting?'Stop casting':'Cast to TV';
+      if(el)el.textContent=Date.now()-last<20000?'Lobby tab active · '+new Date(last).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'Lobby tab unconfirmed';
     };
     if(ack)ack.onmessage=ev=>{if(Number.isFinite(ev.data)&&Math.abs(Date.now()-ev.data)<60000){last=Date.now();update()}};
-    globalThis.Pools.castStatus=update;
+    globalThis.Pools.lobbyAck=update;
     setInterval(update,5000);
   }
   if(root)mount(root);

@@ -1,27 +1,26 @@
-/* Shared by the workspace and the standalone, read-only lobby.
-   Navy leads: page header, main buttons and the TV. Flag red marks where you are. Blue is for links. */
+/* Shared by the workspace and the standalone, read-only lobby. */
 :root {
   --navy:#1b2a4e;
   --flag-red:#b22234;
-  --pool:#2a7ab8;
-  --action:#1d5c9b;
-  --action-dark:#17497c;
-  --wash:#edf4fb;
-  --wash-border:#c6daee;
-  --ink:#17233f;
-  --muted:#596880;
-  --line:#e3e8ef;
-  --bg:#f6f8fb;
+  --pool:#2277ad;
+  --action:#155f94;
+  --action-dark:#124975;
+  --wash:#e9f3fb;
+  --wash-border:#bed8ec;
+  --ink:#172744;
+  --muted:#55667e;
+  --line:#dce3ed;
+  --bg:#f4f6fa;
   --brand:var(--company-color,var(--navy));
   --panel:#fff;
   --raised:#fff;
-  --inset:#f8fafc;
-  --line-strong:#ccd6e2;
+  --inset:#f5f8fb;
+  --line-strong:#cddae4;
   --meter:var(--pool);
-  --track:#e8edf4;
+  --track:#e5edf5;
   --on-accent:#fff;
   --primary:var(--brand);
-  --primary-hover:color-mix(in srgb,var(--brand) 86%,#fff);
+  --primary-hover:#253e6a;
   --success-bg:#e3f6f0;
   --success-fg:#00694d;
   --warning-bg:#fff3de;
@@ -29,18 +28,16 @@
   --danger-bg:#fff0f1;
   --danger-fg:#ad2438;
   --danger-line:#f1c4cc;
-  --accent-filled:var(--brand);
-  --btn-ink:var(--on-brand,#fff);
-  --chrome:var(--navy);
-  --hover:#f3f6fa;
-  --button-border:#d3dce7;
+  --accent-filled:var(--action);
+  --hover:#f1f6fa;
+  --button-border:#d4dfe8;
   --field:#fff;
   --placeholder:#65758a;
-  --chip:#eef2f7;
-  --chip-ink:#465a74;
+  --chip:#edf2f7;
+  --chip-ink:#405d76;
   --red:var(--flag-red);
   --radius:12px;
-  --shadow:0 1px 2px #17233f0d,0 1px 3px #17233f08;
+  --shadow:0 2px 4px #182b4b06,0 1px 1px #182b4b04;
 }
 /* Deep navy surfaces and cool blue light separate the board from its cards. */
 html[data-theme="dark"] {
@@ -67,10 +64,8 @@ html[data-theme="dark"] {
   --chip-ink:#c4d3e8;
   --hover:#20334d;
   --button-border:#344964;
-  --primary:#71c3ff;
-  --primary-hover:#a0d8ff;
-  --btn-ink:#071524;
-  --chrome:#0d1625;
+  --primary:#86ceff;
+  --primary-hover:#a6ddff;
   --accent-filled:#71c3ff;
   --on-accent:#071524;
   --track:#2b3c55;

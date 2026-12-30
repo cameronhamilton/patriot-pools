@@ -84,7 +84,6 @@ test('Dark mode updates the cast tab and preview, preserves unsaved fields and f
     await theme(office,'dark');
     assert.ok(await office.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),role+' overflows on mobile');
   }
-  await office.locator('.nav-more summary').click();
   await office.locator('nav [data-go=settings]').click();
   await toggle(office).press('Space');
   await checkSaved(office,'light');
@@ -136,29 +135,4 @@ test('Older records default to light and storage failures leave the previous the
   await office.locator('#toast').filter({hasText:/save failed|storage/i}).waitFor();
   await checkSaved(office,'dark');
   assert.deepEqual(await records(office),saved);
-});
-
-test('Navigation and main buttons stay readable in both themes and with a pale company color',async t=>{
-  const {office}=await workspace(t);
-  const contrast=selector=>office.locator(selector).first().evaluate(el=>{
-    const rgb=color=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=color;c.fillRect(0,0,1,1);return [...c.getImageData(0,0,1,1).data]};
-    const lum=c=>{const [r,g,b]=c.map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
-    let box=el;while(rgb(getComputedStyle(box).backgroundColor)[3]<255)box=box.parentElement;
-    const [a,b]=[getComputedStyle(el).color,getComputedStyle(box).backgroundColor].map(c=>lum(rgb(c).slice(0,3))).sort((x,y)=>y-x);
-    return (a+.05)/(b+.05);
-  });
-  const check=async note=>{
-    for(const selector of ['.shell nav>a:not([aria-current])','.nav-more>summary','.view-as','#prefs .btn.accent'])
-      assert.ok(await contrast(selector)>=4.5,selector+' '+note+' '+await contrast(selector));
-  };
-  await office.evaluate(()=>document.head.insertAdjacentHTML('beforeend','<style>*{transition:none!important}</style>'));
-  await check('light');
-  await office.evaluate(()=>Pools.commit('Pale color',s=>{s.settings.accent='#ffe08a'}));
-  await check('pale');
-  await toggle(office).click();
-  await check('dark');
-  await office.setViewportSize({width:390,height:844});
-  await check('dark phone');
-  await toggle(office).click();
-  await check('light phone');
 });

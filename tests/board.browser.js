@@ -16,12 +16,11 @@ async function workspace(t,{emptyBoard=false}={}) {
   t.after(()=>assert.deepEqual(errors,[]));
   const p=await context.newPage();
   const url='http://127.0.0.1:'+server.address().port+'/patriot-pools/';
-  await p.goto(url+'#/tv');
+  await p.goto(url);
   if(emptyBoard)await p.evaluate(()=>Pools.commit('Clear active jobs',s=>{s.board.jobIds=[]},{quiet:true}));
   const click=selector=>p.locator(selector).first().click();
   return {context,p,click,url};
 }
-const more=async(p,key)=>{await p.locator('.nav-more summary').click();await p.locator('nav [data-go='+key+']').click()};
 const labels=p=>p.locator('article h2').allTextContents();
 const order=p=>p.locator('.active-job .board-link').allTextContents();
 
@@ -42,38 +41,39 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   await tv.getByText('No active projects on display').waitFor();
   await p.bringToFront();
   const row=p.locator('.available-job:visible');
-  await row.filter({hasText:'Maple Fern'}).dragTo(p.locator('.board-empty'));
+  await p.locator('#job-search').fill('maple');
+  assert.equal(await p.locator('.available-job:visible').count(),1);
+  await row.dragTo(p.locator('.board-empty'));
   await tv.getByText(maple,{exact:true}).waitFor({timeout:2000});
-  await tv.getByText('Crew being scheduled').waitFor();
+  assert.match(await p.locator('.active-job').innerText(),/10 of 16/);
   assert.match(await tv.locator('article').innerText(),/54%/);
-  await click('nav [data-go=jobs]');
-  const job=p.locator('.job-row').filter({hasText:'Maple Fern'}),assign=job.locator('.job-crew');
-  assert.match(await job.innerText(),/63%/);
-  await assign.click();
+  await click('[data-board=assign]');
   for(const person of [lead,owner])await p.getByLabel(person.name,{exact:true}).check();
+  await p.selectOption('select[name=lead]',lead.id);
+  await p.selectOption('select[name=owner]',owner.id);
   await click('[form=off-form]');
-  const members=()=>tv.locator('.member>span').allTextContents();
-  await tv.getByText('Jordan L.',{exact:true}).waitFor({timeout:2000});
-  assert.deepEqual(await members(),['Jordan L.','Marcus H.']);
-  await assign.click();
-  await p.getByLabel(owner.name+' leads',{exact:true}).check();
+  await tv.getByText(lead.alias,{exact:true}).waitFor({timeout:2000});
+  await click('[data-board=assign]');
+  await p.selectOption('select[name=lead]',owner.id);
   await click('[form=off-form]');
-  await tv.waitForFunction(()=>document.querySelector('.member>span').textContent==='Marcus H.');
+  await tv.getByText(owner.alias,{exact:true}).waitFor({timeout:2000});
   assert.deepEqual(await p.evaluate(()=>{
     const j=Pools.state.jobs[0];
     return [j.memberIds.length,j.leadId===Pools.state.people[1].id,Pools.progress(j).next.ownerId===j.leadId];
   }),[2,true,true]);
-  assert.match(await assign.getAttribute('aria-label'),/Marcus Hill \(lead\).*Jordan Lee/);
-  await click('nav [data-go=tv]');
+  await p.locator('#job-search').clear();
   await p.locator('[data-board=add]').first().press('Enter');
   const cards=p.locator('.active-job');
-  await cards.last().locator('.grip').dragTo(cards.first(),{targetPosition:{x:20,y:6}});
+  await cards.last().locator('.grip').dragTo(cards.first(),{targetPosition:{x:20,y:45}});
   const desired=['482 Bramblewood Court','740 Maple Fern Way'];
   assert.deepEqual(await order(p),desired);
+  await cards.first().locator('.card-menu summary').press('Enter');
   await p.locator('[data-board=down]').first().press('Enter');
   assert.deepEqual(await order(p),desired.slice().reverse());
+  await cards.last().locator('.card-menu summary').press('Enter');
   await p.locator('[data-board=up]').last().press('Enter');
-  await click('[data-board=remove]');
+  await p.locator('.card-menu summary').first().click();
+  await click('.card-menu[open] [data-board=remove]');
   assert.equal(await cards.count(),1);
   assert.equal(await p.locator('.available-job').count(),6);
   await click('#toast button');
@@ -81,11 +81,15 @@ test('Drag, assign, prioritize and undo on the laptop while the lobby shows only
   await tv.reload();
   assert.deepEqual(await order(p),desired);
   assert.deepEqual(await labels(tv),[bramble,maple]);
+  const assigned=await cards.last().locator('[data-board=assign]').getAttribute('aria-label');
+  assert.ok(assigned.includes(lead.name)&&assigned.includes(owner.name+' (lead)'));
+  await click('[data-board=preview]');
   await p.frameLocator('.lobby-frame').getByText(bramble,{exact:true}).waitFor();
+  await click('[data-close]');
   await click('nav [data-go=log]');
   const snapshot=await p.evaluate(()=>JSON.parse(localStorage.getItem('pp.lobby.1')));
   assert.deepEqual(Object.keys(snapshot).sort(),['at','cards','theme','version']);
-  for(const card of snapshot.cards) assert.deepEqual(Object.keys(card).sort(),['crew','current','done','extra','label','last','phase','progress','scene','status','team','total']);
+  for(const card of snapshot.cards) assert.deepEqual(Object.keys(card).sort(),['crew','current','done','label','last','phase','progress','scene','status','total']);
   assert.equal(await tv.evaluate(()=>typeof globalThis.Pools),'undefined');
   assert.equal(await tv.locator('button,a,form,input,main img').count(),0);
   const logo=tv.locator('img');
@@ -113,9 +117,8 @@ test('The lobby rejects private labels and updates after a crew member completes
   assert.match(await p.locator('#toast').textContent(),/Another project uses this label/);
   await p.fill('[name=project]','Blue Lagoon');
   await click('[form=labels]');
-  await click('nav [data-go=jobs]');
-  await click('.job-crew');
-  await p.locator('[name=members]').first().check();
+  await click('[data-board=owner]');
+  await p.selectOption('select[name=owner]',{index:1});
   await click('[form=off-form]');
   const snapshot=await p.evaluate(()=>{
     const j=Pools.state.jobs[0],t=Pools.progress(j).next;
@@ -147,7 +150,7 @@ test('Seven projects rotate, recover after a stale connection and disappear from
   await tv.getByText('Page 2 of 2').waitFor();
   assert.deepEqual(await labels(tv),projects.slice(4));
   await p.evaluate(()=>Pools.commit('Archive',s=>{s.jobs.find(j=>j.id===s.board.jobIds[6]).archived=true}));
-  await tv.waitForFunction(()=>document.querySelectorAll('article').length===6&&!document.querySelector('.dots'));
+  await tv.getByText('Page 1 of 1').waitFor();
   assert.deepEqual(await labels(tv),projects.slice(0,6));
   await tv.clock.fastForward(61000);
   await tv.locator('footer .paused').waitFor();
@@ -164,7 +167,7 @@ test('Seven projects rotate, recover after a stale connection and disappear from
 test('Quota failure and a second editor cannot replace the saved board or publish a rejected change',async t=>{
   const {context,p,click,url}=await workspace(t,{emptyBoard:true});
   const second=await context.newPage();
-  await second.goto(url+'#/tv');
+  await second.goto(url);
   await second.locator('[data-session=take]').waitFor();
   await second.locator('[data-board=add]').first().click();
   assert.match(await second.locator('#toast').innerText(),/read-only/);
@@ -183,7 +186,8 @@ test('Quota failure and a second editor cannot replace the saved board or publis
   await p.locator('[data-session=take]').waitFor();
   await second.locator('[data-board=add]').first().click();
   await p.locator('.active-job').waitFor();
-  await click('[data-board=remove]');
+  await p.locator('.card-menu summary').first().click();
+  await click('.card-menu[open] [data-board=remove]');
   assert.match(await p.locator('#toast').innerText(),/read-only/);
   assert.equal(await second.locator('.active-job').count(),1);
 });
@@ -194,7 +198,7 @@ test('A suspended editor keeps an open draft, then reloads the winning change be
   await click('[data-board=labels]');
   await p.fill('#labels [name=project]','Draft on the first laptop');
   const second=await context.newPage();
-  await second.goto(url+'#/tv');
+  await second.goto(url);
   await second.locator('[data-session=take]').click();
   await second.locator('[data-board=labels]').click();
   await second.fill('#labels [name=project]','Ocean Blue');
@@ -210,113 +214,28 @@ test('A suspended editor keeps an open draft, then reloads the winning change be
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(Pools.displayKey)).cards[0].label),'Ocean Blue');
 });
 
-test('Needs attention opens the precise submission and Back keeps the filter and search',async t=>{
+test('Dashboard review opens the precise submission and Back retains the board and current filter',async t=>{
   const {p,click}=await workspace(t);
+  const initialOrder=await order(p);
   const {target,address}=await p.evaluate(()=>{
     const {id:jobId,address}=Pools.state.jobs.find(j=>!j.archived&&!Pools.state.board.jobIds.includes(j.id));
     const id=Pools.uid();
     Pools.commit('Private sample',s=>s.updates.push({jobId,id,at:Date.now(),by:'Crew',text:'Review me',photos:[]}));
     return {target:id,address};
   });
-  await click('nav [data-go=jobs]');
-  assert.equal(await p.locator('.job-row').count(),7);
-  await click('[data-go="jobs/attention"]');
-  await p.fill('#jobSearch',address);
-  assert.equal(await p.locator('.job-row:visible').count(),1);
-  await p.locator('.job-alerts a.btn[href$="/upd/'+target+'"]').click();
+  await p.fill('#job-search',address);
+  await click('.alert-link');
+  await click('[data-board=filter][data-id=updates]');
+  await p.locator('#attention a.btn[href$="/upd/'+target+'"]').click();
   assert.ok(p.url().endsWith('/upd/'+target));
   await click('button[data-back]');
-  await p.locator('.order-switch .selected').filter({hasText:'Needs attention'}).waitFor();
-  assert.equal(await p.locator('#jobSearch').inputValue(),address);
-  assert.equal(await p.locator('.job-row:visible').count(),1);
-});
-
-test('The Jobs home finishes a step, resumes a blocked one and switches a job on the TV',async t=>{
-  const {p,click}=await workspace(t);
-  await p.evaluate(()=>Pools.go('dash'));
-  const row=name=>p.locator('.job-row').filter({hasText:name});
-  await row('Larkspur').getByRole('button',{name:'Mark done'}).click();
-  assert.match(await row('Larkspur').innerText(),/50%/);
-  await click('#toast button');
-  assert.match(await row('Larkspur').innerText(),/Backfill trenches[\s\S]*40%/);
-  assert.match(await row('Quillan').innerText(),/Blocked[\s\S]*County moved the inspection/);
-  p.once('dialog',d=>{assert.match(d.message(),/County moved/);d.accept()});
-  await row('Quillan').getByRole('button',{name:'Resume'}).click();
-  assert.match(await row('Quillan').innerText(),/In progress/);
-  const toggle=row('Heron Point').locator('.tv-toggle');
-  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
-  await toggle.click();
-  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
-  assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('pp.lobby.1')).cards.some(c=>c.label==='Spillway Repair')));
-});
-
-test('Crew names can be hidden from the TV and a crew label replaces them for one job',async t=>{
-  const {p,click}=await workspace(t);
-  const card=()=>p.evaluate(()=>{const c=JSON.parse(localStorage.getItem('pp.lobby.1')).cards[0];return [c.team,c.crew]});
-  assert.deepEqual(await card(),[['Jordan L.','Marcus H.'],'Crew A']);
-  await p.locator('#lobbyNames').uncheck();
-  assert.deepEqual(await card(),[[],'Crew A']);
-  await p.reload();
-  assert.equal(await p.locator('#lobbyNames').isChecked(),false);
-  await p.locator('#lobbyNames').check();
-  await click('[data-board=labels]');
-  await p.fill('#labels [name=crew]','Tile crew');
-  await click('[form=labels]');
-  assert.deepEqual(await card(),[[],'Tile crew']);
-});
-
-// Browsers under test have no TV to cast to, so both ends of the connection are simulated.
-test('Casting sends only the lobby board, follows changes, reconnects after a reload and stops',async t=>{
-  const {p,context,click,url}=await workspace(t);
-  await p.addInitScript(()=>{
-    window.sent=[];window.started=[];
-    class Connection{
-      constructor(id){this.id=id;this.state='connected'}
-      send(text){sent.push(text)}
-      terminate(){this.state='terminated';this.onterminate({type:'terminate'})}
-    }
-    window.PresentationRequest=class{
-      constructor(urls){this.urls=urls}
-      async start(){
-        if(window.noTv)throw new DOMException('none','NotFoundError');
-        started.push(this.urls);return new Connection('tv-1');
-      }
-      async reconnect(id){return new Connection(id)}
-    };
-  });
-  await p.reload();
-  await p.evaluate(()=>{window.noTv=true});
-  await click('[data-board=cast]');
-  await p.getByText(/No TV found/).waitFor();
-  await p.evaluate(()=>{window.noTv=false});
-  await click('[data-board=cast]');
-  await p.getByRole('button',{name:'Stop casting'}).waitFor();
-  assert.deepEqual(await p.evaluate(()=>started),[[url+'lobby.html']]);
-  await p.locator('[data-board=remove]').first().click();
-  const board=await p.evaluate(()=>sent.at(-1));
-  assert.equal(JSON.parse(board).cards.length,3);
-  assert.doesNotMatch(board,/Fairmont|Okafor|Larkspur|Quillan|Bramblewood|Marcus Hill/);
-  await p.reload();
-  await p.getByRole('button',{name:'Stop casting'}).waitFor();
-  await p.waitForFunction(()=>sent.length>0);
-  await click('[data-board=cast]');
-  await p.getByRole('button',{name:'Cast to TV'}).waitFor();
-
-  // The cast page has its own empty profile and learns everything from the connection.
-  const remote=await context.browser().newContext({viewport:{width:1280,height:720}});
-  t.after(()=>remote.close());
-  const tv=await remote.newPage();
-  await tv.addInitScript(()=>{
-    window.connection={state:'connected',send(text){this.asked=text}};
-    Object.defineProperty(navigator,'presentation',{value:{receiver:{connectionList:Promise.resolve({connections:[connection]})}}});
-  });
-  await tv.goto(url+'lobby.html');
-  await tv.getByText('Waiting for the project board').waitFor();
-  assert.equal(await tv.evaluate(()=>connection.asked),'ready');
-  await tv.evaluate(data=>connection.onmessage({data}),board);
-  assert.deepEqual(await labels(tv),['Lap Pool','Hillside Pool','Terrace Pool']);
-  await tv.evaluate(()=>connection.onmessage({data:'{"version":99}'}));
-  assert.equal((await labels(tv)).length,3);
+  await p.locator('#attention').waitFor();
+  assert.ok(await p.locator('[data-id=updates].chosen').isVisible());
+  await click('.attention-page a[href="#/dash"]');
+  await p.locator('#job-search').waitFor();
+  assert.deepEqual(await order(p),initialOrder);
+  assert.equal(await p.locator('#job-search').inputValue(),address);
+  assert.equal(await p.locator('.available-job:visible').count(),1);
 });
 
 test('Older tabs recognize the version marker and reload after the user chooses to update',async t=>{
@@ -337,7 +256,7 @@ test('Older tabs recognize the version marker and reload after the user chooses 
 test('Mobile contact creation and explicit merge keep jobs distinct and preserve their records',async t=>{
   const {p,click}=await workspace(t);
   await p.setViewportSize({width:390,height:844});
-  await more(p,'cust');
+  await click('nav [data-go=cust]');
   await click('[data-office=contact]');
   await p.fill('#off-form [name=client]','Sample contact');
   await click('[form=off-form]');
@@ -366,7 +285,8 @@ test('Lobby activity and step counts follow public progress without copying job 
   assert.match(await first.innerText(),/Material delivery/);
   assert.match(await first.innerText(),/7 of 13 steps/);
   assert.equal(await tv.locator('.scene svg').count(),4);
-  assert.equal(await tv.locator('.metric').innerText().then(s=>s.replace(/\s+/g,' ')),'4 Active jobs');
+  const counts=await p.evaluate(()=>Pools.state.board.jobIds.reduce((a,id)=>a+Pools.progress(Pools.job(id),true).done,0));
+  assert.equal(await tv.locator('.metric b').last().innerText(),String(counts));
   assert.match(await tv.locator('article').nth(2).innerText(),/Awaiting\s+Inspection/);
   await p.evaluate(()=>Pools.commit('Customize public step',s=>{
     const j=s.jobs[0],t=Pools.progress(j,true,s).next;
@@ -404,22 +324,18 @@ test('Lobby cards fit at TV sizes with one to six long labels and older snapshot
   await tv.goto(url+'lobby.html');
   for(const [width,height] of [[1280,720],[1920,1080],[1366,640]]){
     await tv.setViewportSize({width,height});
-    for(const named of [true,false])for(let n=1;n<=6;n++){
-      await p.evaluate(([n,named])=>Pools.commit('Layout sample',s=>{
-        for(const person of s.people)Object.assign(person,{name:'W'.repeat(30),type:'crew'});
+    for(let n=1;n<=6;n++){
+      await p.evaluate(n=>Pools.commit('Layout sample',s=>{
         s.board.jobIds=s.jobs.filter(j=>!j.archived).slice(0,n).map((j,i)=>{
           j.displayLabel='W'.repeat(31)+i;
-          j.crewAlias=named?'':'W'.repeat(26);
-          j.memberIds=s.people.map(p=>p.id);
+          j.crewAlias='W'.repeat(26);
           return j.id;
         });
-      },{quiet:true}),[n,named]);
-      await tv.waitForFunction(([n,named])=>document.querySelectorAll('article').length===n&&document.querySelectorAll('.team').length===(named?n:0),[n,named]);
+      },{quiet:true}),n);
+      await tv.waitForFunction(n=>document.querySelectorAll('article').length===n,n);
       assert.ok(await tv.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&
         document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('article')].every(card=>
-          card.querySelector('.bottom').getBoundingClientRect().bottom<=card.getBoundingClientRect().bottom+1&&
-          card.querySelector('.crew').getBoundingClientRect().right<=card.getBoundingClientRect().right&&
-          card.querySelector('.activity').lastElementChild.getBoundingClientRect().bottom<=card.querySelector('.crew').getBoundingClientRect().top+1)),[width,height,n,named].join(' '));
+          card.querySelector('.bottom').getBoundingClientRect().bottom<=card.getBoundingClientRect().bottom+1)));
     }
   }
   await p.evaluate(()=>localStorage.setItem('pp.lobby.1',JSON.stringify({version:1,at:Date.now(),cards:[

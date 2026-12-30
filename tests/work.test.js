@@ -8,7 +8,6 @@ require('../app/features/work');
 require('../app/features/schedule');
 require('../app/features/materials');
 require('../app/features/crew');
-require('../app/features/jobs');
 const P = globalThis.Pools, W = P.work;
 function setup() {
   Object.assign(P,{state:P.resetData(),role:'admin',actor:'',route:['jobs']});
@@ -23,7 +22,7 @@ test('One hundred summaries have no hidden task controls and a job without steps
   }
   s.jobs.at(-1).tasks = [];
   const html = P.jobsPage();
-  assert.equal((html.match(/<article class="job-row"/g)||[]).length,100);
+  assert.equal((html.match(/wk-job-link/g)||[]).length,100);
   assert.ok(!html.includes('data-work-step'));
   assert.match(html,/No steps yet/);
 });

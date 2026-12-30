@@ -30,8 +30,9 @@ h1,h2,p{margin:0}
 .lobby-header .wordmark{color:white;font-size:2.05vw}
 .lobby-header .brand-logo{background:white;border-radius:50%}
 .lobby-header .brand-name small::after,.lobby-header .brand-name small::before{background:#f75464}
-#totals{gap:2vw;flex:1}
+#totals{gap:2vw}
 .metric{gap:.8vw}
+.metric+.metric{padding-left:2vw;border-left:1px solid #ffffff4a}
 .metric b,#display-time{font-size:2.45vw;letter-spacing:-.035em;font-weight:650;line-height:1.06}
 .metric b{color:#72eeef}
 .metric span{font-size:1.34vw;color:#ebf5ff;white-space:nowrap}
@@ -64,13 +65,7 @@ h2.long{font-size:1.35em}
 .event.waiting span{color:var(--hold)}
 .event svg,.crew svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .bottom{padding-top:.8em;border-top:1px solid color-mix(in srgb,var(--label) 22%,transparent);gap:1.1em}
-.crew{gap:.45em;font-weight:650;overflow:hidden;padding-bottom:.75em;white-space:nowrap}
-.crew>span{overflow:hidden;text-overflow:ellipsis}
-.team{gap:.35em 1.1em}
-.member{display:flex;align-items:center;gap:.42em;min-width:0}
-.member:last-child:not(:has(i)){color:var(--label);flex:none}
-.member span{overflow:hidden;text-overflow:ellipsis}
-.member i{display:grid;place-items:center;flex:none;width:1.95em;height:1.95em;border-radius:50%;font-style:normal;font-size:.74em;font-weight:700;background:var(--next-bg);color:var(--phase)}
+.crew{gap:.4em;font-weight:650;max-width:31%;overflow-wrap:anywhere}
 .crew svg{width:1.18em;height:1.18em;color:var(--phase);stroke-width:1.85}
 .progress{flex:1;gap:.85em}
 .progress span{font-size:.95em;color:var(--label);white-space:nowrap}
@@ -94,6 +89,7 @@ footer{color:#d8e9f8;font-size:.94em;padding:0 .4vw}
  section:is([data-count="2"],[data-count="3"]) .activity{align-content:center}
  section[data-count="3"] article{font-size:1em}
  section:is([data-count="3"],[data-count="5"],[data-count="6"]) .bottom{flex-wrap:wrap;gap:.35em}
+ section:is([data-count="3"],[data-count="5"],[data-count="6"]) .crew{max-width:100%}
  section:is([data-count="3"],[data-count="5"],[data-count="6"]) .progress{flex-basis:100%}
  section:is([data-count="5"],[data-count="6"]) article{font-size:.88em;padding:1.17vw 1.35vw}
  section:is([data-count="5"],[data-count="6"]) h2{font-size:1.55em}
@@ -118,8 +114,10 @@ footer{color:#d8e9f8;font-size:.94em;padding:0 .4vw}
  section[data-count="5"]{grid-template-columns:repeat(6,minmax(0,1fr))}
  section[data-count="5"] article{grid-column:span 2}
  section[data-count="5"] article:nth-child(4){grid-column:2/span 2}
+ .crew.long{font-size:.86em;max-width:43%}
  section:is([data-count="1"],[data-count="4"]) article:has(.long){padding-block:1vw}
  section:is([data-count="1"],[data-count="4"]) h2.long{font-size:1.13em}
+ section:is([data-count="5"],[data-count="6"]) .crew.long{max-width:100%}
  section:is([data-count="5"],[data-count="6"]) .activity{width:100%}
 }
 @media(min-aspect-ratio:1.88/1){
@@ -132,8 +130,4 @@ footer{color:#d8e9f8;font-size:.94em;padding:0 .4vw}
 @media(prefers-reduced-motion:no-preference){
  .glints{animation:shimmer 5s ease-in-out infinite alternate}
  @keyframes shimmer{from{opacity:.44}to{opacity:1}}
-}
-/* Three names side by side need the room their initials would take. */
-@media(min-aspect-ratio:6/5){
- section:is([data-count="3"],[data-count="5"],[data-count="6"]) .team:has(.member:nth-child(3)) i{display:none}
 }

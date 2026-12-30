@@ -204,8 +204,8 @@
       body=hi+'our crew is on the way to '+j.address+'.';
     } else if(name==='remind') {
       C.require(visit,'There is no upcoming customer visit.');
-      subject='Visit reminder';
-      body=hi+'our next visit is '+C.visitLabel(visit)+'. Please reply if this time no longer works for you.';
+      subject='Appointment reminder';
+      body=hi+'your next appointment is '+C.visitLabel(visit)+'. Please reply if this time no longer works for you.';
     } else {
       const q=C.visibleQuotes(s,j).find(x=>x.status==='sent'&&name==='quote/'+x.id&&!x.reviewLink);
       C.require(q,'Choose a sent quote for this project.');
@@ -242,7 +242,7 @@
     const sms=mode==='sms', to=o?.sentAt?o.to:sms?j.phone:j.email;
     const ready=sms?!!to:C.validEmail(to);
     const options=[['progress','Progress update'],['onway','On my way']];
-    if(P.publicSchedule(j).length) options.push(['remind','Visit reminder']);
+    if(P.publicSchedule(j).length) options.push(['remind','Appointment reminder']);
     for(const q of C.visibleQuotes(P.state,j).filter(q=>q.status==='sent'&&!q.reviewLink))
       options.push(['quote/'+q.id,'Quote ready · '+q.title+' · revision '+q.version]);
     const record=o?.sentAt ? o : C.outgoing(P.state,sms?'sms':'email',C.summary(P.state,j,o?.milestoneId));

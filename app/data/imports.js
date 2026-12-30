@@ -97,7 +97,7 @@
         const jobs = next.jobs.filter(j => norm(j.address) === norm(address));
         if (jobs.length > 1) return skipped('Multiple jobs at this address');
         job = jobs[0];
-        if (job?.archived) return skipped('Closed job');
+        if (job?.archived) return skipped('Archived job');
       }
       if (!job && matches.length > 1) return skipped('Multiple matching contacts');
       let contact = job ? next.contacts.find(c => c.id === job.customerId) : matches[0];
@@ -178,7 +178,7 @@
       case 'messages': return [['Date','Address','Channel','Direction','Subject','Message'],
         ...[...s.log,...s.dms].sort((a,b) => a.at-b.at).map(m => [new Date(m.at).toISOString(),address(m),m.crew?'Crew':m.kind||'App',m.from==='client'?'Received':'Sent',m.subject,m.body || m.text])];
       case 'history': return [['Address','Date','Actor','Action','Detail'], ...s.jobs.flatMap(j => j.history.map(h => [j.address,day(h.at),h.actor,h.label,h.detail]))];
-      case 'visits': return [['Address','Visit','Date','Time','Crew','Type','Private'], ...s.appts.map(a => [address(a),a.title,a.date,a.time,worker(a.crewId),a.type,yesNo(a.internal)])];
+      case 'visits': return [['Address','Appointment','Date','Time','Crew','Type','Private'], ...s.appts.map(a => [address(a),a.title,a.date,a.time,worker(a.crewId),a.type,yesNo(a.internal)])];
       default: throw Error('Choose an export.');
     }
   }
@@ -205,10 +205,10 @@
         ambiguous.map(person => e(person.name)).join(', ') + '</p>' : ''}
       <p class="sub">Paste rows from a spreadsheet or choose a CSV. Review the changes before saving.</p>
       <div class="row">${action('customers','Import customers')}${action('jobs','Import jobs and steps')}</div>
-      <div class="row field-row"><label class="field grow">Spreadsheet
+      <div class="row"><label class="field grow">Spreadsheet
         <select id="dt-export"><option value="customers">Customers</option><option value="jobs">Jobs</option>
         <option value="steps">Steps</option><option value="materials">Materials</option><option value="quotes">Quotes</option>
-        <option value="visits">Visits</option><option value="messages">Messages</option><option value="history">History</option></select></label>
+        <option value="visits">Appointments</option><option value="messages">Messages</option><option value="history">History</option></select></label>
         ${action('csv','Download CSV')}</div>
       </section><section class="panel stack"><h2>Backups</h2>
       <p class="sub">Records and files live in this browser. Save a full backup before changing computers, clearing site data or switching to another web address. Backups contain private information.</p>

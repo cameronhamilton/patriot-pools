@@ -10,6 +10,7 @@
     materials:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7 5l9 5',
     warn:'M12 3 2 21h20L12 3ZM12 9v5M12 17v.1',
     moon:'M20.7 13.6A9 9 0 0 1 10.4 3.3a9 9 0 1 0 10.3 10.3ZM17 3v5M14.5 5.5h5M21 9v2M20 10h2',
+    dash:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     jobs:'M3 7h18v13H3zM9 7V4h6v3M3 12h18M10 12v2h4v-2',
     cust:'M14 19v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M11.5 7A3.5 3.5 0 114.5 7a3.5 3.5 0 017 0M16 4a3 3 0 010 6M17 13q5 0 5 6',
     cal:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h3M14 14h2M8 17h2',
@@ -113,22 +114,15 @@
       toggle.setAttribute('aria-checked',String(P.state.settings.theme==='dark'));
       toggle.disabled=!!P.readOnly;
     }
-    const own=/^#[\da-f]{6}$/i.test(color)?color:P.defaults.accent, root=document.documentElement.style;
-    // Main buttons use the company color, so a pale one needs dark text.
-    const [r,g,b]=[1,3,5].map(i=>parseInt(own.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
-    root.setProperty('--company-color',own);
-    root.setProperty('--on-brand',.2126*r+.7152*g+.0722*b>.19?'#10192d':'#fff');
+    document.documentElement.style.setProperty('--company-color',/^#[\da-f]{6}$/i.test(color)?color:P.defaults.accent);
     const patriot=/^Patriot Pools( & Spas)?$/i.test(company);
     document.title=patriot?'Patriot Pools & Spas':company;
     const nav=P.views[P.role], badges=P.badges?.()||{};
     const current=P.route[0];
-    const item=([key,title])=>`<a data-go="${key}" href="#/${key}" ${current===key?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`;
-    const links=Object.entries(nav), more=P.role==='admin'?links.filter(([key])=>!P.primary.includes(key)):[];
-    const menu=more.length?`<details class="nav-more ${more.some(([key])=>key===current)?'on':''}"><summary>${icon('menu')}<span>More</span></summary><div>${more.map(item).join('')}</div></details>`:'';
     const brand=`<a class="wordmark" data-go="${Object.keys(nav)[0]}" href="#/${Object.keys(nav)[0]}">${patriot?mark:'<span class="custom-name">'+e(company)+'</span>'}</a>`;
     const switcher=P.portal!==null?'':P.preview?'<button class="btn ghost sm" data-session="return">Return to office</button>':
       `<button class="view-as" data-session="switch"><span class="user-dot">${e(P.actorName().slice(0,1))}</span><span>${e(P.actorName())}</span>${icon('down')}</button>`;
-    chrome.innerHTML=brand+`<nav aria-label="Main navigation">${links.filter(x=>!more.includes(x)).map(item).join('')}${menu}</nav>${switcher}`;
+    chrome.innerHTML=brand+`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>`<a data-go="${key}" href="#/${key}" ${current===key?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`).join('')}</nav>${switcher}`;
     const notice=document.getElementById('notice');
     notice.innerHTML=P.preview?'Preview only · No decisions or read receipts will be saved.':P.readOnly?'This tab is read-only. <button data-session="take">Edit in this tab</button>':'';
   }
@@ -143,7 +137,7 @@
       page.innerHTML='<section class="panel empty"><h1>Project unavailable</h1><p>This demo link only works in the browser holding the project. Contact the office for help.</p></section>';
       return;
     }
-    const pages={tv:P.tvPage,materials:()=>P.operations([]),jobs:P.jobsPage,cust:P.customersPage,cal:P.calendarPage,log:P.inboxPage,settings:P.settingsPage,today:P.todayPage};
+    const pages={dash:P.dashboard,materials:()=>P.operations([]),jobs:P.jobsPage,cust:P.customersPage,cal:P.calendarPage,log:P.inboxPage,settings:P.settingsPage,today:P.todayPage};
     page.innerHTML=P.role==='customer'?P.portalPage(P.job(P.actor)):pages[key]();
     header();
     P.hydrate(page);
@@ -233,8 +227,6 @@
   }
   Object.assign(P,{toast,dismissToast,modal,close,commit,replaceData,render,header,icon,checkUpdate});
   document.addEventListener('click',ev=>{
-    const menu=document.querySelector('.nav-more[open]');
-    if(menu&&!menu.querySelector('summary').contains(ev.target))menu.open=false;
     const action=ev.target.closest('[data-session]')?.dataset.session;
     if(action==='switch')P.chooseView();
     if(action==='take')takeOver();

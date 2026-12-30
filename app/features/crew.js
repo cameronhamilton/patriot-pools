@@ -92,7 +92,7 @@
     return `<div class="work wk-stack">
       <div class="wk-split"><div><h1>Today</h1>${muted([P.actorName(),date(today)].join(' · '))}</div>
         <div class="wk-line">${P.state.settings.phone ? `<a href="tel:${e(P.state.settings.phone.replace(/[^\d+]/g,''))}" class="btn ghost">Call office</a>` : ''}
-          ${btn('+ Add visit','newVisit',today,'accent')}</div></div>
+          ${btn('+ Add appointment','newVisit',today,'accent')}</div></div>
       <div class="wk-field-layout">
         <div class="wk-stack">
           <h2>Today's stops · ${todayRows.length}</h2>
@@ -120,7 +120,7 @@
     const mine=P.state.updates.filter(u=>u.jobId===j.id&&u.authorId===P.actor).sort((a,b)=>b.at-a.at);
     return '<section class="wk-section">'+(mine.map(u=>'<div class="wk-row wk-stack wk-compact">'+
       badge(u.sentAt?'Published by office':'Pending review',u.sentAt?'good':'warn')+
-      muted([date(u.at),j.tasks.find(t=>t.id===u.taskId)?.title,u.photos.length+(u.photos.length===1?' photo':' photos')].filter(Boolean).join(' · '))+
+      muted([date(u.at),j.tasks.find(t=>t.id===u.taskId)?.title,u.photos.length+' photos'].filter(Boolean).join(' · '))+
       e(u.text)+'</div>').join('')||empty('No updates submitted by you yet.'))+'</section>';
   };
   Object.assign(W,{siteHints,notesPanel});

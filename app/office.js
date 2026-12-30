@@ -24,7 +24,7 @@
   }
   function editPerson(id='',callback){
     const x=P.person(id)||{};
-    form(id?'Edit crew member':'Add to roster',`${input('Name','name',x.name,'text','required maxlength="80"')}<label class="field">Type<select name="type">${[['person','Individual'],['crew','Crew'],['subcontractor','Subcontractor']].map(([k,n])=>opt(k,n,x.type)).join('')}</select></label>${input('Lobby TV label','alias',x.alias||'Crew '+(P.state.people.length+1),'text','maxlength="26" required')}<p class="sub">Shown on the lobby TV when crew names are turned off. Use something generic such as Crew A.</p>`,'Save',v=>{
+    form(id?'Edit crew member':'Add to roster',`${input('Name','name',x.name,'text','required maxlength="80"')}<label class="field">Type<select name="type">${[['person','Individual'],['crew','Crew'],['subcontractor','Subcontractor']].map(([k,n])=>opt(k,n,x.type)).join('')}</select></label>${input('Anonymous lobby alias','alias',x.alias||'Crew '+(P.state.people.length+1),'text','maxlength="26" required')}<p class="sub">Use a generic label such as Crew A. This alias can appear on the lobby screen.</p>`,'Save',v=>{
       const name=v.name.trim(), alias=v.alias.trim();
       if(!name||!P.lobbyLabelAllowed(alias)||alias.toLowerCase()===name.toLowerCase())return P.toast('Use a separate public alias without names or contact information.');
       if(P.state.people.some(p=>p.id!==id && p.name.toLowerCase()===name.toLowerCase()))return P.toast('That name is already in the roster.');
@@ -36,69 +36,41 @@
       },{close:true}))callback?.(nextId);
     });
   }
-  // Tick people to add them. The first one ticked leads until another lead is chosen.
-  function crewPicker(ids=[],lead=''){
-    return `<fieldset class="crew-picker"><legend>Crew</legend>${P.state.people.map(p=>`<div>
-      <label><input type="checkbox" name="members" value="${e(p.id)}" ${ids.includes(p.id)?'checked':''}> ${e(p.name)}</label>
-      <label class="lead-pick"><input type="radio" name="lead" value="${e(p.id)}" aria-label="${e(p.name)} leads" ${p.id===lead?'checked':''}> Lead</label></div>`).join('')}</fieldset>`;
-  }
-  function wireCrew(form){
-    const members=[...form.querySelectorAll('[name=members]')],leads=[...form.querySelectorAll('[name=lead]')];
-    const sync=()=>{
-      leads.forEach((r,i)=>{r.parentElement.hidden=!members[i].checked;if(!members[i].checked)r.checked=false});
-      if(!leads.some(r=>r.checked)){const i=members.findIndex(m=>m.checked);if(i>=0)leads[i].checked=true}
-    };
-    members.forEach(m=>m.addEventListener('change',sync));
-    sync();
-  }
-  const readCrew=form=>{const data=new FormData(form);return {ids:data.getAll('members'),lead:data.get('lead')||''}};
-  // The lead has every open step not given to someone else, so a new lead takes over the old lead's steps.
-  // Steps held by someone leaving the job go to the lead too. Visits that followed a step's owner still do.
-  function setCrew(s,job,{ids,lead}){
-    const removed=[job.leadId,...job.memberIds].filter(id=>id&&!ids.includes(id)), name=s.people.find(p=>p.id===lead)?.name||'';
-    const moves=id=>!id||removed.includes(id)||lead!==job.leadId&&id===job.leadId, visits=s.appts.filter(a=>a.jobId===job.id&&!a.outcome);
-    for(const t of job.tasks)if(t.status!=='done'&&moves(t.ownerId)){
-      for(const a of visits)if(a.taskId===t.id&&a.crewId&&a.crewId===t.ownerId)a.crewId=lead;
-      t.ownerId=lead;t.who=name;
-    }
-    for(const a of visits)if(removed.includes(a.crewId))a.crewId=lead;
-    job.memberIds=ids;job.leadId=lead;
-  }
   function assign(id,taskId='',initial){
     const j=P.job(id);
     if(!j||j.archived||P.role!=='admin')return;
-    const task=taskId&&j.tasks.find(t=>t.id===taskId);
-    const place=`<div><h3>${e(j.address)}</h3><p class="sub">${e(task?task.title:j.client)}</p></div>`;
-    const add='<button type="button" id="addCrew" class="office-back">+ Add a person or crew</button>';
-    let f;
-    if(task)f=form('Assign step',`${place}<label class="field">Assigned to<select name="owner">${opt('','Unassigned',initial?.owner??task.ownerId)}${P.state.people.map(p=>opt(p.id,p.name,initial?.owner??task.ownerId)).join('')}</select></label>
-      ${add}<p class="sub">Visits for this step follow its owner.</p>`,'Save',v=>P.commit('Step assigned',s=>{
-        const t=s.jobs.find(x=>x.id===id).tasks.find(t=>t.id===task.id);
-        for(const a of s.appts)if(a.jobId===id&&a.taskId===t.id&&!a.outcome&&(!a.crewId||a.crewId===t.ownerId))a.crewId=v.owner;
-        t.ownerId=v.owner;t.who=s.people.find(x=>x.id===v.owner)?.name||'';
-      },{jobId:id,close:true,undo:true,detail:task.title}));
-    else{
-      f=form('Assign crew',`${place}${crewPicker(initial?.ids||[...new Set([j.leadId,...j.memberIds].filter(Boolean))],initial?.lead??j.leadId)}
-        ${add}<p class="sub">The lead has every open step you haven’t given to someone else. To give one away, select its owner on the job.</p>`,'Save',(_,form)=>{
-          const crew=readCrew(form);
-          P.commit('Crew updated',s=>setCrew(s,s.jobs.find(x=>x.id===id),crew),{jobId:id,close:true,undo:true,detail:crew.ids.map(x=>P.person(x).name).join(', ')});
-        });
-      wireCrew(f);
-    }
+    const task=taskId?j.tasks.find(t=>t.id===taskId):P.progress(j).next;
+    const list=P.state.people;
+    const selected=new Set(initial?.ids||j.memberIds);
+    if(j.leadId&&!initial)selected.add(j.leadId);
+    const choices=(value)=>opt('','Unassigned',value)+list.map(p=>opt(p.id,p.name,value)).join('');
+    const f=form(taskId?'Assign step':'Assign crew',`<div><h3>${e(j.address)}</h3><p class="sub">${e(j.client)}</p></div>
+      ${!taskId?`<div class="form-grid crew-choices">${list.map(p=>`<label><input type="checkbox" name="members" value="${p.id}" ${selected.has(p.id)?'checked':''}> ${e(p.name)}</label>`).join('')}</div>
+      <label class="field">Job lead<select name="lead">${choices(initial?.lead??j.leadId)}</select></label>`:''}
+      ${task?`<label class="field">Step owner · ${e(task.title)}<select name="owner">${choices(initial?.owner??task.ownerId)}</select></label>`:''}
+      <div class="spread"><button type="button" id="addCrew" class="office-back">+ Add a person or crew</button><span class="sub">Linked visits follow the step owner unless separately assigned. The lobby uses the lead’s alias unless overridden.</span></div>`,'Save assignment',(v,form)=>{
+        const ids=new Set(new FormData(form).getAll('members'));
+        if(v.lead)ids.add(v.lead);
+        P.commit('Assignment updated',s=>{
+          const job=s.jobs.find(x=>x.id===id);
+          if(!taskId){ job.memberIds=[...ids];job.leadId=v.lead; }
+          if(task){
+            const t=job.tasks.find(t=>t.id===task.id);
+            t.ownerId=v.owner;t.who=s.people.find(x=>x.id===v.owner)?.name||'';
+            for(const a of s.appts)if(a.jobId===id&&a.taskId===task.id&&!a.outcome&&(!a.crewId||a.crewId===task.ownerId))a.crewId=t.ownerId;
+          }
+        },{jobId:id,close:true,undo:true,detail:taskId?task?.title:[...ids].map(x=>P.person(x).name).join(', ')});
+      });
     f.querySelector('#addCrew').onclick=()=>{
-      const crew=task?null:readCrew(f);
-      editPerson('',added=>assign(id,taskId,task?{owner:added}:{ids:[...crew.ids,added],lead:crew.lead||added}));
+      const fd=new FormData(f);
+      editPerson('',added=>assign(id,taskId,{ids:[...fd.getAll('members'),added],lead:fd.get('lead'),owner:taskId?added:fd.get('owner')}));
     };
-  }
-  function customerPanel(j){
-    const c=P.contact(j.customerId),waiting=P.waiting(j).length,updates=P.state.updates.filter(u=>u.jobId===j.id&&!u.sentAt).length;
-    const quotes=P.state.quotes.filter(q=>q.jobId===j.id),answered=quotes.filter(q=>q.answeredAt&&!q.ackAt).length,sent=quotes.filter(q=>q.status==='sent').length;
-    const row=(title,note,tab,urgent)=>`<a href="#/cust/${j.id}/${tab}" data-go="cust/${j.id}/${tab}"><div class="grow"><strong>${title}</strong><div class="sub">${note}</div></div>${urgent?`<span class="pill red">${urgent} to review</span>`:''}${P.icon('arrow')}</a>`;
-    return `<section class="panel stack"><div class="spread"><div><h2>${e(c?.client||j.client||'Customer')}</h2>
-      <p class="row">${c?.phone?`<a href="tel:${e(c.phone.replace(/[^\d+]/g,''))}">${e(c.phone)}</a>`:''}${c?.email?`<a href="mailto:${e(c.email)}">${e(c.email)}</a>`:''}</p></div>
-      ${button('Preview as homeowner','preview',j.id)}</div>
-      <div class="office-list">${row('Messages',waiting?'Waiting for a reply':'All answered','msgs',waiting)}${row('Updates','Photos and notes shared with the homeowner','upd',updates)}
-      ${row('Quotes',sent?sent+' waiting for the homeowner':quotes.length?quotes.length+' on file':'None yet','quo',answered)}${row('Contact details','Notes and other jobs','over')}</div></section>`;
+    const lead=f.elements.lead;
+    if(lead) {
+      const members=[...f.querySelectorAll('[name=members]')];
+      for(const cb of members)cb.onchange=()=>{if(!cb.checked&&cb.value===lead.value)lead.value=''};
+      lead.onchange=()=>{for(const cb of members)if(cb.value===lead.value)cb.checked=true};
+    }
   }
 
   let search='';
@@ -114,7 +86,7 @@
         const count=j?P.waiting(j).length:0;
         const path='cust/'+(j?j.id+'/'+(count?'msgs':'over'):'contact/'+c.id);
         return `<a href="#/${path}" data-go="${path}"><span class="office-avatar">${e(name.split(/\s+/).slice(0,2).map(n=>n[0]).join(''))}</span><div class="grow"><strong>${e(name)}</strong><div class="sub">${e(address)}${c.phone?' · '+e(c.phone):''}</div></div>
-          ${count?'<span class="pill red">Needs reply</span>':''}<span class="pill">${j?j.archived?'Closed':'Open job':'Contact'}</span>${P.icon('arrow')}</a>`;
+          ${count?'<span class="pill red">Needs reply</span>':''}<span class="pill">${j?j.archived?'Archived':'Open job':'Contact'}</span>${P.icon('arrow')}</a>`;
       }).join('');
     }).join('')||'<p class="empty">No matching customers.</p>';
   }
@@ -129,17 +101,17 @@
     const visit=j&&P.publicSchedule(j)[0];
     const tabsHtml=j?`<div class="office-tabs">${tabs.map(([k,n,count])=>`<a class="${k===tab?'on':''}" data-go="cust/${id}/${k}" href="#/cust/${id}/${k}">${n}${count?' ('+count+')':''}</a>`).join('')}</div>`:'';
     const decision=j&&P.state.quotes.filter(q=>q.jobId===id&&q.status==='sent').length;
-    return `<div class="stack"><button class="btn ghost sm office-back" data-back="cust">← Back</button><section class="panel stack">
+    return `<div class="stack"><button class="office-back" data-back="cust">← Back</button><section class="panel stack">
       <div class="spread contact-summary"><div class="grow"><h1>${e(c.client||c.address||'Customer')}</h1><p class="sub">${e(j?.address||c.address)}</p></div>
-      <div class="row">${button('Edit contact','contact',c.id)}${j?button('Preview as homeowner','preview',id):''}</div></div>${tabsHtml}</section>
+      <div class="row">${button('Edit contact','contact',c.id)}${j?button('Preview project','preview',id):''}</div></div>${tabsHtml}</section>
       ${j&&tab!=='over'?P.customerTab(j,tab):`<div class="office-columns">
         <section class="panel stack">
           ${j?`<div class="spread"><h2>Project</h2><a data-go="jobs/${id}/steps" href="#/jobs/${id}/steps">Open job →</a></div>
           <div><div class="sub">Next homeowner visit</div><b>${visit?e(visit.title)+' · '+P.date(visit.date)+' · '+P.clock(visit.time):'No visit booked'}</b></div>
-          ${decision?`<a href="#/cust/${id}/quo">${decision} quote${decision===1?'':'s'} waiting for approval</a>`:''}
-          `:''}
+          ${decision?`<a href="#/cust/${id}/quo">${decision} awaiting approval</a>`:''}
+          <div class="row">${['materials','notes','history'].map(k=>`<a class="btn ghost sm" href="#/jobs/${id}/${k}">${k[0].toUpperCase()+k.slice(1)}</a>`).join('')}</div>`:''}
           <div class="spread"><h3>Jobs for this customer</h3>${button('+ Start a job','start',c.id)}</div>
-          ${jobs.map(job=>`<a href="#/cust/${job.id}/over">${e(job.address)} · ${job.archived?'Closed':'Open'}</a>`).join('')}
+          ${jobs.map(job=>`<a href="#/cust/${job.id}/over">${e(job.address)} · ${job.archived?'Archived':'Open'}</a>`).join('')}
         </section>
         <section class="panel stack"><h2>Contact</h2>
           ${c.phone?`<a href="tel:${e(c.phone.replace(/[^\d+]/g,''))}">${e(c.phone)}</a>`:'No phone saved'}
@@ -181,7 +153,7 @@
   }
   function settingsPage(){
     const s=P.state.settings;
-    return `<div class="stack"><h1>Settings</h1>
+    return `<div class="stack"><div class="spread"><h1>Settings</h1>${button('Switch demo view','view')}</div>
       <section class="panel appearance" aria-labelledby="theme-name">
         <span class="appearance-icon">${P.icon('moon')}</span>
         <div class="theme-copy"><h2 id="theme-name">Dark mode</h2>
@@ -227,5 +199,5 @@
       start:()=>P.editJob('',id),preview:()=>P.switchView('customer',id,true),message:()=>P.go('cust/'+id+'/msgs')};
     actions[el.dataset.office]?.();
   });
-  Object.assign(P,{assign,crewPicker,wireCrew,readCrew,setCrew,customerPanel,customersPage,settingsPage,chooseView});
+  Object.assign(P,{assign,customersPage,settingsPage,chooseView});
 })();

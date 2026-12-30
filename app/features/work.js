@@ -74,7 +74,7 @@
     start, e, btn, link, badge, empty, muted, hint, field, input, area, select, options, check, req, dialog,
     statusBadge, nextTask, visibleNotes, instructions});
 
-  const listState = {openQuery:'', historyQuery:'', hideDone:true, actor:'',
+  const listState = {openQuery:'', historyQuery:'', filter:'', hideDone:true, actor:'',
     get query() { return P.route[1] === 'history' ? this.historyQuery : this.openQuery; },
     set query(value) {
       if (P.route[1] === 'history') this.historyQuery=value;
@@ -83,7 +83,7 @@
   const allDone = j => tasks(j).length && tasks(j).every(t => t.status === 'done');
   const ready = j => !j.handoverAt && allDone(j) && !W.visits(j).some(a => a.type === 'inspection' && !a.outcome && !tasks(j).some(t=>t.id===a.taskId&&t.status==='done'));
   function jobStatus(j) {
-    if (j.archived) return badge('Closed');
+    if (j.archived) return badge('Archived');
     if (j.partial) return badge('Partial handover','warn');
     if (j.handoverAt) return badge('Handed over', 'good');
     if (!tasks(j).length) return badge('No steps yet');
@@ -106,8 +106,8 @@
     const q=listState.query.toLowerCase().trim();
     const matches=admin()&&q?[...new Set([...(j.closeouts||[]).flatMap(c=>c.products||[]),...W.materials(j)].map(W.materialText).filter(x=>x.toLowerCase().includes(q)))]:[];
     const path = 'jobs/' + j.id + (matches.length ? '/history/product/'+encodeURIComponent(q) : history ? '/history' : '/steps');
-    const step = next?.title || (worker() ? 'No open steps assigned to you' : j.handoverAt ? 'Close job' :
-      ready(j) ? 'Hand over' : allDone(j) ? 'Review inspection' : 'Add a step');
+    const step = next?.title || (worker() ? 'No open steps assigned to you' : j.handoverAt ? 'Archive job' :
+      ready(j) ? 'Review handover' : allDone(j) ? 'Review inspection' : 'Add a step');
     return `<a id="wk-job-${e(j.id)}" href="#/${e(path)}" ${attrs('go', path)} class="wk-row wk-job-link">
       <span class="wk-name"><span class="wk-title">${e(j.address)}</span>${muted([j.client,admin()&&next&&P.milestone(j,next).name].filter(Boolean).join(' · '))}${jobStatus(j)}${matches.map(muted).join('')}</span>
       <span><span class="wk-label">${history ? 'Closed' : worker() ? 'Your next step' : 'Next action'}</span><br>
@@ -121,62 +121,86 @@
     const archive = admin() && P.route[1] === 'history';
     const q = listState.query.toLowerCase().trim();
     const jobs = P.state.jobs.filter(j => allowed(j) && !!j.archived === archive)
-      .filter(j => !q || W.searchText(j).includes(q));
+      .filter(j => !q || W.searchText(j).includes(q))
+      .filter(j => {
+        if (archive) return true;
+        if (listState.filter === 'unassigned') return !j.leadId || tasks(j).some(t => t.status !== 'done' && !t.ownerId);
+        if (listState.filter === 'blocked') return tasks(j).some(t => t.status === 'blocked');
+        if (listState.filter === 'handover') return ready(j);
+        return true;
+      });
     if (archive) jobs.sort((a,b) => (b.closedAt || 0) - (a.closedAt || 0));
     if(worker()) jobs.sort((a,b)=>P.bySlot(visitFor(a)||{date:'z'},visitFor(b)||{date:'z'}));
+    if(admin()&&!archive&&P.route[1]==='phase'){
+      const groups=new Map();
+      for(const j of jobs){
+        const t=P.progress(j).next;
+        const name=t?P.milestone(j,t).name:allDone(j)?'Handover':'Unplanned';
+        if(!groups.has(name))groups.set(name,[]);
+        groups.get(name).push(j);
+      }
+      const rank=name=>P.MILESTONES.findIndex(m=>m.name===name);
+      const position=name=>rank(name)<0?100:rank(name);
+      if(groups.size)return [...groups].sort(([a],[b])=>position(a)-position(b)).map(([name,rows])=>'<section class="wk-section"><h2 class="wk-panel-head">'+e(name)+' · '+rows.length+'</h2>'+rows.map(j=>jobRow(j,false)).join('')+'</section>').join('');
+    }
     return `<div class="wk-section">${jobs.map(j => jobRow(j, archive)).join('') ||
-      empty(q ? 'No matching jobs. Try a different search.' : archive ? 'Closed jobs will appear here.' : worker() ? 'No jobs assigned to you yet.' : 'No open jobs. Create a job to begin.')}</div>`;
+      empty(q || listState.filter ? 'No matching jobs. Try a different search or filter.' : archive ? 'Closed jobs will appear here.' : worker() ? 'No jobs assigned to you yet.' : 'No open jobs. Create a job to begin.')}</div>`;
   }
   function jobList() {
     const archive = admin() && P.route[1] === 'history';
-    if (listState.actor !== P.role + P.actor) Object.assign(listState,{actor:P.role + P.actor, openQuery:'', historyQuery:'', hideDone:true});
+    if (listState.actor !== P.role + P.actor) Object.assign(listState,{actor:P.role + P.actor, openQuery:'', historyQuery:'', filter:'', hideDone:true});
     return `<div class="work wk-stack">
-      <div class="wk-split"><h1>${worker() ? 'My jobs' : 'Jobs'}</h1>${admin() ? btn('+ New job','job','','accent') : ''}</div>
-      <div class="spread">${archive ? P.jobTabs('jobs/history') : ''}
-        <input class="${archive ? 'job-search' : ''}" type="search" id="workSearch" aria-label="Search jobs" placeholder="${archive ? 'Address, product or serial number' : 'Search jobs, customers, steps or crew…'}" value="${e(listState.query)}">
+      <div class="wk-split"><div><h1>${worker() ? 'My jobs' : archive ? 'Job history' : 'Jobs'}</h1>
+      ${archive?muted('Find completed work and look up products for warranty service.'):''}</div>
+      ${admin() ? btn('+ New job','job','','accent') : ''}</div>
+      <div class="wk-line">
+        ${admin() ? `<div class="wk-switch">${btn('Open jobs','go','jobs','',`aria-pressed="${!archive}"`)}${btn('History','go','jobs/history','',`aria-pressed="${archive}"`)}</div>` : ''}
+        ${admin()&&!archive?btn(P.route[1]==='phase'?'List view':'By phase','go',P.route[1]==='phase'?'jobs':'jobs/phase'):''}<div class="wk-fill"><input class="wk-input" type="search" id="workSearch" aria-label="Search jobs" placeholder="${archive ? 'Address, year, product, supplier or serial…' : 'Search jobs, customers, steps or crew…'}" value="${e(listState.query)}"></div>
+        ${admin() && !archive ? `<select class="wk-input wk-choice" id="workFilter" aria-label="Filter jobs" style="width:auto">${options([['','All open jobs'],['unassigned','Unassigned'],['blocked','Blocked'],['handover','Ready for handover']],listState.filter)}</select>` : ''}
       </div><div id="workResults">${jobResults()}</div></div>`;
   }
   function jobsPage() {
     if (!admin() && !worker()) return '';
     const [,id,tab='steps'] = P.route;
-    if (admin() && (!id || id === 'attention')) return P.jobsHome();
-    if (!id || id === 'history') return jobList();
+    if (!id || id === 'history' || id==='phase') return jobList();
     const j = P.job(id);
     if (!allowed(j)) return `<div class="work">${empty('This job is unavailable.')}${link('All jobs','jobs')}</div>`;
     const canEdit = admin() && !j.archived;
     const members = [...new Set([j.leadId,...j.memberIds].filter(Boolean))];
-    const crew = members.map(i => P.person(i)?.name && P.person(i).name+(i === j.leadId && members.length > 1 ? ' (lead)' : '')).filter(Boolean).join(', ');
     const mismatched = tasks(j).filter(t => t.status !== 'done' && t.ownerId && !members.includes(t.ownerId));
     const next = nextTask(worker() ? personal(j) : tasks(j));
     const visit = visitFor(j);
-    const tabs = [['steps','Steps'],['visits','Schedule'],['materials','Materials']];
-    if (admin()) tabs.push(['customer','Customer'],['notes','Notes & history']);else tabs.push(['notes','Notes'],['posts','My updates']);
-    // Links to a record in the history open the same section with the history first.
-    const active = admin() && tab === 'history' ? 'notes' : tabs.some(([id]) => id === tab) ? tab : 'steps';
-    const panels = {posts:W.myPosts,steps:stepsPanel, materials:W.materialPanel, customer:P.customerPanel, notes:j => !admin() ? W.notesPanel(j) :
-      tab === 'history' ? W.historyPanel(j) + W.notesPanel(j) : W.notesPanel(j) + W.historyPanel(j), visits:W.visitPanel};
+    const tabs = [['steps','Steps'],['materials','Materials'],['visits','Visits'],['notes','Notes']];
+    if (admin()) tabs.push(['history','History']);else tabs.push(['posts','My updates']);
+    const active = tabs.some(([id]) => id === tab) ? tab : 'steps';
+    const panels = {posts:W.myPosts,steps:stepsPanel, materials:W.materialPanel, notes:W.notesPanel, history:W.historyPanel, visits:W.visitPanel};
     const fact = (label, value) => `<div><div class="wk-label">${e(label)}</div>${e(value)}</div>`;
     return `<div class="work wk-stack" data-w-job="${e(id)}">
       <div class="wk-split">${btn('← Back','back',j.archived ? 'jobs/history' : 'jobs')}
-      <div class="wk-line">${admin() ? '' : `<a href="https://maps.google.com/?q=${encodeURIComponent(j.address)}" class="wk-link" target="_blank" rel="noopener">Directions</a>${j.phone ? `<a class="wk-link" href="tel:${String(j.phone).replace(/[^\d+]/g,'')}">Call customer</a>` : ''}`}</div></div>
+      <div class="wk-line">${admin() ? link('Customer','cust/'+id+'/over') + link('Updates','cust/'+id+'/upd') + link('Quotes','cust/'+id+'/quo')
+        : `<a href="https://maps.google.com/?q=${encodeURIComponent(j.address)}" class="wk-link" target="_blank" rel="noopener">Directions</a>${j.phone ? `<a class="wk-link" href="tel:${String(j.phone).replace(/[^\d+]/g,'')}">Call customer</a>` : ''}`}</div></div>
       <div class="wk-split">
         <div><div class="wk-label">${e([j.displayLabel,j.client].filter(Boolean).join(' · '))}</div><h1>${e(j.address)}</h1></div>
-        <div class="wk-line">${canEdit ? btn('Edit job','job',id,'ghost') + btn('Assign crew','assign','','ghost') :
+        <div class="wk-line">${canEdit ? btn('Edit job','job',id,'ghost') + btn('Assign crew','assign','','accent') :
           worker() ? btn('Post update','post','','accent') : btn('Reopen job','reopen',id,'ghost')}</div>
       </div>
       <section class="wk-section wk-pad wk-stack">
-        <div class="wk-split"><div class="wk-line">${next ? statusBadge(next) : jobStatus(j)}<b>${e(next?.title || (worker() ? 'No open steps assigned to you' : ''))}</b>${next?muted(mine(next) ? 'Assigned to you' : owner(next)):''}</div><div>${meter(j)}</div></div>
-        <div class="wk-facts job-details">${fact('Crew',crew || 'Unassigned')}
-          ${j.archived ? fact('Closed',date(j.closedAt)) : `<div><div class="wk-label">Next visit</div>${visit ? link(when(visit),'jobs/'+id+'/visits') : 'Not booked'}</div>`}
+        <div class="wk-split"><div class="wk-line">${next ? statusBadge(next) : jobStatus(j)}<b>${e(next?.title || (worker() ? 'No open steps assigned to you' : ''))}</b></div><div>${meter(j)}</div></div>
+        <div class="wk-split job-glance"><div class="wk-line">
+          ${next?muted('Assigned to '+owner(next)):''}${visit?link('Next visit · '+when(visit),'jobs/'+id+'/visits'):''}
+        </div></div>
+        <details class="job-facts"><summary>Crew & dates</summary>
+          <div class="wk-facts">${fact('Job lead',lead(j))}${fact('Crew',members.map(i => P.person(i)?.name).filter(Boolean).join(', ') || 'Unassigned')}
           ${admin()?fact('Proposed dates',j.proposedStart||j.proposedEnd?date(j.proposedStart)+' – '+date(j.proposedEnd):'Not set'):fact('Your steps left',personal(j).length)}
           ${fact('Scheduled start',date(start(j)?.date))}</div>
+        </details>
         ${canEdit && mismatched.length ? hint('Assigned outside the job crew · '+mismatched.map(t => t.title + ' (' + owner(t) + ')').join(', '),'warn') : ''}
         ${worker() ? W.siteHints(j) : ''}
-        ${canEdit && (ready(j) || j.handoverAt) ? `<div class="wk-split wk-rule">${muted('Check open visits and materials first.')}${btn(j.handoverAt ? 'Close job' : 'Hand over','closeout',id)}</div>` : ''}
+        ${canEdit && (ready(j) || j.handoverAt) ? `<div class="wk-split wk-rule">${muted('Review outstanding visits and materials before closeout.')}${btn(j.handoverAt ? 'Archive job' : 'Review handover','closeout',id)}</div>` : ''}
       </section>
       <nav class="wk-tabs" aria-label="Job sections">${tabs.map(([k,name]) => {
         const path = 'jobs/'+id+'/'+k;
-        return `<a href="#/${e(path)}" ${attrs('go',path)} ${k === active ? 'aria-current="page"' : ''}>${e(name).replace(' &amp; history','<span class="tab-more"> &amp; history</span>')}</a>`;
+        return `<a href="#/${e(path)}" ${attrs('go',path)} ${k === active ? 'aria-current="page"' : ''}>${name}</a>`;
       }).join('')}</nav>
       ${panels[active](j)}
     </div>`;
@@ -192,19 +216,16 @@
     const f = dialog(j ? 'Edit job' : 'New job', `
       ${j ? muted('Customer · ' + (c?.client || 'Unnamed')) :
         select('Customer','customerId',[['','Create a new contact'], ...customers],c?.id || '') +
-        `<div id="wkContact">${input('Customer name','client','','text','autocomplete="name"')}</div>`}
+        `<div class="wk-fields" id="wkContact">${input('Customer name','client','','text','autocomplete="name"',true)}
+         ${input('Email','email','','email')}${input('Mobile phone','phone','','tel')}</div>`}
       ${input('Job address','address',j?.address || c?.address,'text',req)}
-      ${input('Scheduled start','scheduledStart',j && start(j)?.date,'date',j && start(j) ? 'required' : '')}
-      ${muted('Goes on the calendar, where the homeowner can see it. Leave blank until it is confirmed.')}
-      ${j ? '' : P.crewPicker() + check('Show on the lobby TV','onTv',true)}
-      <details class="wk-detail more-fields" ${j ? 'open' : ''}><summary>${j ? 'Proposed dates and notes' : 'More details'}</summary><div class="wk-stack">
-        ${j ? '' : `<div class="wk-fields" id="wkReach">${input('Email','email','','email')}${input('Mobile phone','phone','','tel')}</div>`}
-        <div class="wk-fields">${input('Proposed start','proposedStart',j?.proposedStart,'date')}
-        ${input('Proposed end','proposedEnd',j?.proposedEnd,'date')}</div>
-        ${area('Office notes','notes',j?.notes)}
-        ${j ? '' : check('Use standard checklist ('+tpl.length+' steps)','template',true)}
-      </div></details>
-      `, j ? 'Save job' : 'Create job', (data,form) => {
+      <div class="wk-fields">${input('Proposed start','proposedStart',j?.proposedStart,'date')}
+        ${input('Proposed end','proposedEnd',j?.proposedEnd,'date')}
+        ${input('Scheduled start','scheduledStart',j && start(j)?.date,'date',j && start(j) ? 'required' : '',true)}</div>
+      ${muted('Set the scheduled start when confirmed. It creates one calendar visit. The proposal stays on file.')}
+      ${area('Office notes','notes',j?.notes)}
+      ${j ? '' : check('Use standard checklist ('+tpl.length+' steps)','template',true)}
+      `, j ? 'Save job' : 'Create job', data => {
         ensure(data.address, 'Enter the job address.');
         ensure(!data.proposedStart || !data.proposedEnd || data.proposedStart <= data.proposedEnd, 'Proposed end cannot be before the start.');
         const success = P.commit(j ? 'Job updated' : 'Job created', s => {
@@ -220,8 +241,6 @@
             P.initJob(job,s);
             job.history.push({id:P.uid(),at:Date.now(),actor:P.actorName(),label:'Job created'});
             s.jobs.unshift(job);
-            P.setCrew(s,job,P.readCrew(form));
-            if (data.onTv) P.moveJob(s,newId);
           }
           Object.assign(job,{address:data.address,proposedStart:data.proposedStart,proposedEnd:data.proposedEnd,notes:data.notes});
           if (data.scheduledStart) W.confirmStart(s,job,data.scheduledStart);
@@ -230,15 +249,12 @@
         return success;
       });
     if (!j) {
-      P.wireCrew(f);
-      const contactFields = [f.querySelector('#wkContact'),f.querySelector('#wkReach')];
+      const contactFields = f.querySelector('#wkContact');
       let suggested = c?.address || '';
       const changeContact = () => {
         const choice = P.contact(f.elements.customerId.value);
-        for (const box of contactFields) {
-          box.hidden = !!choice;
-          box.querySelectorAll('input').forEach(el => el.disabled = !!choice);
-        }
+        contactFields.hidden = !!choice;
+        contactFields.querySelectorAll('input').forEach(el => el.disabled = !!choice);
         const addr = f.elements.address;
         if (!addr.value || addr.value === suggested) addr.value = choice?.address || '';
         suggested = choice?.address || '';
@@ -248,45 +264,52 @@
     }
   }
 
-  function stepActions(t) {
-    const office = admin(), action = (name,key,css='ghost sm') => btn(name,key,t.id,css);
-    return `<div class="wk-line">${t.status === 'done' ? action('Reopen step','todo') :
-      (t.status !== 'doing' ? action(t.status === 'blocked' ? 'Resume' : 'Start','doing') : '') +
-      (office && ['next','todo'].includes(t.status) ? action(t.status === 'next' ? 'Clear next' : 'Make next',t.status === 'next' ? 'todo' : 'next') : '') +
-      (t.status !== 'blocked' ? action('Report delay','blocked') : '') + action('Mark complete','done',t.status==='todo'?'ghost sm':'accent sm')}
-      ${action('Post update','post')}</div>`;
-  }
   function taskRow(j,t,compact=false) {
     const done = t.status === 'done';
     const office = admin() && !j.archived;
     const edit = office || mine(t);
     const ap = W.visits(j).find(a => a.taskId === t.id && (done || P.upcoming(a)));
-    if(admin()&&!compact){
-      const current=t.status==='blocked'||t.status==='doing'||t.status==='next';
-      return `<div data-w-job="${e(j.id)}" data-work-step="${e(t.id)}" class="wk-row wk-task task-brief ${current?'wk-current':''}">
-        <div class="wk-split"><div class="wk-line">${office?`<button type="button" class="step-name" ${attrs('step',t.id)}>${e(t.title)}</button>`:`<b>${e(t.title)}</b>`}${t.status!=='todo'&&office?statusBadge(t):''}${t.internal?badge('Internal'):''}</div>
+    const available = shownTasks(j);
+    if(office&&!compact){
+      const visible=t.status==='blocked'||t.status==='doing'||t.status==='next';
+      return `<div data-w-job="${e(j.id)}" data-work-step="${e(t.id)}" class="wk-row wk-task task-brief ${visible?'wk-current':''}">
+        <div class="wk-split"><div class="wk-line"><b>${e(t.title)}</b>${t.status!=='todo'?statusBadge(t):''}${t.internal?badge('Internal'):''}</div>
         <div class="wk-line">
-          ${done||!office?muted(t.doneBy||owner(t))+muted(date(t.doneAt)):btn(owner(t),'assign',t.id,'ghost sm','title="Assign this step"')+
-            (ap?btn(when(ap),'visit',ap.id):btn('Schedule','schedule',t.id))}
-          ${office&&t===nextTask(tasks(j))?btn('Mark complete','done',t.id,'accent sm step-done'):''}
+          ${done?muted(date(t.doneAt)):btn(owner(t),'assign',t.id,'ghost sm')}
+          ${ap?btn(when(ap),'visit',ap.id):!done?btn('Schedule','schedule',t.id):''}
         </div></div>
         ${t.status==='blocked'&&t.reason?hint(t.reason,'warn'):''}
+        <details class="step-options"><summary>Step actions</summary><div class="wk-line">
+          ${btn('Edit step','step',t.id)}
+          ${['up','down'].map((dir,i)=>btn('Move '+dir,'shift-'+dir,t.id,'ghost sm',available.at(i?-1:0)===t?'disabled':'')).join('')}
+          ${muted(P.milestone(j,t).name+' · '+(t.internal?'Internal':'Customer visible'))}
+        </div>${stepActions()}</details>
+      </div>`;
+    }
+    function stepActions(){
+      const action=(name,key,css='ghost sm')=>btn(name,key,t.id,css);
+      return `<div class="wk-line">
+        ${done ? action('Reopen step','todo') :
+          (t.status !== 'doing' ? action(t.status==='blocked'?'Resume':'Start','doing') : '') +
+          (office && ['next','todo'].includes(t.status) ? action(t.status==='next'?'Clear next':'Make next',t.status==='next'?'todo':'next') : '') +
+          (t.status !== 'blocked' ? action('Report delay','blocked') : '') + action('Mark complete','done','accent sm')}
+        ${action('Post update','post')}
       </div>`;
     }
     const action = (name,key,css='ghost sm') => btn(name,key,t.id,css);
     return `<div data-w-job="${e(j.id)}" data-work-step="${e(t.id)}" class="wk-row wk-task ${done?'wk-done':t.status==='next'?'wk-current':''}">
       <div class="wk-split">
         <div class="wk-line"><span class="wk-title">${e(t.title)}</span>${statusBadge(t)}
-</div>
+         ${admin() ? badge(t.internal ? 'Internal' : 'Customer visible',t.internal?'':'sky') : ''}</div>
       </div>
-      ${compact ? '' : `<div class="wk-line">
-        ${muted(mine(t) ? 'Assigned to you' : owner(t))}
-        ${ap ? btn(when(ap),'visit',ap.id) : edit && !done ? action('Schedule','schedule') : ''}
+      <div class="wk-line">
+        ${office ? action(t.ownerId ? 'Assigned to · '+owner(t) : 'Unassigned · Assign','assign') : muted(mine(t) ? 'Assigned to you' : owner(t))}
+        ${ap ? btn(when(ap),'visit',ap.id) : edit && !done && !compact ? action('Schedule','schedule') : ''}
         ${done && t.doneAt ? muted([date(t.doneAt),t.doneBy].filter(Boolean).join(' · ')) : ''}
-        ${muted(P.milestone(j,t).name)}
-      </div>`}
+        ${!compact ? muted(P.milestone(j,t).name) : ''}
+      </div>
       ${t.status==='blocked' && t.reason && edit ? hint(t.reason,'warn') : ''}
-      ${edit?stepActions(t):''}
+      ${edit?stepActions():''}
     </div>`;
   }
   function shownTasks(j,s=P.state) {
@@ -313,17 +336,13 @@
     if (!admin() || !j || j.archived) return;
     const t = tasks(j).find(x => x.id === id);
     if (id && !t) return;
-    const rows = shownTasks(j), at = rows.indexOf(t);
-    const move = (dir,i) => btn(i ? 'Move down' : 'Move up','shift-'+dir,id,'ghost sm',at < 0 || !rows[at+(i ? 1 : -1)] ? 'disabled' : '');
-    const f = dialog(t ? 'Edit step' : 'Add step', (t ? `<div class="step-bar" data-w-job="${e(j.id)}">${stepActions(t)}<div class="wk-line">${['up','down'].map(move).join('')}</div></div>` : '') +
-      input('Step name','title',t?.title,'text',req) +
-      select('Assigned to','ownerId',[['','Unassigned'],...people()],t ? t.ownerId : j.leadId) +
-      check('Show this step to the homeowner','visible',!t?.internal) +
-      `<details class="wk-detail more-fields" ${t?.status === 'blocked' ? 'open' : ''}><summary>More details</summary><div class="wk-stack">` +
+    dialog(t ? 'Edit step' : 'Add step', input('Step name','title',t?.title,'text',req) +
       select('Milestone','milestoneId',[['','Match by step name'],...j.milestones.map(m => [m.id,m.name])],t?.milestoneId) +
+      select('Assigned to','ownerId',[['','Unassigned'],...people()],t?.ownerId) +
+      check('Customer visible','visible',!t?.internal) +
       select('Wait for step','dependsOn',[['','No prerequisite'],...tasks(j).filter(x=>x.id!==id).map(x=>[x.id,x.title])],t?.dependsOn)+
       area('Customer description','description',t?.description) + area('Homeowner preparation','preparation',t?.preparation) +
-      (t?.status === 'blocked' ? area('Delay explanation for customer','publicReason',t.publicReason) + input('Next customer check-in','publicCheck',t.publicCheck,'date') : '') + '</div></details>',
+      (t?.status === 'blocked' ? area('Delay explanation for customer','publicReason',t.publicReason) + input('Next customer check-in','publicCheck',t.publicCheck,'date') : ''),
       'Save step', data => {
         ensure(data.title,'Enter a step name.');
         return P.commit(t ? 'Step updated' : 'Step added',s => {
@@ -349,8 +368,6 @@
           if (!t) job.tasks.push(item);
         },{jobId:j.id,close:true,undo:true,detail:data.title});
       }, t && !t.quoteId && t.status !== 'done' ? btn('Remove step','deleteStep',t.id,'danger sm') : '');
-    // These buttons act at once. Once something is typed, save it first.
-    f.addEventListener('input',() => f.querySelectorAll('.step-bar button').forEach(b => { b.disabled = true; }));
   }
   function shiftStep(id,j,delta) {
     if (!admin() || !j) return;
@@ -407,6 +424,7 @@
     if (byId('workSearch')) {
       const show = () => { byId('workResults').innerHTML = jobResults(); };
       byId('workSearch').oninput = ev => { listState.query = ev.target.value; show(); };
+      if (byId('workFilter')) byId('workFilter').onchange = ev => { listState.filter = ev.target.value; show(); };
     }
     if (byId('workHideDone')) byId('workHideDone').onchange = ev => { listState.hideDone = ev.target.checked; P.render(); };
     W.after.forEach(fn => fn());
@@ -418,7 +436,6 @@
     ev.preventDefault();
     const j = P.job(b.closest('[data-w-job]')?.dataset.wJob || (P.route[0] === 'jobs' ? P.route[1] : ''));
     const key = b.dataset.work;
-    if (b.closest('.step-bar')) P.close();
     if (Object.hasOwn(W.actions,key)) W.actions[key](b.dataset.wId || '',j,b);
   });
   Object.assign(P,{jobsPage,editJob,afterWork});
