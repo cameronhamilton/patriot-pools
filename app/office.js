@@ -157,7 +157,7 @@
       <section class="panel appearance" aria-labelledby="theme-name">
         <span class="appearance-icon">${P.icon('moon')}</span>
         <div class="theme-copy"><h2 id="theme-name">Dark mode</h2>
-          <p id="theme-help" class="sub">Applies immediately to the office, crew, homeowner and lobby TV views.</p></div>
+          <p id="theme-help" class="sub">Applies to office, crew and homeowner views. The TV display always uses a dark background.</p></div>
         <button type="button" id="theme-switch" role="switch" aria-checked="${s.theme==='dark'}" aria-labelledby="theme-name" aria-describedby="theme-help"><span></span></button>
         <button type="button" class="btn ghost sm" data-board="preview">${P.icon('tv')} Preview lobby display</button>
       </section>

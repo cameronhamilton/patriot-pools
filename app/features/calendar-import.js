@@ -26,7 +26,8 @@
           <p><b>Apple Calendar</b> · On a Mac, select one calendar and choose File → Export → Export.</p>
         </details>
         <label class="field">Calendar file (.ics, up to 5 MB)
-          <input type="file" accept=".ics,text/calendar" required></label>
+          <input type="file" accept=".ics,text/calendar"></label>
+        <div><button type="button" class="btn ghost sm" data-sample-calendar>Preview sample events</button></div>
         <div class="wk-callout wk-alert" role="alert" hidden></div>
         <div role="status" class="sub"></div>
         <div class="calendar-warnings" hidden></div>
@@ -37,7 +38,7 @@
               <button type="button" data-pick="none">Clear</button></div></div>
           <div class="calendar-list"></div>
         </div>
-        <p class="sub">New appointments are visible only to the office. Open an appointment to link it to a job or assign crew. Changes in the original calendar won’t sync.</p>
+        <p class="sub" data-calendar-help>New appointments are visible only to the office. Open an appointment to link it to a job or assign crew. Changes in the original calendar won’t sync.</p>
       </form>`,`<button type="button" class="btn ghost" data-close>Cancel</button>
       <button type="submit" class="btn accent" form="calendar-import" disabled>Import selected</button>`);
     const form=dialog.querySelector('form'), file=form.querySelector('[type=file]');
@@ -45,6 +46,8 @@
     const status=form.querySelector('[role=status]'), alert=form.querySelector('[role=alert]');
     const preview=form.querySelector('.calendar-preview'), list=form.querySelector('.calendar-list');
     const warnings=form.querySelector('.calendar-warnings'), count=form.querySelector('.calendar-count');
+    const help=form.querySelector('[data-calendar-help]'), fileHelp=help.textContent;
+    const eventKey=a=>a.sampleKey||a.importKey;
     let worker, timer, request=0, events=[];
     function stop(){
       clearTimeout(timer);
@@ -57,12 +60,12 @@
       count.textContent=n+' of '+events.length+' selected';
       submit.disabled=!n;
     }
-    function review(data){
+    function review(data,samples=false){
       stop();
-      const seen=new Set(P.state.appts.map(a=>a.importKey).filter(Boolean));
+      const seen=new Set(P.state.appts.map(eventKey).filter(Boolean));
       events=data.events.filter(a=>{
-        if(seen.has(a.importKey))return false;
-        seen.add(a.importKey);
+        if(seen.has(eventKey(a)))return false;
+        seen.add(eventKey(a));
         return true;
       });
       const skipped=data.events.length-events.length;
@@ -70,10 +73,12 @@
         skipped?skipped+' duplicate'+(skipped===1?'':'s')+' skipped.':''].join(' ');
       warnings.hidden=!data.warnings.length;
       warnings.textContent=data.warnings.join(' ');
+      if(samples)help.textContent='Sample visits are shared with crew on matching demo jobs. Unmatched events stay office only. Homeowners won’t see these entries.';
       preview.hidden=!events.length;
       list.innerHTML=events.map((v,i)=>`<label>
         <input type="checkbox" value="${i}" checked>
         <span><b>${P.esc(v.title)}</b><small>${P.date(v.date)} · ${P.clock(v.time)}${v.duration?' · '+v.duration+' min':''}</small>
+        ${samples?`<small>${v.jobId?P.esc(P.job(v.jobId).address+' · '+P.person(v.crewId).name):'Office only'}</small>`:''}
         ${v.notes?`<small class="calendar-note">${P.esc(v.notes)}</small>`:''}</span></label>`).join('');
       update();
     }
@@ -83,13 +88,23 @@
       alert.hidden=false;
       alert.textContent=message;
     }
-    file.onchange=async()=>{
-      const id=++request, selected=file.files[0];
+    function reset(){
+      request++;
       stop();
       events=[];
       list.replaceChildren();
       submit.disabled=alert.hidden=preview.hidden=warnings.hidden=true;
       status.textContent='';
+      help.textContent=fileHelp;
+    }
+    form.querySelector('[data-sample-calendar]').onclick=()=>{
+      reset();
+      file.value='';
+      review({events:P.sampleCalendar(P.state),warnings:[]},true);
+    };
+    file.onchange=async()=>{
+      reset();
+      const id=request, selected=file.files[0];
       if(!selected)return;
       if(!/\.ics$/i.test(selected.name))return fail('Choose a .ics calendar file. Extract ZIP downloads first.');
       if(selected.size>5*1024*1024)return fail('Choose a calendar file smaller than 5 MB.');
@@ -124,10 +139,11 @@
       const chosen=[...list.querySelectorAll(':checked')].map(box=>events[box.value]);
       if(!chosen.length || !W.admin())return;
       const saved=P.commit(chosen.length===1?'Appointment imported':chosen.length+' appointments imported',s=>{
-        const keys=new Set(s.appts.map(a=>a.importKey));
+        const keys=new Set(s.appts.map(eventKey));
         for(const v of chosen){
-          if(keys.has(v.importKey))throw Error('Appointments changed. Choose the calendar file again.');
-          s.appts.push({...v,id:P.uid(),jobId:'',taskId:'',crewId:'',type:'visit',internal:true});
+          if(keys.has(eventKey(v)))throw Error('Appointments changed. Preview the events again.');
+          const assignment=v.sampleKey?{jobId:v.jobId,crewId:v.crewId,type:v.type}:{jobId:'',crewId:'',type:'visit'};
+          s.appts.push({...v,...assignment,id:P.uid(),taskId:'',internal:true});
         }
       },{close:true,undo:true,render:false});
       if(saved)P.go('cal/'+chosen[0].date);

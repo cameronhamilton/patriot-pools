@@ -39,7 +39,9 @@ test('Scheduled start and proposal are independent. Review reminders are scoped 
   assert.equal(W.start(j).date,'2029-06-08');
   assert.equal(j.proposedStart,'2029-06-03');
   assert.equal(j.proposedEnd,'2029-06-14');
-  assert.ok(W.visits(j).filter(a => a.id!==first).every(a => a.needsReview));
+  const upcoming=W.visits(j).filter(a=>a.id!==first&&a.date>=P.ymd());
+  assert.ok(upcoming.length&&upcoming.every(a=>a.needsReview));
+  assert.ok(W.visits(j).filter(a=>a.date<P.ymd()).every(a=>!a.needsReview));
   assert.ok(W.materials(j).some(m => m.needsReview));
   assert.ok(!W.materials(other).some(m => m.needsReview));
   assert.ok(!W.visits(other).some(a => a.needsReview));

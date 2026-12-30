@@ -100,14 +100,32 @@
 .preview-window .dlg-actions .grow{flex:1 1 260px;text-align:left}
 .preview-window .dlg-actions .sub,.cast-guide .sub{margin-top:4px}
 .preview-window .cast-help{font-size:13px;padding:8px}
-.cast-guide{width:min(505px,94vw);font-size:14px}
-.cast-guide .dlg-main{display:grid;gap:16px}
-.cast-steps{display:grid;gap:11px;padding:0;margin:0;list-style:none;counter-reset:step}
-.cast-steps li{position:relative;padding-left:35px;counter-increment:step}
-.cast-steps li::before{content:counter(step);display:grid;place-items:center;width:24px;height:24px;position:absolute;left:0;top:0;background:var(--wash);color:var(--action);font-size:12px;font-weight:630;border-radius:50%}
-.cast-privacy{display:flex;gap:9px;align-items:start;color:var(--danger-fg);background:var(--danger-bg);padding:12px;border-radius:8px;font-size:13px}
+@media(max-width:500px){
+  .preview-window .dlg-actions{gap:4px 9px}
+}
+.cast-guide{width:min(560px,94vw);font-size:13.5px;line-height:1.45}
+.cast-guide .dlg-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-block:15px}
+.cast-tabs{display:flex;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:3px;gap:4px}
+.cast-tabs button{flex:1;color:var(--muted);font-weight:570;padding:7px;border-radius:7px}
+.cast-tabs [aria-selected=true]{box-shadow:0 1px 4px #142c5014,0 0 0 1px var(--line);background:var(--panel);color:var(--action)}
+.cast-guide [role=tabpanel]{border:1px solid var(--line);border-radius:10px}
+.cast-guide details+details{border-top:1px solid var(--line)}
+.cast-guide summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:41px;padding:8px 13px;cursor:pointer;font-weight:610}
+.cast-guide summary::-webkit-details-marker{display:none}
+.cast-guide :is(details[open] summary,summary:hover){color:var(--action)}
+.cast-guide summary .sym:last-child{margin-left:auto;width:15px}
+.cast-guide details[open] summary .sym:last-child{transform:rotate(180deg)}
+.cast-instructions{display:grid;gap:9px;padding:2px 14px 12px}
+.cast-guide .sub{font-size:12.5px}
+.cast-power,.cast-privacy{display:flex;gap:8px;align-items:center}
+.cast-power .sym{width:16px}
+.cast-steps{display:grid;gap:8px;padding:0;margin:0;list-style:none;counter-reset:step}
+.cast-steps li{position:relative;padding-left:29px;counter-increment:step}
+.cast-steps li::before{content:counter(step);display:grid;place-items:center;width:20px;height:20px;position:absolute;left:0;top:0;background:var(--wash);color:var(--action);font-size:11px;font-weight:630;border-radius:50%}
+.cast-privacy{color:var(--warning-fg);background:var(--warning-bg);padding:10px 12px;border-radius:8px;font-size:12.5px}
 @media(max-width:430px){
   .cast-guide .dlg-actions .btn,.preview-window .dlg-actions .btn{font-size:12px;padding-inline:9px}
+  .cast-guide .dlg-actions{gap:6px;padding-inline:10px}
   .preview-window .cast-help{padding-inline:0;margin-right:auto}
 }
 .step-signal{
@@ -254,4 +272,19 @@ dialog.widget-editor{width:min(490px,96vw);border-radius:14px}
   .widget-options label{gap:7px}
   .widget-reset{font-size:12px}
   .widget-summary{font-size:11px}
+}
+
+/* The same list can sit beside a full jobs table or span a dashboard row. */
+.widget-list{container:widget-list / inline-size}
+.widget-list .inbox-rows{max-height:288px;overflow:auto;scrollbar-width:thin;padding-right:4px}
+.widget-list .inbox-rows>div{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto}
+.widget-list .inbox-rows small{white-space:normal;overflow-wrap:anywhere}
+.widget-list .inbox-rows b{font-weight:610}
+.widget-list .widget-late{color:var(--danger-fg);font-weight:550}
+.widget-list .empty{padding:18px 4px;font-size:13px}
+.widget-list .btn:focus-visible{outline-offset:-2px}
+@container widget-list (max-width:470px){
+  .widget-list .inbox-rows>div{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+  .widget-list .inbox-rows>div>div:nth-child(2){font-size:12px}
+  .widget-list .btn{grid-area:1/2/3/3}
 }

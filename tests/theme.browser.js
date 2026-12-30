@@ -47,33 +47,54 @@ async function checkSaved(office,value){
   assert.equal(display.theme,value);
 }
 
-test('Dark mode updates the cast tab and preview, preserves unsaved fields and follows mobile persona switches',async t=>{
+async function checkTV(page){
+  await theme(page,'dark');
+  const bg=await page.locator('body').evaluate(el=>getComputedStyle(el).background);
+  assert.match(bg,/rgb\(9, 23, 41\)/);
+  assert.match(bg,/lobby-water\.svg/);
+}
+
+test('The TV has a dark backdrop before the office publishes any jobs',async t=>{
+  const context=await browser.newContext();
+  t.after(()=>context.close());
+  const tv=await context.newPage();
+  const texture=tv.waitForResponse(response=>response.url().endsWith('/assets/lobby-water.svg'));
+  await tv.goto(origin+'lobby.html');
+  await tv.getByText('Waiting for the project board').waitFor();
+  await checkTV(tv);
+  assert.ok((await texture).ok());
+});
+
+test('Office theme follows mobile persona switches while the TV and preview stay dark',async t=>{
   const {office,open}=await workspace(t);
   const tv=await open('lobby.html');
   await office.bringToFront();
   await checkSaved(office,'light');
-  await theme(tv,'light');
-  const light=await background(office), lobbyLight=await background(tv);
+  await checkTV(tv);
+  const light=await background(office), lobbyDark=await background(tv);
+  await office.locator('[data-board=preview]').click();
+  await checkTV(office.frameLocator('.lobby-frame'));
+  await office.locator('[data-close]').click();
   const company=office.locator('#prefs [name=company]'), signoff=office.locator('#prefs [name=signoff]');
   const before=await records(office);
   await company.fill('Draft company');
   await signoff.fill('Draft sign-off');
   await toggle(office).click();
   await checkSaved(office,'dark');
-  await theme(tv,'dark');
+  await checkTV(tv);
   assert.notEqual(await background(office),light);
-  assert.notEqual(await background(tv),lobbyLight);
+  assert.equal(await background(tv),lobbyDark);
   assert.equal(await company.inputValue(),'Draft company');
   assert.equal(await signoff.inputValue(),'Draft sign-off');
   assert.deepEqual((await records(office)).settings,{...before.settings,theme:'dark'});
   await office.locator('[data-board=preview]').click();
-  await theme(office.frameLocator('.lobby-frame'),'dark');
+  await checkTV(office.frameLocator('.lobby-frame'));
   await office.locator('[data-close]').click();
   await office.getByRole('button',{name:'Save settings'}).click();
   await office.reload();
   await tv.reload();
   await checkSaved(office,'dark');
-  await theme(tv,'dark');
+  await checkTV(tv);
   assert.equal(await company.inputValue(),'Draft company');
   await office.setViewportSize({width:390,height:844});
   for(const role of ['worker','customer','admin']){
@@ -87,11 +108,11 @@ test('Dark mode updates the cast tab and preview, preserves unsaved fields and f
   await office.locator('nav [data-go=settings]').click();
   await toggle(office).press('Space');
   await checkSaved(office,'light');
-  await theme(tv,'light');
+  await checkTV(tv);
   await office.reload();
   await checkSaved(office,'light');
   assert.equal(await background(office),light);
-  assert.equal(await background(tv),lobbyLight);
+  assert.equal(await background(tv),lobbyDark);
 });
 
 test('Only the editing tab can change the theme and the second office tab stays in sync',async t=>{

@@ -44,6 +44,45 @@ test('new demo, blank portal and existing empty database remain distinct', () =>
   assert.equal(P.load({storage:existing}).jobs.length,0);
 });
 
+test('The sample calendar fills eight working weeks without overlapping crews or changing homeowner dates', t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,30,9).getTime()});
+  const s=P.resetData();
+  const visits=s.appts.filter(a=>a.sampleKey);
+  assert.equal(new Set(visits.map(a=>a.sampleKey)).size,visits.length);
+  assert.equal(new Set(visits.map(a=>a.jobId)).size,7);
+  assert.equal(new Set(visits.map(a=>a.date)).size,40);
+  assert.equal(s.appts.filter(a=>a.date===P.ymd()).length,3);
+  for(const a of visits){
+    const job=s.jobs.find(j=>j.id===a.jobId);
+    assert.ok(!job.archived&&job.memberIds.includes(a.crewId));
+    assert.ok(a.duration>0&&a.internal);
+    assert.ok(![0,6].includes(new Date(a.date+'T12:00').getDay()));
+    assert.ok(!['2026-12-25','2027-01-01'].includes(a.date));
+    assert.equal(a.outcome==='Visited',a.date<P.ymd());
+    assert.deepEqual(P.conflicts(a,s),[]);
+    assert.ok(!P.publicVisits(job,s).includes(a));
+  }
+});
+
+test('Sample previews keep stable keys and only match known demo projects and crew', t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,30,9).getTime()});
+  const s=P.resetData(), rows=s.appts.filter(a=>a.sampleKey);
+  t.mock.timers.tick(86400000);
+  const preview=P.sampleCalendar(s);
+  assert.deepEqual(preview.map(v=>[v.sampleKey,v.jobId,v.crewId]),rows.map(v=>[v.sampleKey,v.jobId,v.crewId]));
+  const first=rows[0], unrelated=structuredClone(s);
+  unrelated.jobs.find(j=>j.id===first.jobId).client='Another customer';
+  const reassigned=structuredClone(s);
+  reassigned.people.find(p=>p.id===first.crewId).name='Another person';
+  for(const workspace of [unrelated,reassigned,{jobs:[],people:[]}]){
+    const before=structuredClone(workspace);
+    const a=P.sampleCalendar(workspace).find(v=>v.sampleKey===first.sampleKey);
+    assert.ok(a.internal&&!a.jobId&&!a.crewId&&!a.taskId);
+    assert.match(a.title,/^Sample/);
+    assert.deepEqual(workspace,before);
+  }
+});
+
 test('legacy IDs, dates, assignments, approvals, archives, quantities and unread replies survive repeat migration', () => {
   const storage = local();
   const {files,...raw} = legacy;

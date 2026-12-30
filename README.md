@@ -12,7 +12,9 @@ node scripts/serve.js
 
 Open [the dashboard](http://127.0.0.1:4173/) in Chrome. Keep the terminal open. To stop the server, press Ctrl+C in that terminal. For a static deployment keep `index.html`, `lobby.html`, `app/`, `assets/`, `styles/` and `sample/` together. The paths also work under `/patriot-pools/`. Opening the file directly is useful for a quick look. Use HTTP for the two-tab demonstration.
 
-New workspaces use the day you open the demo to schedule visits, material orders and inspections. Saved projects keep their original dates. To try the new examples without changing an existing workspace, open the dashboard in a private browser window. A reset replaces all saved records in that browser profile and origin.
+New workspaces use the day you open the demo to schedule visits, material orders and inspections. The calendar includes 46 additional sample events across the surrounding weeks. Saved projects keep their original dates. In an existing workspace, use **Calendar → Import calendar → Preview sample events** to review the examples, then **Import selected**. The preview skips duplicates and shows which events match demo jobs and crew. Unmatched examples stay in the office. Homeowners never see these sample events.
+
+To try the examples without changing an existing workspace, open the dashboard in a private browser window. A reset replaces all saved records in that browser profile and origin.
 
 See the [user feedback plan](FEEDBACK_PLAN.md) for the next office, crew and homeowner changes and how to verify them. The [published workspace](https://cameronhamilton.github.io/patriot-pools/) and [earlier design concepts](https://cameronhamilton.github.io/patriot-pools/mockups/) are available on GitHub Pages.
 
@@ -28,7 +30,7 @@ See the [user feedback plan](FEEDBACK_PLAN.md) for the next office, crew and hom
 
 ## Personalize the dashboard
 
-Choose **Dashboard → Customize**. Check or uncheck widgets, then drag the rows or use the up and down arrows. Select **Save layout**. **Needs attention** and **Customer replies** are optional additions to the five default widgets. Choose **Reset defaults → Save layout** to start over. These preferences stay in the current browser. Changing the layout preserves job priority and the TV board.
+Choose **Dashboard → Customize**. Check or uncheck widgets, then drag the rows or use the up and down arrows. Select **Save layout**. The five optional widgets are **Needs attention**, **Customer replies**, **Materials due**, **Crew gaps** and **Pending approvals**. Use the last three to review an order, assign uncovered work or open a quote or scope change. Choose **Reset defaults → Save layout** to start over. These preferences stay in the current browser. Changing the layout preserves job priority and the TV board.
 
 ## Reuse previous entries
 
@@ -52,13 +54,16 @@ Select **Concrete pad** to open the approved note and photo. Use **Jump to curre
 
 ## Choose the display theme
 
-Use the moon or sun in the Office toolbar or open **Settings → Dark mode**. The change saves immediately and updates the office, crew, and homeowner views plus any open lobby tab in the same browser profile and origin. Choose **Preview lobby display** in Settings to see the TV layout. Switching the theme leaves unfinished company edits in the form. **Save settings** saves those edits separately.
+Use the moon or sun in the Office toolbar or open **Settings → Dark mode**. The change saves immediately and updates the office, crew and homeowner views. The TV and its preview always use a dark navy background with a subtle wave pattern. Choose **Preview lobby display** in Settings to see the TV layout. Switching the theme leaves unfinished company edits in the form. **Save settings** saves those edits separately.
 
 New demos and older backups without a theme start in light mode. The preference survives reloads, backups and demo resets. If the TV tab was already open before this version was installed, refresh that tab once to load the new display code.
 
 ## Demonstrate the lobby board
 
-1. In **Dashboard → Lobby display**, check **Preview**. Job addresses are shown by default. Turn off **Show job addresses** to use anonymous labels on every TV. Assigned names stay visible. Select **How to cast** for instructions. On the same Wi-Fi as the TV, choose **Open lobby display**. In the new tab, use Chrome’s **⋮ → Cast, save, and share → Cast → Sources → Cast tab**, then choose the TV. Keep both tabs open in the same browser profile and the laptop awake. Never cast the office tab or your desktop. Use Chrome’s Cast icon and **Stop casting** to finish. See [Google’s casting guide](https://support.google.com/chromecast/answer/3228332?hl=en).
+1. In **Dashboard → Lobby display**, check **Preview**. Job addresses are shown by default. Turn off **Show job addresses** to use anonymous labels on every TV. Assigned names stay visible. Choose **How to cast**, select **Windows** or **Mac**, then **Open TV display**. Share only the separate lobby tab or window. Keep both tabs open in the same browser profile and the laptop awake.
+   - For [Google Cast](https://support.google.com/chromecast/answer/3228332?hl=en), open the new tab in Chrome and choose **⋮ → Cast, save, and share → Cast → Sources → Cast tab**. Select your TV.
+   - For [Apple TV on a Mac](https://support.apple.com/guide/mac-help/stream-video-and-audio-with-airplay-mchld7e543a0/mac), drag the lobby tab into a separate window. Use **Control Center → Screen Mirroring** to share that window or extend the display.
+   - For HDMI, extend the desktop using [Windows + P](https://support.microsoft.com/en-us/windows/hardware/display-graphics/how-to-use-multiple-monitors-in-windows) or [Mac display settings](https://support.apple.com/guide/mac-help/displays-settings-on-mac-mh40768/mac). Move only the lobby window onto the TV.
 2. In the office tab, drag **86 Heron Point Lane** into **Active Jobs**. On a phone or keyboard, use the plus button. Four other projects are already on the board.
 3. Choose **Assign crew**, select two people, set the lead and choose the next step’s owner. Save. The job lead and step owner can differ. Use **Settings → People & crews** to add individuals, crews and subcontractors.
 4. Drag Bramblewood ahead of Maple Fern or use **Move up** in its card menu. Remove a card and use **Undo**. Removing a card keeps the job and history. Archiving the job also removes it from the board.

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1600 900" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="foam" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#61dcff" stop-opacity=".12"/>
+      <stop offset=".27" stop-color="#80ddff" stop-opacity=".26"/>
+      <stop offset=".49" stop-color="#499cfd" stop-opacity=".08"/>
+      <stop offset=".76" stop-color="#4bd9ff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#49b2f6" stop-opacity=".1"/>
+    </linearGradient>
+    <path id="swell" d="M-160 68C96 145 245 159 423 6S730-93 949 9 1264 120 1444-44 1670-140 1850-112"/>
+    <g id="ripples" stroke="url(#foam)">
+      <use xlink:href="#swell" transform="translate(0 -38)"/>
+      <use xlink:href="#swell" transform="translate(0 -29)"/>
+      <use xlink:href="#swell" transform="translate(0 -21)"/>
+      <use xlink:href="#swell" transform="translate(0 -14)"/>
+      <use xlink:href="#swell" transform="translate(0 -7)"/>
+      <use xlink:href="#swell"/>
+      <use xlink:href="#swell" transform="translate(0 8)"/>
+      <use xlink:href="#swell" transform="translate(0 17)"/>
+      <use xlink:href="#swell" transform="translate(0 27)"/>
+      <use xlink:href="#swell" transform="translate(0 39)"/>
+      <use xlink:href="#swell" transform="translate(0 54)" opacity=".8"/>
+      <use xlink:href="#swell" transform="translate(0 74)" opacity=".6"/>
+      <use xlink:href="#swell" transform="translate(0 99)" opacity=".4"/>
+      <use xlink:href="#swell" transform="translate(0 132)" opacity=".2"/>
+    </g>
+  </defs>
+  <use xlink:href="#ripples"/>
+  <use xlink:href="#ripples" transform="translate(1600 900) rotate(180)" opacity=".7"/>
+  <use xlink:href="#ripples" transform="translate(-155 409) rotate(6)" opacity=".56"/>
+</svg>

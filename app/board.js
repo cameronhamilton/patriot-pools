@@ -236,7 +236,7 @@
       }).join('')||'<p class="empty">All caught up.</p>'}</div>
     </section>`;
   }
-  const openLobby=()=>`<a class="btn" href="lobby.html" target="_blank" rel="noopener">Open lobby display ↗</a>`;
+  const openLobby=(label='Open lobby display')=>`<a class="btn" href="lobby.html" target="_blank" rel="noopener">${label} <span aria-hidden="true">↗</span></a>`;
   const addressControl=()=>`<label class="address-control"><input type="checkbox" data-lobby-addresses
     ${P.state.settings.showJobAddresses!==false?'checked':''} ${P.readOnly?'disabled':''}>Show job addresses</label>`;
   document.addEventListener('change',ev=>{
@@ -248,19 +248,8 @@
   });
   const castHelp=()=>btn('','cast-help','How to cast','How to cast','cast-help');
   function castGuide(fromPreview){
-    const dlg=P.modal('Cast the lobby tab with Chrome',`
-      <p>Use Google Chrome on your computer. Connect it to the same Wi-Fi network as a TV with Google Cast or a Chromecast.</p>
-      <div>${addressControl()}<p class="sub">Turn this off for anonymous project labels. Assigned names remain visible.</p></div>
-      <ol class="cast-steps">
-        <li>Select <b>Open lobby display</b> below. A separate tab opens with the TV board.</li>
-        <li>In the <b>new lobby tab</b>, open Chrome’s top-right menu <b>⋮</b> → <b>Cast, save, and share</b> → <b>Cast…</b></li>
-        <li>Under <b>Sources</b>, select <b>Cast tab</b>. Choose your TV and check that it shows only the lobby board.</li>
-        <li>Keep both the office and lobby tabs open and the computer awake. You can work in the office tab.</li>
-      </ol>
-      <p class="cast-privacy">${icon('warn')}<span>Never share the office tab or your entire screen. They can show private customer information.</span></p>
-      <p>To stop, select the <b>Cast</b> icon beside Chrome’s address bar, then <b>Stop casting</b>.</p>`,
-      (fromPreview?btn('','preview','Back to preview','Back to preview','btn ghost'):'')+openLobby());
-    dlg.classList.add('cast-guide');
+    const back=fromPreview?btn('','preview','Back to preview','Back to preview','btn ghost'):'';
+    P.castGuide(addressControl(),back+openLobby('Open TV display'));
   }
   function dashboard(){
     const s=P.state, jobs=s.jobs.filter(j=>!j.archived), chosen=s.board.jobIds.map(P.job), list=jobs.filter(j=>!chosen.includes(j));
@@ -321,7 +310,7 @@
         </section>`,
         attention:()=>inboxWidget(alerts,false),
         replies:()=>inboxWidget(alerts,true)
-      })}
+      },dispatch.records)}
     </div>`;
   }
   function afterBoard(){
@@ -380,7 +369,7 @@
       case 'preview':{
         publishBoard();
         const dlg=P.modal('Lobby preview','<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>',
-          `<div class="grow">${addressControl()}<p class="sub">Cast only the separate lobby tab. Never share this preview or your desktop.</p></div>${castHelp()}${openLobby()}`);
+          `<div class="grow">${addressControl()}<p class="sub">Share only the separate lobby tab or window. Keep this preview private.</p></div>${castHelp()}${openLobby()}`);
         dlg.classList.add('preview-window');
         const wrap=dlg.querySelector('.screen-wrap');
         const fit=new ResizeObserver(()=>{wrap.firstElementChild.style.transform='scale('+wrap.clientWidth/1280+')'});

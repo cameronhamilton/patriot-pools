@@ -166,3 +166,44 @@ test('Today onward skips past events and the office schedule keeps imported note
   await visit.tap();
   assert.match(await dialog.locator('[name=notes]').inputValue(),/Private supplier rates/);
 });
+
+test('Existing demos can preview and add sample events once or undo without changing their own appointments',async t=>{
+  const {page,dialog,open,submit,checks,appointments}=await office(t,390);
+  const samples=async()=>{
+    await open.click();
+    await dialog.getByRole('button',{name:'Preview sample events'}).click();
+  };
+  await samples();
+  assert.ok(await submit.isDisabled());
+  assert.match(await dialog.innerText(),/No new events/);
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  const visit=await page.evaluate(()=>{
+    const example=Pools.state.appts.find(a=>a.sampleKey);
+    Pools.commit('Older demo',s=>{
+      s.appts=s.appts.filter(a=>!a.sampleKey);
+      s.appts.push({id:Pools.uid(),title:'Own event',jobId:'',date:example.date,internal:true,importKey:'existing-import'});
+    },{quiet:true});
+    return example;
+  });
+  await page.reload();
+  const before=await appointments();
+  await samples();
+  assert.ok((await checks.count())>40);
+  assert.match(await dialog.innerText(),/Maple Fern Way · Jordan Lee/);
+  assert.deepEqual(await appointments(),before);
+  await dialog.getByRole('button',{name:'Clear',exact:true}).click();
+  await checks.first().check();
+  await submit.click();
+  const after=await appointments();
+  assert.deepEqual(after.slice(0,-1),before);
+  for(const key of ['jobId','crewId','sampleKey','internal','date','title'])assert.equal(after.at(-1)[key],visit[key]);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  assert.deepEqual(await appointments(),before);
+  await samples();
+  await submit.click();
+  await page.reload();
+  await samples();
+  assert.equal(await checks.count(),0);
+  assert.ok(await submit.isDisabled());
+  assert.deepEqual((await appointments()).filter(a=>!a.sampleKey),before);
+});

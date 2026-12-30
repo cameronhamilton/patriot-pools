@@ -4,7 +4,7 @@ December 30, 2026 · Compact office dashboard
 
 **Next milestone** — An office coordinator can prioritize a job, assign its lead and next task, confirm the start, and see a crew update without losing sight of the board.
 
-The compact dashboard includes a customizable grid, field suggestions, an address visibility control for the TV and Chrome casting instructions. The office calendar imports Google and Apple calendar files. The proposed changes below build on those features. The [existing prototype walkthrough](README.md) describes what can be tried now. Keep the 68 px desktop rows, optional dark mode, collapsible sidebar and mobile navigation. Use the selected job page for detail.
+The compact dashboard includes a customizable grid with optional materials, crew and approval widgets, field suggestions, an address visibility control for the TV and casting instructions for Windows and Mac. The office calendar includes sample events and imports Google and Apple calendar files. The proposed changes below build on those features. The [existing prototype walkthrough](README.md) describes what can be tried now. Keep the 68 px desktop rows, optional dark mode, collapsible sidebar and mobile navigation. Use the selected job page for detail.
 
 ## Decisions to validate with the office
 

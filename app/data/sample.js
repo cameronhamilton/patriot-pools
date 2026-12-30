@@ -327,9 +327,77 @@ function sampleData(settings) {
   archive(finish,-92,'Spare mosaic sheets are in the pool shed. Use lot SB-4186 if more are needed.');
 
   s.board.jobIds = [maple,lark,ridge,bramble].map(j=>j.id);
+  // Extra site visits sit alongside the existing scheduled starts and task bookings.
+  // Stable keys let an older demo preview this same schedule on another day.
+  function stop(job,owner,offset,time,duration,title,type='visit'){
+    const row=visit(job,null,offset,time,title,type,'',owner);
+    Object.assign(row,{duration,internal:true,sampleKey:`demo:${job.number}:${offset}:${time}`});
+    if(offset<0)row.outcome='Visited';
+  }
+  stop(maple,jordan,-20,'08:30',45,'Check spa shell curing');
+  stop(garden,elena,-19,'13:00',60,'Measure equipment enclosure');
+  stop(lark,marcus,-18,'09:00',60,'Mark excavation limits');
+  stop(lark,jordan,-17,'07:30',90,'Meet excavation crew');
+  stop(maple,marcus,-16,'10:00',45,'Verify patio elevations');
+  stop(garden,elena,-15,'08:00',90,'Inspect privacy screen posts','inspection');
+  stop(bramble,ben,-14,'11:30',45,'Confirm utility markings');
+  stop(lark,marcus,-13,'08:30',60,'Check subgrade and drainage');
+  stop(maple,jordan,-12,'14:00',45,'Confirm coping dimensions');
+  stop(bramble,elena,-11,'09:30',60,'Walk heater line route');
+  stop(lark,jordan,-10,'08:00',45,'Stage plumbing supplies','delivery');
+  stop(bramble,ben,-9,'09:00',45,'Inspect gas line trench','inspection');
+  stop(lark,marcus,-9,'14:00',60,'Verify plumbing runs');
+  stop(garden,elena,-8,'08:30',90,'Check heat pump clearance');
+  stop(ridge,ben,-7,'10:00',60,'Check grading at retaining wall');
+  stop(oak,elena,-6,'11:00',45,'Review paver samples','meeting');
+  stop(cove,ben,-5,'09:00',30,'Match limestone caps','meeting');
+  stop(maple,marcus,-5,'13:30',60,'Mark concrete forms');
+  stop(bramble,elena,-4,'15:30',45,'Verify heater connections');
+  stop(ridge,ben,-3,'08:00',60,'Review steel placement');
+  stop(maple,jordan,-3,'11:00',45,'Check patio pour');
+  stop(lark,marcus,-2,'09:00',60,'Witness pressure test','inspection');
+  stop(garden,elena,-2,'14:00',30,'Test water balance');
+  stop(lark,jordan,-1,'13:00',30,'Receive backfill sand','delivery');
+  stop(ridge,ben,1,'13:30',45,'Prepare inspection paperwork');
+  stop(bramble,elena,2,'08:00',45,'Receive fence panels','delivery');
+  stop(oak,elena,3,'13:00',45,'Check setback dimensions');
+  stop(maple,marcus,4,'09:00',60,'Check spa coping alignment');
+  stop(bramble,ben,5,'08:30',60,'Inspect gate swing','inspection');
+  stop(cove,ben,5,'14:00',30,'Receive limestone caps','delivery');
+  stop(lark,jordan,6,'14:30',45,'Review shell access');
+  stop(maple,marcus,7,'09:00',45,'Check deck reinforcement');
+  stop(cove,ben,7,'13:30',60,'Set spillway edge','install');
+  stop(maple,marcus,8,'07:30',90,'Meet concrete truck','delivery');
+  stop(cove,ben,9,'10:30',45,'Test repaired spillway');
+  stop(maple,jordan,10,'08:00',45,'Receive pump and controls','delivery');
+  stop(oak,elena,11,'11:00',30,'Follow up on county review','meeting');
+  stop(maple,jordan,12,'09:00',90,'Check pump pad connections');
+  stop(lark,marcus,13,'14:00',60,'Measure cover track');
+  stop(maple,marcus,14,'10:30',45,'Review plaster finish');
+  stop(lark,jordan,15,'08:30',30,'Receive cartridge filter','delivery');
+  stop(maple,marcus,16,'09:00',60,'Check fill level');
+  stop(lark,marcus,17,'11:00',45,'Review coping layout');
+  stop(lark,jordan,18,'08:30',90,'Fit filter and valves','install');
+  stop(maple,jordan,19,'14:00',45,'Check startup chemistry');
+  stop(maple,jordan,20,'10:00',60,'Demonstrate spa controls','meeting');
   for (const records of [s.log,s.updates,s.publications]) records.sort((a,b)=>b.at-a.at);
   return s;
 }
 
 P.sampleData = sampleData;
+
+// Older demos have different random IDs. Never match by a person's name alone.
+P.sampleCalendar = workspace => {
+  const demo=sampleData();
+  return demo.appts.filter(a=>a.sampleKey).map(a=>{
+    const source=demo.jobs.find(j=>j.id===a.jobId);
+    const name=demo.people.find(p=>p.id===a.crewId).name;
+    const jobs=workspace.jobs.filter(j=>!j.archived&&j.number===source.number&&
+      j.address===source.address&&j.client===source.client&&j.email===source.email);
+    const job=jobs.length===1&&jobs[0];
+    const owners=job&&workspace.people.filter(p=>p.name===name&&job.memberIds.includes(p.id));
+    if(owners?.length===1)return {...a,jobId:job.id,crewId:owners[0].id};
+    return {...a,jobId:'',crewId:'',title:'Sample · '+a.title,notes:'Fictional job · '+source.address};
+  });
+};
 })(globalThis.Pools);

@@ -16,8 +16,9 @@ after(async()=>{
   server?.close();
 });
 
-async function dashboard(t,width=1440){
-  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce',hasTouch:width<600});
+async function dashboard(t,width=1440,platform){
+  const userAgent=platform && 'Mozilla/5.0 ('+platform+') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
+  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce',hasTouch:width<600,userAgent});
   const errors=[];
   page.setDefaultTimeout(4500);
   page.on('pageerror',err=>errors.push(err.message));
@@ -113,37 +114,97 @@ test('On a phone an empty dashboard can be rebuilt and visits edited with the ot
   await fits();
 });
 
-test('Chrome casting help opens the public lobby in its own tab and is available from both previews',async t=>{
-  const p=await dashboard(t);
-  const guide=async scope=>{
-    await scope.getByRole('button',{name:'How to cast',exact:true}).click();
-    const dialog=p.locator('dialog[open]');
-    const text=await dialog.innerText();
-    assert.match(text,/same Wi-Fi/);
-    assert.match(text,/new lobby tab/);
-    assert.match(text,/Cast, save, and share/);
-    assert.match(text,/Sources[\s\S]+Cast tab/);
-    assert.match(text,/Never share the office tab/);
-    assert.match(text,/Stop casting/);
-    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    return dialog;
-  };
-  const dialog=await guide(p.locator('.lobby-control'));
+async function guide(p,scope=p.locator('.lobby-control')){
+  await scope.getByRole('button',{name:'How to cast',exact:true}).click();
+  const dialog=p.getByRole('dialog',{name:'How to cast',exact:true});
+  await dialog.waitFor();
+  assert.equal(await dialog.getByRole('tab').count(),2);
+  assert.match(await dialog.innerText(),/Never share the office tab/i);
+  assert.ok(await dialog.locator('.dlg-main').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  return dialog;
+}
+const method=(dialog,name)=>dialog.locator('details:visible').filter({has:dialog.page().locator('summary',{hasText:name})});
+const selectedTab=(dialog,name)=>dialog.getByRole('tab',{name,selected:true,exact:true});
+async function checkTab(dialog,name){
+  const selected=selectedTab(dialog,name);
+  assert.ok(await selected.evaluate(el=>el===document.activeElement));
+  const panel=dialog.getByRole('tabpanel');
+  assert.equal(await panel.count(),1);
+  assert.equal(await panel.getAttribute('id'),await selected.getAttribute('aria-controls'));
+}
+
+test('Windows casting help covers Google Cast, Apple TV and HDMI, with keyboard switching to Mac',async t=>{
+  const p=await dashboard(t,1440,'Windows NT 10.0; Win64; x64');
+  const saved=await records(p);
+  const dialog=await guide(p);
+  await selectedTab(dialog,'Windows').waitFor();
+  const google=method(dialog,'Google Cast');
+  assert.ok(await google.evaluate(el=>el.open));
+  assert.match(await dialog.innerText(),/same Wi[-‑ ]Fi/i);
+  assert.match(await google.innerText(),/Cast, save, and share/);
+  assert.match(await google.innerText(),/Sources[\s\S]+Cast tab/);
+  assert.match(await google.innerText(),/Stop casting/i);
+  const apple=method(dialog,'Apple TV');
+  await apple.locator('summary').click();
+  assert.match(await apple.innerText(),/software|third.party|AirPlay app/i);
+  const hdmi=method(dialog,'HDMI');
+  await hdmi.locator('summary').click();
+  assert.match(await hdmi.innerText(),/Win(?:dows)?(?: key)?\s*\+\s*P[\s\S]+Extend/i);
+  const help=method(dialog,'Troubleshooting');
+  await help.locator('summary').click();
+  assert.ok(await help.evaluate(el=>el.open));
+  await selectedTab(dialog,'Windows').press('ArrowRight');
+  await checkTab(dialog,'Mac');
+  assert.match(await dialog.innerText(),/Screen Mirroring/);
+  for(const [key,name] of [['ArrowLeft','Windows'],['End','Mac'],['Home','Windows']]){
+    await p.keyboard.press(key);
+    await checkTab(dialog,name);
+  }
+  assert.equal(await records(p),saved);
+});
+
+test('Mac defaults to AirPlay, keeps the address choice across tabs and opens only the TV board',async t=>{
+  const p=await dashboard(t,1440,'Macintosh; Intel Mac OS X 10_15_7');
+  const dialog=await guide(p);
+  await selectedTab(dialog,'Mac').waitFor();
+  const apple=method(dialog,'Apple TV');
+  assert.ok(await apple.evaluate(el=>el.open));
+  assert.match(await apple.innerText(),/Control Cent(?:er|re)[\s\S]+Screen Mirroring/);
+  assert.match(await apple.innerText(),/window/i);
+  const hdmi=method(dialog,'HDMI');
+  await hdmi.locator('summary').click();
+  assert.match(await hdmi.innerText(),/Displays/);
+  const google=method(dialog,'Google Cast');
+  await google.locator('summary').click();
+  assert.match(await google.innerText(),/Cast tab/);
+  const addresses=dialog.locator('[data-lobby-addresses]');
+  await addresses.uncheck();
+  await dialog.getByRole('tab',{name:'Windows'}).click();
+  assert.ok(!(await addresses.isChecked()));
+  assert.ok(!(await p.locator('.lobby-control [data-lobby-addresses]').isChecked()));
   const opened=p.context().waitForEvent('page');
-  await dialog.locator('a[href="lobby.html"]').click();
+  await dialog.getByRole('link',{name:/Open TV display/i}).click();
   const tv=await opened;
   await tv.locator('#lobby').waitFor();
   assert.equal(tv.url(),origin+'lobby.html');
   assert.equal(await tv.evaluate(()=>typeof Pools),'undefined');
+  await tv.getByText('Courtyard Spa',{exact:true}).waitFor();
+  assert.doesNotMatch(await tv.locator('main').innerText(),/Maple Fern Way/);
   await tv.close();
-  await p.keyboard.press('Escape');
-  for(const width of [1440,390]){
-    await p.setViewportSize({width,height:844});
-    if(width===390)await p.locator('nav [data-go=settings]').click();
+});
+
+test('An unknown platform falls back to Windows and both mobile previews reopen after casting help',async t=>{
+  const p=await dashboard(t,320,'X11; Linux x86_64');
+  for(const width of [320,390]){
+    await p.setViewportSize({width,height:680});
+    if(width===390)await p.locator('nav [data-go=settings]').tap();
     await p.locator('[data-board=preview]').click();
     await p.frameLocator('.lobby-frame').locator('#lobby').waitFor();
-    await guide(p.locator('.preview-window'));
-    await p.getByRole('button',{name:'Back to preview'}).click();
+    const dialog=await guide(p,p.locator('.preview-window'));
+    if(width===320)await selectedTab(dialog,'Windows').waitFor();
+    await dialog.getByRole('tab',{name:'Mac'}).tap();
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await p.getByRole('button',{name:'Back to preview'}).tap();
     await p.frameLocator('.lobby-frame').locator('#lobby').waitFor();
     await p.keyboard.press('Escape');
   }

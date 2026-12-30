@@ -46,7 +46,7 @@
       return {date,visits:visits.sort((x,y)=>P.bySlot(x.a,y.a))};
     });
     const steps=new Map(records.map(({j,next})=>[j.id,next]));
-    return {week,steps,due:affected(records,'due'),risk:affected(records,'risk')};
+    return {week,steps,records,due:affected(records,'due'),risk:affected(records,'risk')};
   };
   function toolbar(records,view){
     return `<div class="spread"><div><a href="#/dash">‹ Active jobs</a><h1>Dispatch</h1></div>
