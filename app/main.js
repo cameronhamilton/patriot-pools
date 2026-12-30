@@ -33,6 +33,8 @@
     help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3M12 17h.1',
     plus:'M5 12h14M12 5v14', search:'M18 10a8 8 0 11-16 0 8 8 0 0116 0M16 16l6 6',
     arrow:'M4 12h16M14 6l6 6-6 6',menu:'M4 6h16M4 12h16M4 18h16',
+    rowBelow:'M12 3v10m-4-4 4 4 4-4M3 17h18v4H3Z',
+    sunrise:'M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v5m-3-2 3-3 3 3M3 10l2 2m16-2-2 2',
     up:'M6 14l6-6 6 6',down:'M6 10l6 6 6-6', close:'M6 6l12 12M6 18L18 6',
     check:'M4 13l5 5L20 6',pin:'M4 10a8 8 0 1116 0q0 4-8 12Q4 14 4 10M15 10a3 3 0 11-6 0 3 3 0 016 0',
     clock:'M21 12a9 9 0 11-18 0 9 9 0 0118 0M12 7v5l4 2'
@@ -232,7 +234,7 @@
     const menu=`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>{
       if(mobile&&moreLinks.includes(key))return '';
       if(office&&key==='crew')title='Crew';
-      const shortcut=office&&!mobile&&key==='cal'?`<button class="dispatch-link" data-go="dash/dispatch" title="Dispatch" ${active==='dash/dispatch'?'aria-current="page"':''}>${icon('route')}<span>Dispatch</span></button>`:'';
+      const shortcut=office&&!mobile&&key==='jobs'?`<button class="dispatch-link" data-go="dash/dispatch" title="Dispatch" ${active==='dash/dispatch'?'aria-current="page"':''}>${icon('route')}<span>Dispatch</span></button>`:'';
       return shortcut+`<a data-go="${key}" title="${title}" href="#/${key}" ${active===key?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`;
     }).join('')}${more}</nav>`;
     const restoreFocus=chrome.querySelector('[data-theme-toggle]')===document.activeElement;

@@ -1,7 +1,7 @@
 /* The standalone display deliberately has no app shell, job store or write path. */
 (() => {
   const KEY=PoolTheme.displayKey;
-  const ROTATE=12000, TIMEOUT=60000;
+  const TIMEOUT=60000, PAGE_SIZE=6;
   const {activities,scenes}=LobbyCatalog;
   const statusLabels={next:'Up next',doing:'Underway',waiting:'Awaiting',complete:'Complete',planning:'Planning',handover:'Up next'};
   const known=(set,value)=>typeof value==='string'&&Object.hasOwn(set,value);
@@ -114,9 +114,8 @@
       }
     }
     const time=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'});
-    const render=()=>{
-      const cards=snapshot?.cards||[], pages=Math.max(1,Math.ceil(cards.length/6));
-      const perPage=Math.ceil(cards.length/pages);
+    const render=(rotating=false)=>{
+      const cards=snapshot?.cards||[], pages=Math.max(1,Math.ceil(cards.length/PAGE_SIZE));
       page%=pages;
       const now=new Date(), date=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       const stale=!snapshot||now-snapshot.at>TIMEOUT;
@@ -129,7 +128,7 @@
         return;
       }
       lastDraw=signature;
-      const grid=node('section',''),footer=node('footer','');
+      const grid=node('section','',rotating&&pages>1?'page-enter':''),footer=node('footer','');
       const totals=document.getElementById('totals');
       totals.replaceChildren(metric(cards.length,cards.length===1?'Active job':'Active jobs'));
       if(cards.length&&cards.every(c=>c.total!==undefined)){
@@ -137,7 +136,7 @@
         totals.append(metric(done,done===1?'Step complete':'Steps complete'));
       }
       if(!cards.length)grid.append(node('p',snapshot?'No active projects on display':'Waiting for the project board','blank'));
-      const visible=cards.slice(page*perPage,(page+1)*perPage);
+      const visible=cards.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE);
       grid.dataset.count=visible.length;
       visible.forEach((c,i)=>grid.append(card(c,i)));
       const pageInfo=node('span',`Page ${page+1} of ${pages}`,'pages');
@@ -150,27 +149,37 @@
       root.replaceChildren(grid,footer);
       fitTitles();
     };
+    let intervalMs,pageTimer,namesTimer;
+    function setRotation(seconds){
+      const ms=LobbyCatalog.pageTimer.normalize(seconds)*1000;
+      // A heartbeat updates the board without restarting the current page.
+      if(ms===intervalMs)return;
+      intervalMs=ms;
+      clearInterval(pageTimer);
+      function startPage(){
+        clearTimeout(namesTimer);
+        showNames(round*2);
+        namesTimer=setTimeout(()=>showNames(round*2+1),ms/2);
+      }
+      startPage();
+      pageTimer=setInterval(()=>{
+        page++;
+        if(page*PAGE_SIZE>=(snapshot?.cards.length||0))round++;
+        render(true);
+        startPage();
+      },ms);
+    }
     const update=()=>{
       snapshot=read();
       if(snapshot && window.top===window)ack?.postMessage(snapshot.at);
       if(snapshot)PoolTheme.apply(snapshot.theme);
       render();
+      setRotation(snapshot?.pageSeconds);
     };
     window.addEventListener('storage',ev=>{if(ev.key===KEY||!ev.key)update()});
     window.addEventListener('pageshow',update);
     window.addEventListener('resize',fitTitles);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
-    let secondHalf=false;
-    setInterval(()=>{
-      secondHalf=!secondHalf;
-      if(secondHalf)showNames(round*2+1);
-    },ROTATE/2);
-    setInterval(()=>{
-      page++;
-      if(page*6>=(snapshot?.cards.length||0))round++;
-      render();
-      showNames(round*2);
-    },ROTATE);
     setInterval(update,5000);
     update();
     document.fonts.ready.then(fitTitles);

@@ -1,5 +1,11 @@
 /* Only these activity and illustration codes may travel with a lobby card. */
 globalThis.LobbyCatalog=Object.freeze({
+  pageTimer:{
+    min:5,max:120,defaultSeconds:12,
+    normalize(seconds){
+      return Number.isInteger(seconds)&&seconds>=this.min&&seconds<=this.max?seconds:this.defaultSeconds;
+    }
+  },
   scenes:{classic:'Garden pool',spa:'Raised spa',lap:'Lap pool',falls:'Stone waterfall',terrace:'Sun terrace',none:'No illustration'},
   activities:{
     design:'Design review',permit:'Permitting',layout:'Site layout',dig:'Excavation',steel:'Steel reinforcement',

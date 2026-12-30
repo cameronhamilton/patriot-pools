@@ -179,8 +179,9 @@ test('Linked screenshots work alongside older and customized office records with
   await tour.goto(origin+'?demo=dispatch');
   assert.match(await tour.locator('.op-list h2').innerText(),/Stops/);
   await tour.goto(origin+'?demo=dashboard');
-  await tour.frameLocator('.lobby-thumb').getByText('740 Maple Fern Way',{exact:true}).waitFor({timeout:4000});
-  assert.equal(await tour.locator('.lobby-actions a').getAttribute('href'),'lobby.html?tour=1');
+  await tour.getByRole('button',{name:'TV view'}).click();
+  await tour.frameLocator('.lobby-frame').getByText('740 Maple Fern Way',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await tour.locator('.preview-window a').getAttribute('href'),'lobby.html?tour=1');
   assert.equal(await page.evaluate(()=>localStorage.getItem(Pools.KEY)),original);
   assert.equal(await page.evaluate(()=>Pools.readOnly),false);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(Pools.displayKey)).cards),[]);

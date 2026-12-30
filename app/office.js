@@ -323,14 +323,13 @@
       'Apply assignments',()=>P.commit('Sample assignments added',P.fillSampleAssignments,{close:true,undo:true}));
   }
   function settingsPage(){
-    const s=P.state.settings;
+    const s=P.state.settings,timer=LobbyCatalog.pageTimer;
     return `<div class="stack settings-page"><div class="spread"><h1>Settings</h1>${button('Switch demo view','view')}</div>
       <section class="panel appearance" aria-labelledby="theme-name">
         <span class="appearance-icon">${P.icon('moon')}</span>
         <div class="theme-copy"><h2 id="theme-name">Dark mode</h2>
           <p id="theme-help" class="sub">Applies to office, crew and homeowner views. The TV display always uses a dark background.</p></div>
         <button type="button" id="theme-switch" role="switch" aria-checked="${s.theme==='dark'}" aria-labelledby="theme-name" aria-describedby="theme-help"><span></span></button>
-        <button type="button" class="btn ghost sm" data-board="preview">${P.icon('tv')} Preview lobby display</button>
       </section>
       <div class="office-columns">
       <form class="panel stack" id="prefs"><h2>Company</h2>
@@ -346,6 +345,17 @@
         <button class="btn accent">Save settings</button>
       </form>
       <div class="stack">
+        <form id="lobby-timer" class="panel stack">
+          <div class="spread"><h2>Lobby display</h2>
+            <button type="button" class="btn ghost sm" data-board="preview">${P.icon('tv')} Preview lobby display</button>
+          </div>
+          <p id="timer-help" class="sub">With more than six active jobs, the TV cycles through pages. Choose a duration from ${timer.min} to ${timer.max} seconds.</p>
+          <div class="row">
+            ${input('Seconds per page','lobbyPageSeconds',timer.normalize(s.lobbyPageSeconds),'number',
+              `min="${timer.min}" max="${timer.max}" step="1" required aria-describedby="timer-help"`)}
+            <button type="submit" class="btn accent">Save timer</button>
+          </div>
+        </form>
         ${sampleAssignments().length?`<section class="panel spread"><p class="sub">Complete the crew details on existing demo jobs.</p>${button('Fill sample assignments','sampleAssignments')}</section>`:''}
         ${P.dataPanel()}
         <div class="panel spread"><span class="sub">Version ${VERSION}</span>${button('Check for updates','version')}</div>
@@ -354,6 +364,13 @@
   document.addEventListener('input',ev=>{if(ev.target.id==='contactSearch'){search=ev.target.value;document.getElementById('contactRows').innerHTML=customerRows()}});
   document.addEventListener('input',ev=>{if(ev.target.id==='crewSearch' && P.role==='admin'){crewSearch=ev.target.value;document.getElementById('crewRows').innerHTML=crewRows()}});
   document.addEventListener('submit',ev=>{
+    if(ev.target.id==='lobby-timer'){
+      ev.preventDefault();
+      if(P.role!=='admin'||!ev.target.reportValidity())return;
+      const seconds=ev.target.elements.lobbyPageSeconds.valueAsNumber;
+      P.commit('TV timer saved',s=>{s.settings.lobbyPageSeconds=seconds},{render:false});
+      return;
+    }
     if(ev.target.id!=='prefs'||P.role!=='admin')return;
     ev.preventDefault();const values=Object.fromEntries(new FormData(ev.target));
     P.commit('Settings saved',s=>{

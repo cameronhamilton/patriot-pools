@@ -90,6 +90,9 @@ test('Long job addresses and customer names stay above dashboard actions on phon
 test('Sidebar width persists independently of office records and unsaved fields',async t=>{
   const page=await office(t);
   const collapse=button(page,'Collapse sidebar'), expand=button(page,'Expand sidebar');
+  const labels=page.locator('#chrome nav [data-go] > span');
+  const expected=['Dashboard','Dispatch','Jobs','Calendar','Materials','Customers','Crew','Messages','Settings'];
+  assert.deepEqual(await labels.allTextContents(),expected);
   const company=page.locator('#prefs [name=company]');
   const saved=await records(page);
   const wide=await tab(page,'Jobs').boundingBox();
@@ -99,6 +102,11 @@ test('Sidebar width persists independently of office records and unsaved fields'
   assert.equal(await expand.getAttribute('aria-expanded'),'false');
   assert.equal(await company.inputValue(),'Draft company');
   assert.equal(await records(page),saved);
+  assert.deepEqual(await labels.allTextContents(),expected);
+  const dispatch=page.locator('#chrome nav [data-go="dash/dispatch"]');
+  await dispatch.click();
+  assert.equal(await dispatch.getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('main h1').innerText(),'Dispatch');
   await tab(page,'Jobs').click();
   assert.equal(await tab(page,'Jobs').getAttribute('aria-current'),'page');
   await expand.waitFor();

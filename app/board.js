@@ -62,7 +62,10 @@
         phase:phaseOf(j,next,total),progress:pct,done,total,status,scene:scene(j),last:activity(last),current:activity(next)
       };
     });
-    return {version:1,at:Date.now(),theme:PoolTheme.normalize(P.state.settings.theme),cards};
+    const timer=LobbyCatalog.pageTimer, seconds=timer.normalize(P.state.settings.lobbyPageSeconds);
+    const data={version:1,at:Date.now(),theme:PoolTheme.normalize(P.state.settings.theme),cards};
+    if(seconds!==timer.defaultSeconds)data.pageSeconds=seconds;
+    return data;
   }
   function publishBoard(){
     if(P.readOnly)return;
@@ -233,9 +236,8 @@
     return `<section class="panel" id="attention"><div class="spread"><h2>Needs attention</h2>${activeFilter?btn('','filter','Show all alerts','Show all','office-back'):'<span class="pill">'+alerts.length+'</span>'}</div>
     <div class="office-list">${visible.map(a=>`<div data-w-job="${e(a.j.id)}"><div class="grow"><b>${e(a.title)}</b><div class="sub">${e(a.subtitle)} · ${go(a.j)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up.</p>'}</div></section>`;
   }
-  function boardStats(open,{week,due,risk}){
+  function boardStats({week,due,risk}){
     const stats=[
-      ['jobs','Open jobs',open,'jobs'],
       ['cal','Visits today',week[0].visits.length,week[0].visits.some(v=>!v.j)?'cal/'+week[0].date:'dash/dispatch'],
       ['materials','Materials due',due,'dash/due'],
       ['warn','Blocked or at risk',risk,'dash/risk']
@@ -244,6 +246,32 @@
       `<button data-go="${route}">${icon(ic)}<span>${name}<b>${n}</b></span></button>`).join('')}</section>`;
   }
   let scheduleDate;
+  function dayStops(visits){
+    if(!visits.length)return '<p class="empty">No visits scheduled for this day.</p>';
+    const periods=[
+      {label:'Morning',symbol:'sunrise',stops:[]},
+      {label:'Afternoon',symbol:'sun',stops:[]},
+      {label:'Evening',symbol:'moon',stops:[]}
+    ];
+    const allDay=[];
+    for(const {j,a} of visits){
+      const stop=`<button data-board="visit" data-id="${e(a.id)}">
+        <time>${e(P.clock(a.time))}</time>
+        <span><b>${e(j?j.address:a.title)}</b><small>${j?e(a.title):'Office only'}</small></span>
+      </button>`;
+      if(!a.time)allDay.push(stop);
+      else{
+        const hour=Number(a.time.split(':')[0]);
+        periods[hour<12?0:hour<17?1:2].stops.push(stop);
+      }
+    }
+    const timed=allDay.length===visits.length?'':periods.map(({label,symbol,stops})=>`
+      <div class="day-period">
+        <h3>${icon(symbol)}${label}</h3>
+        ${stops.join('')||'<p>No visits</p>'}
+      </div>`).join('');
+    return timed+(allDay.length?`<div class="day-untimed">${allDay.join('')}</div>`:'');
+  }
   function schedule(week){
     const selected=week.find(d=>d.date===scheduleDate)||week[0];
     const title=selected===week[0]?"Today's schedule":P.date(selected.date);
@@ -260,11 +288,7 @@
             <span>${'<i></i>'.repeat(Math.min(count,3))}</span></button>`;
         }).join('')}
       </div>
-      <div class="day-stops">${selected.visits.map(({j,a})=>`
-        <button data-board="visit" data-id="${a.id}">
-          <time>${e(P.clock(a.time))}</time>
-          <span><b>${e(j?j.address:a.title)}</b><small>${j?e(a.title):'Office only'}</small></span>
-        </button>`).join('')||'<p class="empty">No visits scheduled for this day.</p>'}</div>
+      <div class="day-stops">${dayStops(selected.visits)}</div>
       <a class="all-jobs" href="#/cal/${selected.date}">View calendar ${icon('arrow')}</a>
     </section>`;
   }
@@ -322,11 +346,11 @@
       <div class="spread board-heading"><div><h1>Active jobs <span>${chosen.length}</span></h1><p class="date-line">${date}</p></div>
       <div class="row">
         ${btn('','customize','Customize dashboard',icon('settings')+'<span>Customize</span>','btn ghost customize-board')}
-        <a class="btn ghost" href="#/dash/dispatch" aria-label="Dispatch" title="Dispatch">${icon('clock')} Dispatch</a>
+        ${btn('','preview','TV view',icon('tv')+' TV view','btn ghost','aria-haspopup="dialog"')}
         ${btn('','new','New job',icon('plus')+' New job','btn')}
       </div></div>
       ${P.widgets.grid({
-        stats:()=>boardStats(jobs.length,dispatch),
+        stats:()=>boardStats(dispatch),
         active:()=>`<section class="active-area" data-widget="active" data-drop="add" aria-label="Active jobs">
           ${chosen.length?`<div class="active-grid">
             <div class="job-columns" aria-hidden="true"><span>Job</span><span>Step status</span><span>Phase</span><span>Next step</span><span>Crew</span></div>

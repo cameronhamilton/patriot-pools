@@ -34,7 +34,9 @@ See the [user feedback plan](FEEDBACK_PLAN.md) for the next office, crew and hom
 
 Choose **Dashboard → Customize** to edit the dashboard in place. Drag a widget to move it, pull an edge to change its width or height, or drag a corner to change both. Nearby widgets adjust as you drag. Wider lists show more columns. Taller Active jobs widgets show more jobs while keeping the rows compact. On phones, widgets stack in one column. Drag the top grip to reorder them and the bottom edge to resize them.
 
-Use **×** to hide a widget. Open **Widgets** to restore it, set exact sizes, change the order with arrows or choose **Reset defaults**. The default six include **Needs attention**. You can also enable **Customer replies**, **Materials due**, **Crew gaps** and **Pending approvals**. Choose **Save layout** to keep the changes in this browser, or **Cancel** to discard them. Editing the layout preserves job priority and the TV board.
+Drag a widget to **Drop here to start a new row** to keep it below the others. Use **×** to hide a widget. Open **Widgets** to restore it, set exact sizes, move it to a new row or choose **Reset defaults**. Optional widgets include **Lobby display**, **Customer replies**, **Materials due**, **Crew gaps** and **Pending approvals**. Choose **Save layout** to keep the changes in this browser, or **Cancel** to discard them. Editing the layout preserves job priority and the TV board.
+
+By default, **Today’s schedule** takes up two-thirds of the desktop row beside **Needs attention**. A wide schedule groups the selected day’s events into **Morning**, **Afternoon** (from noon) and **Evening** (from 5 PM). All-day events appear below the timed visits. Narrow schedules show a single chronological list.
 
 ## Reuse previous entries
 
@@ -64,7 +66,7 @@ New demos and older backups without a theme start in light mode. The preference 
 
 ## Demonstrate the lobby board
 
-1. In **Dashboard → Lobby display**, check **Preview**. Job addresses are shown by default. Turn off **Show job addresses** to use anonymous labels on every TV. Assigned names stay visible. Choose **How to cast**, select **Windows** or **Mac**, then **Open TV display**. Share only the separate lobby tab or window. Keep both tabs open in the same browser profile and the laptop awake.
+1. Select **TV view** at the top of the dashboard to preview the lobby board. Job addresses are shown by default. Turn off **Show job addresses** to use anonymous labels on every TV. Assigned names stay visible. Choose **How to cast**, select **Windows** or **Mac**, then **Open TV display**. Share only the separate lobby tab or window. Keep both tabs open in the same browser profile and the laptop awake.
    - For [Google Cast](https://support.google.com/chromecast/answer/3228332?hl=en), open the new tab in Chrome and choose **⋮ → Cast, save, and share → Cast → Sources → Cast tab**. Select your TV.
    - For [Apple TV on a Mac](https://support.apple.com/guide/mac-help/stream-video-and-audio-with-airplay-mchld7e543a0/mac), drag the lobby tab into a separate window. Use **Control Center → Screen Mirroring** to share that window or extend the display.
    - For HDMI, extend the desktop using [Windows + P](https://support.microsoft.com/en-us/windows/hardware/display-graphics/how-to-use-multiple-monitors-in-windows) or [Mac display settings](https://support.apple.com/guide/mac-help/displays-settings-on-mac-mh40768/mac). Move only the lobby window onto the TV.
@@ -74,7 +76,11 @@ New demos and older backups without a theme start in light mode. The preference 
 5. Open a job’s three-dot menu and select **TV display settings** or its current anonymous label. Edit the fallback label, milestone or activity. Pool illustrations are off unless selected for a job. Check names and labels before casting.
 6. Open Messages on the laptop. The display stays on the ordered board. Maple Fern starts at **10 of 16** for office staff. Homeowners see **7 of 13** and the lobby shows **54%**. The three ordering tasks are internal.
 
-The lobby shows up to six jobs per page and rotates every 12 seconds. Seven jobs split into pages of four and three. The dashboard confirms when the local lobby tab responds. Check the physical TV to confirm casting. Each card shows the phase, latest dated completion, current or upcoming activity, named job assignments with the lead first, and public progress. Long rosters cycle through names. The generic in-house assignment stays hidden. A job with no assignments displays **Unassigned**. The display receives the chosen heading, roster names, preset activities, optional illustration code, status, counts, theme and refresh time. It excludes customer names, contact fields, custom task titles, photos, appointments and private notes. The editing tab refreshes it on save and every 12 seconds. After a minute without a refresh, the display warns that updates are paused.
+The lobby keeps a fixed grid of three columns and two rows. Jobs fill the grid from left to right. The seventh job starts at the top left of the next page. A brief fade marks each page change unless the device prefers reduced motion. The dashboard confirms when the local lobby tab responds. Check the physical TV to confirm casting.
+
+Pages rotate every 12 seconds by default. To change the interval, open **Settings → Lobby display**, enter **Seconds per page** (5–120 whole seconds) and select **Save timer**. The new interval applies to the preview and any open TV tab in the same browser profile.
+
+Each card shows the phase, latest dated completion, current or upcoming activity, named job assignments with the lead first, and public progress. Long rosters cycle through names. The generic in-house assignment stays hidden. A job with no assignments displays **Unassigned**. The display receives the chosen heading, roster names, preset activities, optional illustration code, status, counts, theme, page interval and refresh time. It excludes customer names, contact fields, custom task titles, photos, appointments and private notes. The editing tab refreshes it on save and every 12 seconds. After a minute without a refresh, the display warns that updates are paused.
 
 ## Walk through a project
 

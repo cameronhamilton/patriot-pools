@@ -45,7 +45,7 @@ test('Wider widgets add columns in place and collapse back to one column on a ph
   await width('attention',6);
   assert.equal(await columns('attention'),3);
   await width('schedule',6);
-  assert.ok(await columns('schedule','.day-stops button')>=3);
+  assert.equal(await columns('schedule','.day-period h3'),3);
   for(const id of ['materials','replies']){
     await p.locator('[data-widget-row="'+id+'"] input').check();
     await width(id,6);
@@ -58,6 +58,32 @@ test('Wider widgets add columns in place and collapse back to one column on a ph
   for(const id of ['attention','materials','replies'])assert.equal(await columns(id),1);
   assert.equal(await columns('schedule','.day-stops button'),1);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
+test('The selected day groups local times at noon and 5 PM, with all-day events kept separate',async t=>{
+  const p=await dashboard(t,1440);
+  const schedule=panel(p,'schedule');
+  await p.evaluate(()=>Pools.commit('Day periods',s=>{
+    const date=Pools.ymd(),next=Pools.dayOffset(1);
+    for(const a of s.appts)if(a.date===date||a.date===next)a.date=Pools.dayOffset(2);
+    for(const time of ['17:00','16:59','','11:59','12:00','00:00','23:59']){
+      s.appts.push({id:Pools.uid(),jobId:'',date,time,title:'Office meeting '+(time||'all day'),internal:true});
+    }
+  }));
+  const headings=schedule.locator('.day-period h3:visible');
+  const times=['12:00 AM','11:59 AM','12:00 PM','4:59 PM','5:00 PM','11:59 PM','All day'];
+  assert.deepEqual(await headings.allTextContents(),['Morning','Afternoon','Evening']);
+  for(let i=0;i<3;i++){
+    assert.deepEqual(await schedule.locator('.day-period').nth(i).locator('time').allTextContents(),times.slice(i*2,i*2+2));
+  }
+  assert.equal(await schedule.locator('.day-untimed time').innerText(),'All day');
+  await p.setViewportSize({width:390,height:844});
+  assert.equal(await headings.count(),0);
+  assert.deepEqual(await schedule.locator('time').allTextContents(),times);
+  await p.setViewportSize({width:1440,height:900});
+  await schedule.locator('.schedule-week button').nth(1).click();
+  assert.match(await schedule.innerText(),/No visits scheduled for this day/);
+  assert.equal(await schedule.locator('[data-board=visit]').count(),0);
 });
 
 test('Saved seven-widget layouts keep their order and opt into three new widgets on a phone',async t=>{
@@ -82,7 +108,7 @@ test('Saved seven-widget layouts keep their order and opt into three new widgets
 
 test('Office widgets open the exact order, unowned step and pending scope change',async t=>{
   const p=await dashboard(t);
-  assert.deepEqual(await visible(p),['stats','active','available','attention','schedule','lobby']);
+  assert.deepEqual(await visible(p),['stats','active','available','attention','schedule']);
   await p.evaluate(()=>Pools.commit('Unassign excavation',s=>{
     const task=s.jobs.flatMap(j=>j.tasks).find(step=>step.title==='Stake out the pool and excavate');
     Object.assign(task,{ownerId:'',who:''});

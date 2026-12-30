@@ -9,25 +9,28 @@
     materials:'Materials due',gaps:'Crew gaps',approvals:'Pending approvals'
   };
   const ids=Object.keys(titles);
-  const optional=['replies','materials','gaps','approvals'];
+  const optional=['lobby','replies','materials','gaps','approvals'];
   const widths=[[2,'1/3'],[3,'1/2'],[4,'2/3'],[6,'Full']];
-  const initial={stats:[6,1],active:[4,5],available:[2,5],attention:[2,4],schedule:[2,4],lobby:[2,4]};
-  const minRows=(id,w)=>id==='stats'?(w===6?1:2):['active','schedule'].includes(id)?4:3;
+  const initial={stats:[6,1],active:[4,5],available:[2,5],attention:[2,4],schedule:[4,4],lobby:[2,4]};
+  const minRows=id=>id==='stats'?1:['active','schedule'].includes(id)?4:3;
   function size(id,w,h){
     const [cols,rows]=initial[id]||[3,5];
     const width=widths.some(([n])=>n===w)?w:cols;
-    return {w:width,h:Math.max(minRows(id,width),Math.min(10,Number.isInteger(h)?h:rows))};
+    return {w:width,h:Math.max(minRows(id),Math.min(10,Number.isInteger(h)?h:rows))};
   }
   const sizes=saved=>Object.fromEntries(ids.map(id=>[id,size(id,saved?.[id]?.w,saved?.[id]?.h)]));
-  const defaults=()=>({order:[...ids],hidden:[...optional],sizes:sizes()});
-  // Update saved copies of the old preset without moving customized widgets.
+  const defaults=()=>({order:[...ids],hidden:[...optional],sizes:sizes(),rowStarts:[]});
+  // Update only exact copies of either six-widget preset. Keep explicit row breaks
+  // and any layouts saved after Lobby display became optional.
   function previousDefault(value){
-    const prior=['stats','active','schedule','attention','available','lobby',...optional];
-    if(value.version||value.order.join()!==prior.join()||value.hidden.join()!==optional.join())return false;
+    const prior=['stats','active','schedule','attention','available',...optional];
+    const paired=value.order.join()===ids.join();
+    if(value.version>=3||value.rowStarts?.length||value.hidden.join()!==optional.slice(1).join())return false;
+    if(!paired&&(value.version||value.order.join()!==prior.join()))return false;
     if(!value.sizes)return true;
     const height=value.sizes.active?.h;
-    if(height!==5&&height!==6)return false;
-    const old={...initial,active:[4,height],schedule:[2,height],available:[2,4]};
+    if(height!==5&&(paired||height!==6))return false;
+    const old=paired?{...initial,schedule:[2,4]}:{...initial,active:[4,height],schedule:[2,height],available:[2,4]};
     return ids.every(id=>{
       const [w,h]=old[id]||[3,5];
       return value.sizes[id]?.w===w&&value.sizes[id].h===h;
@@ -42,7 +45,8 @@
         // Older layouts stored order and visibility only. Keep explicit choices.
         const missing=ids.filter(id=>!value.order.includes(id));
         if(missing.every(id=>optional.includes(id)||id==='attention')){
-          return {order:value.order.concat(missing),sizes:sizes(value.sizes),
+          const rowStarts=Array.isArray(value.rowStarts)?value.order.filter(id=>value.rowStarts.includes(id)):[];
+          return {order:value.order.concat(missing),sizes:sizes(value.sizes),rowStarts,
             hidden:ids.filter(id=>value.hidden.includes(id)||missing.includes(id)&&optional.includes(id))};
         }
       }
@@ -110,20 +114,31 @@
   }
 
   const span=({w,h})=>`--columns:${w};--rows:${h};--tablet:${w===4?'var(--tablet-wide,2)':w===6?2:1}`;
+  // Fill gaps within each grid, never across a manual row break.
+  function groups({order,rowStarts}){
+    const rows=[];
+    for(const id of order){
+      if(!rows.length||rowStarts.includes(id))rows.push([]);
+      rows.at(-1).push(id);
+    }
+    return rows;
+  }
+  const visibleGroups=layout=>groups(layout).map(group=>group.filter(id=>!layout.hidden.includes(id))).filter(group=>group.length);
   function grid(views,records){
     const panels={...views,materials:()=>materials(records),gaps:()=>gaps(records),approvals:()=>approvals(records)};
-    const {order,hidden,sizes}=read();
+    const layout=read(),{hidden,sizes}=layout;
     const cell=id=>`<div class="widget-slot" data-slot="${id}" style="${span(sizes[id])}">${panels[id]()}</div>`;
-    const visible=order.filter(id=>!hidden.includes(id)).map(cell);
-    return `<div class="board-grid">${visible.join('')||
-      '<div class="panel empty">No widgets selected. Use Customize to add widgets to your dashboard.</div>'}</div>
+    const visible=visibleGroups(layout);
+    const grids=(visible.length?visible:[[]]).map(group=>`<div class="board-grid">${group.map(cell).join('')||
+      '<div class="panel empty">No widgets selected. Use Customize to add widgets to your dashboard.</div>'}</div>`);
+    return `<div class="widget-groups">${grids.join('')}</div>
       <template data-hidden-widgets>${hidden.map(cell).join('')}</template>`;
   }
 
   function customize(){
     const board=document.querySelector('.board-home');
     if(!board||board.classList.contains('widget-editing'))return;
-    const grid=board.querySelector('.board-grid');
+    const grid=board.querySelector('.widget-groups');
     let draft=read();
     board.classList.add('widget-editing');
     board.querySelector('.board-heading').outerHTML=`
@@ -148,8 +163,12 @@
     const status=toolbar.querySelector('[role=status]');
     const row=id=>list.querySelector(`[data-widget-row="${id}"]`);
     const hidden=board.querySelector('[data-hidden-widgets]').content;
-    const slots=new Map([...grid.children,...hidden.children].filter(n=>n.dataset.slot).map(n=>[n.dataset.slot,n]));
-    grid.querySelector(':scope > .empty')?.remove();
+    const slots=new Map([...grid.querySelectorAll('[data-slot]'),...hidden.children].map(n=>[n.dataset.slot,n]));
+    grid.querySelector('.board-grid > .empty')?.remove();
+    const drop=document.createElement('div');
+    drop.className='widget-new-row';
+    drop.innerHTML=P.icon('rowBelow')+'Drop here to start a new row';
+    grid.after(drop);
     for(const [id,box] of slots){
       // Block job actions and native job dragging only for the lifetime of this edit.
       box.firstElementChild.inert=true;
@@ -170,21 +189,28 @@
     }
     toggle.onclick=()=>showOptions(settings.hidden);
     function layout(){
-      const visible=draft.order.filter(id=>!draft.hidden.includes(id));
+      const rows=visibleGroups(draft);
       for(const id of draft.hidden)hidden.append(slots.get(id));
       empty.remove();
-      visible.forEach((id,index)=>{
-        const slot=slots.get(id);
-        if(grid.children[index]!==slot)grid.insertBefore(slot,grid.children[index]||null);
-        slot.style.cssText=span(draft.sizes[id]);
+      rows.forEach((group,i)=>{
+        const cells=grid.children[i]||grid.appendChild(document.createElement('div'));
+        cells.className='board-grid';
+        group.forEach((id,index)=>{
+          const slot=slots.get(id);
+          if(cells.children[index]!==slot)cells.insertBefore(slot,cells.children[index]||null);
+          slot.style.cssText=span(draft.sizes[id]);
+        });
       });
-      if(!visible.length)grid.append(empty);
-      status.textContent=`${visible.length} of ${ids.length} visible`;
+      while(grid.children.length>Math.max(1,rows.length))grid.lastElementChild.remove();
+      if(!rows.length)grid.firstElementChild.append(empty);
+      const count=ids.length-draft.hidden.length;
+      drop.hidden=count<2;
+      status.textContent=`${count} of ${ids.length} visible`;
     }
     const options=(items,current)=>items.map(([n,label])=>
       `<option value="${n}" ${current===n?'selected':''}>${label}</option>`).join('');
-    const heights=(id,{w,h})=>{
-      const min=minRows(id,w);
+    const heights=(id,{h})=>{
+      const min=minRows(id);
       return options(Array.from({length:11-min},(_,i)=>[i+min,i+min]),h);
     };
     function draw(){
@@ -196,17 +222,37 @@
           <label><input type="checkbox" ${checked?'checked':''}> ${name}</label>
           <select aria-label="${name} width" data-size="w" ${checked?'':'disabled'}>${options(widths,size.w)}</select>
           <select aria-label="${name} height in rows" data-size="h" ${checked?'':'disabled'}>${heights(id,size)}</select>
-          <div>${arrow('up',i===0)}${arrow('down',i===ids.length-1)}</div>
+          <div>${arrow('up',i===0)}${arrow('down',i===ids.length-1)}
+            <button type="button" data-widget-action="new-row" aria-label="Move ${name} to a new row below"
+              title="Move to a new row below" ${checked?'':'disabled'}>${P.icon('rowBelow')}</button></div>
         </li>`;
       }).join('');
       layout();
     }
     function move(id,to,action){
       const from=draft.order.indexOf(id);
-      if(from<0||to<0||to>=ids.length||from===to)return;
-      draft.order.splice(from,1);
-      draft.order.splice(to,0,id);
+      const newRow=action==='new-row';
+      if(from<0||(!newRow&&(to<0||to>=ids.length||from===to)))return;
+      const rows=groups(draft);
+      const source=rows.find(group=>group.includes(id));
+      source.splice(source.indexOf(id),1);
+      if(newRow)rows.push([id]);
+      else{
+        const target=draft.order[to],dest=rows.find(group=>group.includes(target));
+        dest.splice(dest.indexOf(target)+(from<to?1:0),0,id);
+      }
+      draft.order=rows.flat();
+      draft.rowStarts=rows.filter(group=>group.length).slice(1).map(group=>group[0]);
       draw();
+      if(newRow){
+        if(!settings.hidden){
+          showOptions(false);
+          toggle.focus({preventScroll:true});
+        }
+        slots.get(id).scrollIntoView({block:'nearest'});
+        status.textContent=`${titles[id]} moved to a new row`;
+        return;
+      }
       if(action){
         const focus=row(id).querySelector(`[data-widget-action="${action}"]:enabled`)||row(id).querySelector('input');
         focus.focus({preventScroll:true});
@@ -234,7 +280,7 @@
         return;
       }
       draft.hidden=el.checked?draft.hidden.filter(k=>k!==id):[...draft.hidden,id];
-      for(const select of item.querySelectorAll('select'))select.disabled=!el.checked;
+      for(const control of item.querySelectorAll('select,[data-widget-action="new-row"]'))control.disabled=!el.checked;
       layout();
     };
     list.onclick=ev=>{
@@ -263,7 +309,11 @@
       if(!edge&&ev.pointerType==='touch'&&!ev.target.closest('.widget-grab'))return;
       ev.preventDefault();
       const id=slot.dataset.slot;
-      const gesture=edge?resizeDrag(grid,slot,edge,ev,draft.sizes,resize):moveDrag(grid,slot,ev,target=>move(id,draft.order.indexOf(target)));
+      const gesture=edge?resizeDrag(slot.parentElement,slot,edge,ev,draft.sizes,resize):
+        moveDrag(grid,slot,ev,drop,target=>{
+          if(target===drop)move(id,null,'new-row');
+          else move(id,draft.order.indexOf(target.dataset.slot));
+        });
       grid.setPointerCapture(ev.pointerId);
       grid.onpointermove=e=>{if(e.pointerId===ev.pointerId)gesture.update(e)};
       function finish(e){
@@ -280,7 +330,7 @@
     }
     toolbar.querySelector('[data-widget-action=cancel]').onclick=finish;
     toolbar.querySelector('[data-widget-action=save]').onclick=()=>{
-      try{localStorage.setItem(key,JSON.stringify({...draft,version:2}))}
+      try{localStorage.setItem(key,JSON.stringify({...draft,version:3}))}
       catch{P.toast('Could not save the layout. Check available browser storage.');return}
       finish();
     };
@@ -296,7 +346,6 @@
     const peer=horizontal&&tracks===6&&[...grid.children].find(el=>el!==slot&&el.offsetTop===slot.offsetTop&&
       (left?el.offsetLeft<slot.offsetLeft:el.offsetLeft>slot.offsetLeft)&&sizes[el.dataset.slot].w+w===6);
     const other=peer&&peer.dataset.slot,initial=other&&sizes[other];
-    const rows=tracks===1&&id==='stats'?Math.max(h,2):h;
     const y=start.pageY;
     slot.classList.add('resizing');
     return {
@@ -310,7 +359,7 @@
           width=dx>0?6:3;
         }
         const delta=vertical?Math.round((event.pageY-y)/step):0;
-        const height=delta?rows+delta:h;
+        const height=h+delta;
         if(other)resize(other,width===6?initial.w:6-width,initial.h);
         resize(id,width,height);
         const count=sizes[id].h;
@@ -328,23 +377,28 @@
     };
   }
 
-  function moveDrag(grid,slot,start,move){
+  function moveDrag(grid,slot,start,drop,move){
     let target,frame,x=start.clientX,y=start.clientY;
     const initialY=start.pageY;
     const box=slot.getBoundingClientRect(),bounds=grid.getBoundingClientRect();
+    const bottom=drop.hidden?bounds.bottom:drop.getBoundingClientRect().bottom;
+    const scrollEdge=matchMedia('(max-width:900px)').matches?120:65;
     const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
     function position(){
       const dx=clamp(x-start.clientX,bounds.left-box.left,bounds.right-box.right);
-      const dy=clamp(y+window.scrollY-initialY,bounds.top-box.top,bounds.bottom-box.bottom);
+      const dy=clamp(y+window.scrollY-initialY,bounds.top-box.top,bottom-box.bottom);
       slot.style.translate=`${dx}px ${dy}px`;
       target?.classList.remove('widget-target');
-      target=document.elementFromPoint(x,y)?.closest('[data-slot]');
+      // Auto-scroll can carry the last row past a stationary pointer. Keep the
+      // bottom margin in the drop area, even when the mobile nav overlaps it.
+      const below=!drop.hidden&&x>=bounds.left&&x<=bounds.right&&y>=drop.getBoundingClientRect().top-8;
+      target=below?drop:document.elementFromPoint(x,y)?.closest('[data-slot]');
       target?.classList.add('widget-target');
     }
     function scroll(){
       if(!grid.isConnected)return;
       const top=grid.previousElementSibling.getBoundingClientRect().bottom;
-      const distance=y<top+28?-12:y>innerHeight-65?12:0;
+      const distance=y<top+28?-12:y>innerHeight-scrollEdge?12:0;
       if(distance){
         window.scrollBy(0,distance);
         position();
@@ -366,7 +420,7 @@
         slot.style.translate='';
         slot.classList.remove('widget-drag');
         target?.classList.remove('widget-target');
-        if(!cancel&&target)move(target.dataset.slot);
+        if(!cancel&&target)move(target);
       }
     };
   }

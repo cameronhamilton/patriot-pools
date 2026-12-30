@@ -267,7 +267,7 @@ test('dispatch fits three rows, moves linked crew and leaves board priority inta
   const {p,go}=await open(t);
   assert.equal(await p.locator('.active-job').count(),4);
   assert.equal(await p.locator('.op-counts').count(),0);
-  await p.locator('a[href="#/dash/dispatch"]').click();
+  await p.locator('nav [data-go="dash/dispatch"]').click();
   assert.ok(await p.locator('[data-select]').count()>=3);
   assert.ok(await p.locator('[data-select]').nth(2).evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
   const row=p.locator('[data-select]').filter({hasText:'Backfill trenches'});
@@ -459,7 +459,7 @@ test('the full timeline keeps every shared step visible while navigating phases,
 });
 test('dispatch, job controls and received stock stay out of the primary workflow until requested',async t=>{
   const {p,go,ids}=await open(t);
-  await p.locator('.board-heading a[href="#/dash/dispatch"]').click();
+  await p.locator('nav [data-go="dash/dispatch"]').click();
   assert.equal(await p.locator('.op-detail').count(),0);
   await p.locator('.op-name').first().click();
   await p.getByLabel('Close job details').click();

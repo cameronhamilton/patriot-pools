@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const serve=require('../scripts/serve');
 
-async function workspace(t,{emptyBoard=false}={}) {
+async function workspace(t,{emptyBoard=false,lobbyWidget=false}={}) {
   const server=serve();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>server.close());
@@ -18,6 +18,12 @@ async function workspace(t,{emptyBoard=false}={}) {
   const url='http://127.0.0.1:'+server.address().port+'/patriot-pools/';
   await p.goto(url);
   if(emptyBoard)await p.evaluate(()=>Pools.commit('Clear active jobs',s=>{s.board.jobIds=[]},{quiet:true}));
+  if(lobbyWidget){
+    await p.getByRole('button',{name:'Customize dashboard'}).click();
+    await p.locator('[data-widget-action=options]').click();
+    await p.locator('[data-widget-row=lobby]').getByRole('checkbox').check();
+    await p.locator('[data-widget-action=save]').click();
+  }
   const click=selector=>p.locator(selector).first().click();
   return {context,p,click,url};
 }
@@ -25,7 +31,7 @@ const labels=p=>p.locator('article h2').allTextContents();
 const order=p=>p.locator('.active-job .board-link').allTextContents();
 
 test('Drag, assign, prioritize and undo while the lobby shows assigned crew and anonymous project labels',async t=>{
-  const {context,p,click}=await workspace(t,{emptyBoard:true});
+  const {context,p,click}=await workspace(t,{emptyBoard:true,lobbyWidget:true});
   await p.locator('.lobby-control [data-lobby-addresses]').uncheck();
   const {maple,bramble,lead,owner}=await p.evaluate(()=>{
     Pools.commit('Clear Maple assignment',s=>{
@@ -102,7 +108,7 @@ test('Drag, assign, prioritize and undo while the lobby shows assigned crew and 
   assert.deepEqual(await labels(tv),[bramble,maple]);
   const assigned=await cards.last().locator('[data-board=assign]').getAttribute('aria-label');
   assert.ok(assigned.includes(lead.name)&&assigned.includes(owner.name+' (lead)'));
-  await click('[data-board=preview]');
+  await p.locator('.board-heading [data-board=preview]').click();
   await p.frameLocator('.lobby-frame').getByText(bramble,{exact:true}).waitFor();
   await click('[data-close]');
   await click('nav [data-go=log]');
@@ -126,7 +132,7 @@ test('Drag, assign, prioritize and undo while the lobby shows assigned crew and 
 });
 
 test('The TV shows addresses by default and the preview can switch all displays to anonymous labels',async t=>{
-  const {context,p,click,url}=await workspace(t);
+  const {context,p,click,url}=await workspace(t,{lobbyWidget:true});
   const address='5924 North Woodland Ridge Parkway, Building 17, Suite 11, Greensboro, NC 27410';
   const {addresses,projects,lead}=await p.evaluate(address=>{
     Pools.commit('Test TV headings and crews',s=>{
@@ -157,7 +163,7 @@ test('The TV shows addresses by default and the preview can switch all displays 
   assert.equal(await articles.nth(1).locator('.crew').count(),0);
   assert.equal(await articles.nth(2).locator('.crew').innerText(),'Unassigned');
   assert.doesNotMatch(await tv.locator('main').innerText(),/In-house crew/i);
-  await click('[data-board=preview]');
+  await p.locator('.board-heading [data-board=preview]').click();
   const preview=p.frameLocator('.lobby-frame');
   await preview.getByText(address,{exact:true}).waitFor();
   await p.locator('dialog [data-lobby-addresses]').uncheck();
@@ -213,7 +219,7 @@ test('The lobby follows crew edits, cycles long rosters, and ignores aliases and
 });
 
 test('The lobby rejects private labels and updates after a crew member completes an assigned step',async t=>{
-  const {p,click}=await workspace(t,{emptyBoard:true});
+  const {p,click}=await workspace(t,{emptyBoard:true,lobbyWidget:true});
   await p.locator('.lobby-control [data-lobby-addresses]').uncheck();
   const [otherLabel,crewName]=await p.evaluate(()=>[Pools.state.jobs[1].displayLabel,Pools.state.people[0].name]);
   await click('[data-board=add]');
@@ -245,22 +251,74 @@ test('The lobby rejects private labels and updates after a crew member completes
   assert.match(await p.locator('main').innerText(),/8 of 13 steps complete/);
 });
 
-test('Seven projects rotate, recover after a stale connection and disappear from display on archive',async t=>{
-  const {context,p,url}=await workspace(t);
+async function sevenProjects(p){
   const projects=await p.evaluate(()=>{
     const open=Pools.state.jobs.filter(j=>!j.archived);
     Pools.commit('Test board',s=>{s.board.jobIds=open.map(j=>j.id)});
     return open.map(j=>j.address);
   });
   assert.equal(projects.length,7);
+  return projects;
+}
+
+test('Settings saves the page timer and changes rotation on an open TV',async t=>{
+  const {context,p,url}=await workspace(t);
+  const projects=await sevenProjects(p);
+  await p.locator('nav [data-go=settings]').click();
+  const seconds=p.locator('input[name=lobbyPageSeconds]');
+  const save=p.getByRole('button',{name:'Save timer',exact:true});
+  assert.equal(await seconds.inputValue(),'12');
+  for(const invalid of ['4','121']){
+    await seconds.fill(invalid);
+    assert.equal(await seconds.evaluate(el=>el.checkValidity()),false);
+  }
   const tv=await context.newPage();
   await tv.clock.install();
   await tv.goto(url+'lobby.html');
-  assert.deepEqual(await labels(tv),projects.slice(0,4));
+  assert.deepEqual(await labels(tv),projects.slice(0,6));
+  await seconds.fill('20');
+  await save.click();
+  await tv.clock.runFor(19000);
+  assert.deepEqual(await labels(tv),projects.slice(0,6));
+  await tv.clock.runFor(1500);
+  assert.deepEqual(await labels(tv),projects.slice(6));
+  await seconds.fill('5');
+  await save.click();
+  await tv.clock.runFor(4000);
+  assert.deepEqual(await labels(tv),projects.slice(6));
+  await tv.clock.runFor(1500);
+  assert.deepEqual(await labels(tv),projects.slice(0,6));
+  await p.reload();
+  assert.equal(await seconds.inputValue(),'5');
+});
+
+test('Seven projects rotate, recover after a stale connection and disappear from display on archive',async t=>{
+  const {context,p,url}=await workspace(t);
+  const projects=await sevenProjects(p);
+  const tv=await context.newPage();
+  await tv.emulateMedia({reducedMotion:'no-preference'});
+  await tv.clock.install();
+  await tv.goto(url+'lobby.html');
+  const animation=()=>tv.locator('#lobby section').evaluate(grid=>getComputedStyle(grid).animationName);
+  assert.equal(await animation(),'none');
+  assert.deepEqual(await labels(tv),projects.slice(0,6));
+  const firstSlot=await tv.locator('article').first().boundingBox();
   assert.equal(await tv.evaluate(()=>document.documentElement.scrollHeight),720);
   await tv.clock.fastForward(12500);
   await tv.getByText('Page 2 of 2').waitFor();
-  assert.deepEqual(await labels(tv),projects.slice(4));
+  assert.deepEqual(await labels(tv),projects.slice(6));
+  assert.deepEqual(await tv.locator('article').boundingBox(),firstSlot);
+  assert.equal(await animation(),'lobby-page-in');
+  await p.evaluate(()=>Pools.commit('Update address',s=>{s.jobs.find(j=>j.id===s.board.jobIds[6]).address='21 Maple Street'}));
+  await tv.getByText('21 Maple Street',{exact:true}).waitFor();
+  assert.equal(await animation(),'none');
+  await tv.emulateMedia({reducedMotion:'reduce'});
+  await tv.clock.fastForward(12500);
+  await tv.getByText('Page 1 of 2').waitFor();
+  assert.equal(await animation(),'none');
+  await tv.clock.fastForward(12500);
+  await tv.getByText('Page 2 of 2').waitFor();
+  assert.equal(await animation(),'none');
   await p.evaluate(()=>Pools.commit('Archive',s=>{s.jobs.find(j=>j.id===s.board.jobIds[6]).archived=true}));
   await tv.getByText('Page 1 of 1').waitFor();
   assert.deepEqual(await labels(tv),projects.slice(0,6));
@@ -305,7 +363,7 @@ test('Quota failure and a second editor cannot replace the saved board or publis
 });
 
 test('A suspended editor keeps an open draft, then reloads the winning change before updating the TV',async t=>{
-  const {context,p,click,url}=await workspace(t,{emptyBoard:true});
+  const {context,p,click,url}=await workspace(t,{emptyBoard:true,lobbyWidget:true});
   await p.locator('.lobby-control [data-lobby-addresses]').uncheck();
   await click('[data-board=add]');
   await click('.card-menu summary');
@@ -395,7 +453,7 @@ test('Mobile contact creation and explicit merge keep jobs distinct and preserve
 });
 
 test('Lobby activity and step counts follow public progress without copying job text',async t=>{
-  const {p,context,click,url}=await workspace(t);
+  const {p,context,click,url}=await workspace(t,{lobbyWidget:true});
   await p.locator('.lobby-control [data-lobby-addresses]').uncheck();
   const tv=await context.newPage();
   await tv.goto(url+'lobby.html');
@@ -439,12 +497,13 @@ test('Lobby activity and step counts follow public progress without copying job 
   await tv.getByText('Waiting for the project board').waitFor();
   assert.doesNotMatch(await tv.locator('body').innerText(),/Do not publish/);
 });
-test('Lobby cards fit at TV sizes with one to six long addresses and older snapshots',async t=>{
+test('Lobby cards keep their slots in a 3 by 2 TV grid with one to six long addresses and older snapshots',async t=>{
   const {p,context,url}=await workspace(t);
   const tv=await context.newPage();
   await tv.goto(url+'lobby.html');
-  for(const [width,height] of [[1280,720],[1920,1080],[1366,640]]){
+  for(const [width,height] of [[1280,720],[1920,1080],[1366,640],[1655,1252]]){
     await tv.setViewportSize({width,height});
+    let slots=[];
     for(let n=1;n<=6;n++){
       await p.evaluate(n=>Pools.commit('Layout sample',s=>{
         s.board.jobIds=s.jobs.filter(j=>!j.archived).slice(0,n).map((j,i)=>{
@@ -454,10 +513,15 @@ test('Lobby cards fit at TV sizes with one to six long addresses and older snaps
       },{quiet:true}),n);
       await tv.waitForFunction(n=>document.querySelectorAll('article').length===n,n);
       assert.deepEqual(await labels(tv),Array.from({length:n},(_,i)=>'W'.repeat(179)+i));
+      const rects=await tv.locator('article').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().toJSON()));
+      assert.deepEqual(rects.slice(0,-1),slots,'Adding a project moved or resized an existing card');
+      slots=rects;
       assert.ok(await tv.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&
         document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('article')].every(card=>
           card.querySelector('.bottom').getBoundingClientRect().bottom<=card.getBoundingClientRect().bottom+1)));
     }
+    assert.equal(new Set(slots.map(r=>r.x)).size,3);
+    assert.equal(new Set(slots.map(r=>r.y)).size,2);
   }
   await p.evaluate(()=>localStorage.setItem('pp.lobby.1',JSON.stringify({version:1,at:Date.now(),cards:[
     {label:'Earlier pool',crew:'Crew A',progress:33,phase:'Planning'}]})));

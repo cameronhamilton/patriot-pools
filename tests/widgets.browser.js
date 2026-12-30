@@ -30,13 +30,45 @@ async function dashboard(t,width=1440,platform){
   await page.evaluate(()=>document.fonts.ready);
   return page;
 }
-const defaults=['stats','active','available','attention','schedule','lobby'];
+const defaults=['stats','active','available','attention','schedule'];
 const widgets=p=>p.locator('.board-home [data-widget]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
 const records=p=>p.evaluate(()=>localStorage.getItem(Pools.KEY));
 const customize=p=>p.getByRole('button',{name:'Customize dashboard',exact:true});
 const row=(p,key)=>p.locator('[data-widget-row="'+key+'"]');
 const action=(scope,key)=>scope.locator('[data-widget-action="'+key+'"]');
 const checkbox=(p,key)=>row(p,key).getByRole('checkbox');
+
+async function enableLobby(p){
+  await customize(p).click();
+  await action(p,'options').click();
+  await checkbox(p,'lobby').check();
+  await action(p,'save').click();
+}
+
+test('TV view opens the preview without a visible Lobby display widget or a second Dispatch shortcut',async t=>{
+  const p=await dashboard(t);
+  const heading=p.locator('.board-heading');
+  assert.equal(await p.locator('.lobby-control,.lobby-thumb').count(),0);
+  assert.equal(await heading.getByText('Dispatch',{exact:true}).count(),0);
+  assert.equal(await p.locator('nav [data-go="dash/dispatch"]').count(),1);
+  await heading.getByRole('button',{name:'TV view',exact:true}).click();
+  await p.getByRole('dialog',{name:'Lobby preview'}).waitFor();
+  await p.frameLocator('.lobby-frame').locator('article').first().waitFor();
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.lobby-control,.lobby-thumb').count(),0);
+});
+
+test('Job overview keeps the three actionable counts in a single row on desktop and phones',async t=>{
+  const p=await dashboard(t);
+  const buttons=p.locator('.board-stats button');
+  for(const width of [1440,768,390,320]){
+    await p.setViewportSize({width,height:850});
+    assert.deepEqual(await buttons.evaluateAll(items=>items.map(b=>b.querySelector('span').firstChild.textContent)),
+      ['Visits today','Materials due','Blocked or at risk']);
+    assert.ok(await buttons.evaluateAll(items=>items.every(b=>b.querySelector('b').offsetTop===items[0].querySelector('b').offsetTop&&
+      b.scrollWidth<=b.clientWidth&&b.scrollHeight<=b.clientHeight)));
+  }
+});
 
 test('Visible dashboard panels line up across each desktop row as the job list grows',async t=>{
   const p=await dashboard(t);
@@ -49,10 +81,15 @@ test('Visible dashboard panels line up across each desktop row as the job list g
   for(let jobs=4;jobs<=6;jobs++){
     if(jobs>4)await p.locator('.available-job [data-board=add]').first().click();
     assert.equal(await p.locator('.active-job').count(),jobs);
-    for(const width of [1440,1280]){
+    for(const width of [1440,1280,1024]){
       await p.setViewportSize({width,height:900});
       await aligned('.active-grid','.pool-rail');
-      await aligned('.day-schedule','.lobby-control');
+      await aligned('[data-slot=attention]','.day-schedule');
+      const schedule=await p.locator('[data-slot=schedule]').boundingBox();
+      const active=await p.locator('[data-slot=active]').boundingBox();
+      const available=await p.locator('[data-slot=available]').boundingBox();
+      assert.ok(Math.abs(schedule.width-active.width)<1);
+      assert.ok(Math.abs(schedule.x+schedule.width-available.x-available.width)<1);
     }
   }
 });
@@ -95,6 +132,16 @@ test('Only unchanged copies of the previous dashboard preset adopt the new pairi
   layout.sizes.schedule.h=5;
   layout.version=2;
   assert.deepEqual(await open(),prior);
+  const previous=[...defaults,'lobby'];
+  layout.order=[...previous,...hidden];
+  layout.sizes.schedule.h=4;
+  layout.sizes.available.h=5;
+  assert.deepEqual(await open(),defaults);
+  layout.rowStarts=['lobby'];
+  assert.deepEqual(await open(),previous);
+  layout.rowStarts=[];
+  layout.sizes.schedule.w=3;
+  assert.deepEqual(await open(),previous);
 });
 
 test('Increasing Active jobs height reveals more work without stretching the rows',async t=>{
@@ -118,13 +165,14 @@ test('Hide, add, move and reset widgets without changing job records or board pr
   assert.deepEqual(await widgets(p),defaults);
   await customize(p).click();
   await action(p,'options').click();
-  await checkbox(p,'lobby').uncheck();
+  await checkbox(p,'lobby').check();
   await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
   assert.deepEqual(await widgets(p),defaults);
   await customize(p).click();
   await action(p,'options').click();
-  assert.equal(await checkbox(p,'lobby').isChecked(),true);
+  assert.equal(await checkbox(p,'lobby').isChecked(),false);
+  await checkbox(p,'lobby').check();
   await checkbox(p,'schedule').uncheck();
   await checkbox(p,'replies').check();
   await action(row(p,'available'),'up').click();
@@ -171,7 +219,7 @@ test('Live dashboard editing resizes the actual widgets, reflows neighbors and s
   await slot('active').dragTo(slot('available'));
   await action(p,'save').click();
   await p.reload();
-  assert.deepEqual(await widgets(p),['stats','available','active','attention','schedule','lobby']);
+  assert.deepEqual(await widgets(p),['stats','available','active','attention','schedule']);
   const changed=await slot('active').boundingBox();
   assert.ok(changed.width<original.width && changed.height>original.height);
   assert.ok(Math.abs(changed.width-(await slot('available').boundingBox()).width)<1);
@@ -188,6 +236,70 @@ test('Live dashboard editing resizes the actual widgets, reflows neighbors and s
   }
   assert.ok((await slot('active').boundingBox()).y>(await slot('available').boundingBox()).y);
   assert.equal(await records(p),saved);
+});
+
+test('Dropping a widget on a new row preserves its size and prevents backfill until moved back',async t=>{
+  const p=await dashboard(t),saved=await records(p);
+  await p.setViewportSize({width:1440,height:1300});
+  const attention=p.locator('[data-slot=attention]'),schedule=p.locator('[data-slot=schedule]');
+  const zone=p.locator('.widget-new-row');
+  const before=await attention.boundingBox();
+  const separate=async()=>{
+    const tile=await attention.boundingBox();
+    const others=await p.locator('[data-slot]:not([data-slot=attention])').evaluateAll(els=>
+      els.map(el=>el.getBoundingClientRect().bottom));
+    assert.ok(tile.y>Math.max(...others),'Needs attention should start below all other widgets');
+    assert.ok(Math.abs(tile.width-before.width)<=1&&tile.height===before.height);
+  };
+  await customize(p).click();
+  await attention.dragTo(zone);
+  await separate();
+  await action(p,'save').click();
+  assert.equal(await zone.isVisible(),false);
+  await p.reload();
+  await separate();
+  assert.equal((await widgets(p)).at(-1),'attention');
+  await customize(p).click();
+  await attention.dragTo(schedule);
+  await action(p,'save').click();
+  await p.reload();
+  assert.deepEqual(await widgets(p),defaults);
+  assert.equal((await attention.boundingBox()).y,(await schedule.boundingBox()).y);
+  assert.equal(await records(p),saved);
+});
+
+test('A phone drag can scroll to the new row without losing its target at the bottom',async t=>{
+  const p=await dashboard(t,390);
+  await customize(p).tap();
+  const grab=p.locator('[data-slot=attention] .widget-grab');
+  await grab.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const box=await grab.boundingBox(),x=box.x+box.width/2;
+  const session=await p.context().newCDPSession(p);
+  const touch=(type,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+  await touch('touchStart',box.y+box.height/2);
+  await touch('touchMove',p.viewportSize().height-75);
+  await p.waitForFunction(()=>scrollY+innerHeight>=document.documentElement.scrollHeight-1);
+  await p.locator('.widget-new-row.widget-target').waitFor();
+  await touch('touchEnd');
+  assert.equal((await widgets(p)).at(-1),'attention');
+  await action(p,'save').tap();
+  await p.setViewportSize({width:1440,height:1220});
+  const schedule=await p.locator('[data-slot=schedule]').boundingBox();
+  const attention=await p.locator('[data-slot=attention]').boundingBox();
+  assert.ok(attention.y>schedule.y+schedule.height);
+});
+
+test('The Widgets menu can put the last tile on a new row and Cancel restores the shared row',async t=>{
+  const p=await dashboard(t,390);
+  const attention=p.locator('[data-slot=attention]'),schedule=p.locator('[data-slot=schedule]');
+  await customize(p).tap();
+  await action(p,'options').tap();
+  await action(row(p,'schedule'),'new-row').tap();
+  await p.setViewportSize({width:1440,height:1300});
+  const previous=await attention.boundingBox();
+  assert.ok((await schedule.boundingBox()).y>previous.y+previous.height);
+  await action(p,'cancel').click();
+  assert.equal((await attention.boundingBox()).y,(await schedule.boundingBox()).y);
 });
 
 test('Touch editing changes height and order without moving jobs, and a canceled hide restores the widget',async t=>{
@@ -255,6 +367,7 @@ test('On a phone an empty dashboard can be rebuilt and visits edited with the ot
 
 test('Lobby thumbnail tracks the public board without claiming a separate TV tab',async t=>{
   const p=await dashboard(t);
+  await enableLobby(p);
   const widget=p.locator('.lobby-control');
   const thumb=p.frameLocator('.lobby-thumb');
   const first=thumb.locator('article').first();
@@ -286,6 +399,7 @@ test('Lobby thumbnail tracks the public board without claiming a separate TV tab
 
 test('Lobby thumbnail fits the widget at phone, desktop and live edit sizes',async t=>{
   const p=await dashboard(t);
+  await enableLobby(p);
   const thumb=p.locator('.lobby-thumb');
   const fits=async()=>{
     const {width,height}=await thumb.boundingBox();
@@ -335,6 +449,7 @@ async function checkTab(dialog,name){
 
 test('Windows casting help covers Google Cast, Apple TV and HDMI, with keyboard switching to Mac',async t=>{
   const p=await dashboard(t,1440,'Windows NT 10.0; Win64; x64');
+  await enableLobby(p);
   const saved=await records(p);
   const dialog=await guide(p);
   await selectedTab(dialog,'Windows').waitFor();
@@ -365,6 +480,7 @@ test('Windows casting help covers Google Cast, Apple TV and HDMI, with keyboard 
 
 test('Mac defaults to AirPlay, keeps the address choice across tabs and opens only the TV board',async t=>{
   const p=await dashboard(t,1440,'Macintosh; Intel Mac OS X 10_15_7');
+  await enableLobby(p);
   const dialog=await guide(p);
   await selectedTab(dialog,'Mac').waitFor();
   const apple=method(dialog,'Apple TV');
