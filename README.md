@@ -14,14 +14,35 @@ Open [the dashboard](http://127.0.0.1:4173/) in Chrome. Keep the terminal open. 
 
 New workspaces use the day you open the demo to schedule visits, material orders and inspections. Saved projects keep their original dates. To try the new examples without changing an existing workspace, open the dashboard in a private browser window. A reset replaces all saved records in that browser profile and origin.
 
-## Find the right view in 5.5
+See the [user feedback plan](FEEDBACK_PLAN.md) for the next office, crew and homeowner changes and how to verify them. The [published workspace](https://cameronhamilton.github.io/patriot-pools/) and [earlier design concepts](https://cameronhamilton.github.io/patriot-pools/mockups/) are available on GitHub Pages.
 
-- **Dashboard** opens on Active jobs. Drag projects into priority order, choose the step owner beside the next action or select the crew initials to edit the team. Use the three-dot menu to move, complete or remove work. The bell opens items needing review.
+## Find the right view
+
+- **Office navigation** starts with an expanded sidebar on desktop. Use the button beside **Office** to switch between labels and icons. This browser remembers the width. Phones use the bottom tabs. Select the magnifying glass or press **Ctrl+K** to search open jobs by address, customer or job number.
+- **Dashboard** opens on Active jobs. Pick a day in the seven-day schedule to see upcoming visits. Select a visit to edit it or **View calendar** to open that date. Drag projects into priority order, choose the step owner beside the next action or select the crew initials to edit the team. Use the three-dot menu to move, complete or remove work. Select a step status to see the reason. The indicator pulses twice when a visible status changes, unless reduced motion is enabled. The bell opens items needing review.
 - **Dispatch** shows today's stops and tomorrow's schedule. Select a project to see its blockers and visit details. The four filters count affected projects across all open jobs, including jobs outside the lobby board.
 - **Jobs** supports search, grouping by phase and History. Inside a job, open **Crew & dates** for the proposed dates and scheduled start. Use **Step actions** for changes, completion and site updates. A partial handover requires a follow-up owner, date and note.
 - **Calendar → Crew week** shows a weekly grid or a daily agenda on a phone. Select a visit to edit its status or duration. Review overlapping visits before accepting a conflict.
 - **Materials** opens on outstanding orders. Group by supplier or job. Switch to **Received** or **All** for earlier deliveries. Enter an amount and unit, a descriptive quantity, or a follow-up date for a pending quantity.
 - **Customers → Quotes** includes a draft calculator for the office's own rates. Use **Use estimate** to apply the result to a draft. Approved changes can link to a public step, release an order and flag affected dates for review.
+
+## Personalize the dashboard
+
+Choose **Dashboard → Customize**. Check or uncheck widgets, then drag the rows or use the up and down arrows. Select **Save layout**. **Needs attention** and **Customer replies** are optional additions to the five default widgets. Choose **Reset defaults → Save layout** to start over. These preferences stay in the current browser. Changing the layout preserves job priority and the TV board.
+
+## Reuse previous entries
+
+Type part of a saved value in an editable field or click an empty field. Press **Alt + ↓** for available suggestions, including dates, times, quantities and recent searches. Use **↑** or **↓** and **Enter** to select a value, or press **Escape** to keep typing. Selecting a suggestion changes only that field. Check quantities, dates and contact details before saving.
+
+Suggestions come from saved records for the same kind of field. Canceled edits, failed saves and undone additions stay out. Conversations use the same sender, job and channel. Search history stays in memory for this tab. Company settings keep up to five prior values per text field. File pickers, bulk imports and fixed-choice controls retain their own controls.
+
+## Import a Google or Apple calendar
+
+1. In [Google Calendar on a computer](https://support.google.com/calendar/answer/37111), open the calendar’s menu and select **Settings and sharing → Export calendar**. Extract the .ics file if the download is a ZIP. In [Apple Calendar on Mac](https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac), select one calendar and choose **File → Export → Export**.
+2. In the office view, open **Calendar → Import calendar** and choose one .ics file. Review dates, local times and warnings. Select individual events, **Today onward**, or **Select all**.
+3. Choose **Import selected**. The calendar opens on the first imported date. **Undo** reverses the batch. Appointments start as **Office only**. Open one to link it to a job and assign crew. Check the notes and visibility when linking work.
+
+The browser processes the file locally. Import makes a one-time copy. Reimporting skips previously imported event IDs and occurrences, including ones edited since the first import. It does not synchronize edits or deletions. The limit is 5 MB and 5,000 events. Common repeating events become individual appointments. Open-ended series cover up to a year from today or the future start. Multi-day events appear on their first day. Review the warnings for unsupported rules and dates.
 
 ## Explore the homeowner timeline
 
@@ -31,25 +52,25 @@ Select **Concrete pad** to open the approved note and photo. Use **Jump to curre
 
 ## Choose the display theme
 
-In the Office view, open **Settings → Dark mode**. The switch saves immediately and updates the office, crew, and homeowner views plus any open lobby tab in the same browser profile and origin. Choose **Preview lobby display** beside it to see the TV layout. Switching the theme leaves unfinished company edits in the form. **Save settings** saves those edits separately.
+Use the moon or sun in the Office toolbar or open **Settings → Dark mode**. The change saves immediately and updates the office, crew, and homeowner views plus any open lobby tab in the same browser profile and origin. Choose **Preview lobby display** in Settings to see the TV layout. Switching the theme leaves unfinished company edits in the form. **Save settings** saves those edits separately.
 
 New demos and older backups without a theme start in light mode. The preference survives reloads, backups and demo resets. If the TV tab was already open before this version was installed, refresh that tab once to load the new display code.
 
 ## Demonstrate the lobby board
 
-1. Choose **Open lobby display** on Dashboard. Cast **only that tab**, or move it to an extended display. Mirroring the entire desktop exposes office activity. Keep the laptop awake with both tabs open in the same browser profile.
+1. In **Dashboard → Lobby display**, check **Preview**. Job addresses are shown by default. Turn off **Show job addresses** to use anonymous labels on every TV. Assigned names stay visible. Select **How to cast** for instructions. On the same Wi-Fi as the TV, choose **Open lobby display**. In the new tab, use Chrome’s **⋮ → Cast, save, and share → Cast → Sources → Cast tab**, then choose the TV. Keep both tabs open in the same browser profile and the laptop awake. Never cast the office tab or your desktop. Use Chrome’s Cast icon and **Stop casting** to finish. See [Google’s casting guide](https://support.google.com/chromecast/answer/3228332?hl=en).
 2. In the office tab, drag **86 Heron Point Lane** into **Active Jobs**. On a phone or keyboard, use the plus button. Four other projects are already on the board.
 3. Choose **Assign crew**, select two people, set the lead and choose the next step’s owner. Save. The job lead and step owner can differ. Use **Settings → People & crews** to add individuals, crews and subcontractors.
 4. Drag Bramblewood ahead of Maple Fern or use **Move up** in its card menu. Remove a card and use **Undo**. Removing a card keeps the job and history. Archiving the job also removes it from the board.
-5. Click the TV label on a card to set the project label, crew alias, milestone and illustration. You can also pick a preset activity for the current public step. This choice stays with that step after completion. Check **Preview** before casting. Use anonymous labels. Review custom text manually since automatic checks catch only some private details.
+5. Open a job’s three-dot menu and select **TV display settings** or its current anonymous label. Edit the fallback label, milestone or activity. Pool illustrations are off unless selected for a job. Check names and labels before casting.
 6. Open Messages on the laptop. The display stays on the ordered board. Maple Fern starts at **10 of 16** for office staff. Homeowners see **7 of 13** and the lobby shows **54%**. The three ordering tasks are internal.
 
-The lobby shows up to six jobs per page and rotates every 12 seconds. Seven jobs split into pages of four and three. The dashboard confirms when the local lobby tab responds. Check the physical TV to confirm casting. The header counts jobs and completed public steps across all pages. Cards show the most recently completed dated step and the current or upcoming activity. Only preset activity categories and illustration codes travel with the public counts, status, labels, phase, crew aliases, theme and refresh metadata. The illustrations represent pool styles. No job photos, custom task titles, appointments or notes are sent to the display. The editing tab refreshes it on save and every 12 seconds. After a minute without a refresh, the display warns that updates are paused. The remaining hardware check is readability, timing and reconnection on the owner's actual laptop and TV.
+The lobby shows up to six jobs per page and rotates every 12 seconds. Seven jobs split into pages of four and three. The dashboard confirms when the local lobby tab responds. Check the physical TV to confirm casting. Each card shows the phase, latest dated completion, current or upcoming activity, named job assignments with the lead first, and public progress. Long rosters cycle through names. The generic in-house assignment stays hidden. A job with no assignments displays **Unassigned**. The display receives the chosen heading, roster names, preset activities, optional illustration code, status, counts, theme and refresh time. It excludes customer names, contact fields, custom task titles, photos, appointments and private notes. The editing tab refreshes it on save and every 12 seconds. After a minute without a refresh, the display warns that updates are paused.
 
 ## Walk through a project
 
 - **Office.** Open a job by address. Edit proposed dates and confirm the scheduled start independently. Moving the start flags related visits and orders for review. Use **Materials** for editable item suggestions, quantity, unit, supplier, order, delivery and installation details. Use **History** to record handover and archive the work. Search archived jobs by address, product, serial number or supplier. Try **TW27-63851** for a replacement pump or **SB-4186** for a tile lot.
-- **Crew.** Use the top-right view selector to switch from **Office** to **Crew** and choose the person assigned to the step. Choose **Jordan Lee** to see the afternoon backfill visit at Larkspur Hollow on the first day. Open Today, My jobs or Calendar. Report a delay, update an assigned visit or submit a photo and note for office review. A change to a locked start needs approval.
+- **Crew.** Use the view selector at the bottom of the desktop sidebar or at the top of the phone screen to switch from **Office** to **Crew** and choose the person assigned to the step. Choose **Jordan Lee** to see the afternoon backfill visit at Larkspur Hollow on the first day. Open Today, My jobs or Calendar. Report a delay, update an assigned visit or submit a photo and note for office review. A change to a locked start needs approval.
 - **Office review.** Return to Office. Open the dashboard bell and choose **Crew updates**, review the submission, select the photos to share and edit the customer caption. For exactly two selected images, optionally enable the Before and After comparison. Preview and publish. The original submission stays private. Messages keeps customer questions open until an explicit reply or **Handled**.
 - **Homeowner.** Choose **Homeowner** and Maple Fern from the view selector. Select a milestone and then choose **Concrete pad** to see an approved photo, note and the next step. Ask about the step to start a message. **Preview project** from an office contact is read-only and leaves unread counts unchanged.
 - **Quotes.** In the homeowner view, inspect the pending waterfall lights add-on. Acceptance changes the project total from $68,500 to $70,850 and releases the associated order once. Declining keeps the original total. Use the office customer's **Quotes** tab to prepare a new revision or scope change.

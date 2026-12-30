@@ -129,6 +129,7 @@
     if(!remove) ids.splice(ids.includes(beforeId)?ids.indexOf(beforeId):ids.length,0,id);
     s.board.jobIds=ids;
   }
+  P.isHouseCrew=name=>/^in[\s-]*house(?:\s+crew)?$/i.test(String(name||'').trim());
   P.lobbyLabelAllowed=(label,s=P.state)=>{
     if(!label || typeof label!=='string' || /@|https?:|(?:\d\D*){7}/i.test(label))return false;
     const normalize=str=>String(str||'').trim().replace(/\s+/g,' ').toLowerCase();

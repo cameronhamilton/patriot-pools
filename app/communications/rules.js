@@ -101,7 +101,8 @@
   function milestoneSteps(s,j,id) { return publicSteps(s,j).filter(t => t.milestoneId === id); }
   function crewName(s,t) {
     if (s.settings.showCrew !== true || t.internal || !P.committed(t,s)) return '';
-    return s.people.find(p=>p.id===t.ownerId)?.name || t.who || '';
+    const name=s.people.find(p=>p.id===t.ownerId)?.name || t.who || '';
+    return P.isHouseCrew(name)?'':name;
   }
   const sender=s=>s.settings.senderName || P.companyName(s.settings);
   // Capture contact and branding values when sending so a later Settings edit

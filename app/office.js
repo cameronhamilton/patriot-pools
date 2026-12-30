@@ -24,14 +24,14 @@
   }
   function editPerson(id='',callback){
     const x=P.person(id)||{};
-    form(id?'Edit crew member':'Add to roster',`${input('Name','name',x.name,'text','required maxlength="80"')}<label class="field">Type<select name="type">${[['person','Individual'],['crew','Crew'],['subcontractor','Subcontractor']].map(([k,n])=>opt(k,n,x.type)).join('')}</select></label>${input('Anonymous lobby alias','alias',x.alias||'Crew '+(P.state.people.length+1),'text','maxlength="26" required')}<p class="sub">Use a generic label such as Crew A. This alias can appear on the lobby screen.</p>`,'Save',v=>{
-      const name=v.name.trim(), alias=v.alias.trim();
-      if(!name||!P.lobbyLabelAllowed(alias)||alias.toLowerCase()===name.toLowerCase())return P.toast('Use a separate public alias without names or contact information.');
+    form(id?'Edit crew member':'Add to roster',`${input('Name','name',x.name,'text','required maxlength="80"')}<label class="field">Type<select name="type">${[['person','Individual'],['crew','Crew'],['subcontractor','Subcontractor']].map(([k,n])=>opt(k,n,x.type)).join('')}</select></label><p class="sub">This name appears on the lobby TV for assigned jobs. Leave out contact details.</p>`,'Save',v=>{
+      const name=v.name.trim();
+      if(!name)return P.toast('Enter a name.');
       if(P.state.people.some(p=>p.id!==id && p.name.toLowerCase()===name.toLowerCase()))return P.toast('That name is already in the roster.');
       const nextId=id||P.uid();
       if(P.commit('Roster saved',s=>{
-        if(id)Object.assign(s.people.find(p=>p.id===id),{name,type:v.type,alias});
-        else s.people.push({id:nextId,name,alias,type:v.type});
+        if(id)Object.assign(s.people.find(p=>p.id===id),{name,type:v.type});
+        else s.people.push({id:nextId,name,type:v.type});
         for(const j of s.jobs)for(const t of j.tasks)if(t.ownerId===nextId)t.who=name;
       },{close:true}))callback?.(nextId);
     });
@@ -48,7 +48,7 @@
       ${!taskId?`<div class="form-grid crew-choices">${list.map(p=>`<label><input type="checkbox" name="members" value="${p.id}" ${selected.has(p.id)?'checked':''}> ${e(p.name)}</label>`).join('')}</div>
       <label class="field">Job lead<select name="lead">${choices(initial?.lead??j.leadId)}</select></label>`:''}
       ${task?`<label class="field">Step owner · ${e(task.title)}<select name="owner">${choices(initial?.owner??task.ownerId)}</select></label>`:''}
-      <div class="spread"><button type="button" id="addCrew" class="office-back">+ Add a person or crew</button><span class="sub">Linked visits follow the step owner unless separately assigned. The lobby uses the lead’s alias unless overridden.</span></div>`,'Save assignment',(v,form)=>{
+      <div class="spread"><button type="button" id="addCrew" class="office-back">+ Add a person or crew</button><span class="sub">Linked visits follow the step owner unless separately assigned. The lobby TV shows assigned crew names with the job lead first.</span></div>`,'Save assignment',(v,form)=>{
         const ids=new Set(new FormData(form).getAll('members'));
         if(v.lead)ids.add(v.lead);
         P.commit('Assignment updated',s=>{
@@ -175,7 +175,7 @@
         <button class="btn accent">Save settings</button>
       </form>
       <div class="stack">
-        <details class="panel people-panel"><summary>People & crews · ${P.state.people.length}</summary><div class="row">${button('+ Add','person')}</div><div class="office-list">${P.state.people.map(p=>`<div><div class="grow"><b>${e(p.name)}</b><div class="sub">${e(p.type)} · ${e(p.alias)}</div></div>${button('Edit','person',p.id)}</div>`).join('')}</div></details>
+      <details class="panel people-panel"><summary>People & crews · ${P.state.people.length}</summary><div class="row">${button('+ Add','person')}</div><div class="office-list">${P.state.people.map(p=>`<div><div class="grow"><b>${e(p.name)}</b><div class="sub">${e(p.type)}</div></div>${button('Edit','person',p.id)}</div>`).join('')}</div></details>
         ${P.dataPanel()}
         <div class="panel spread"><span class="sub">Version ${VERSION}</span>${button('Check for updates','version')}</div>
       </div></div></div>`;
@@ -184,10 +184,17 @@
   document.addEventListener('submit',ev=>{
     if(ev.target.id!=='prefs'||P.role!=='admin')return;
     ev.preventDefault();const values=Object.fromEntries(new FormData(ev.target));
-    P.commit('Settings saved',s=>Object.assign(s.settings,values,{autoNext:!!values.autoNext,showCrew:!!values.showCrew}));
+    P.commit('Settings saved',s=>{
+      const previous=s.previousSettings ||= {};
+      for(const key of ['company','phone','replyTo','senderName','signoff','template']){
+        const old=s.settings[key];
+        if(old && old!==values[key]) previous[key]=[...new Set([old,...(previous[key]||[])])].slice(0,5);
+      }
+      Object.assign(s.settings,values,{autoNext:!!values.autoNext,showCrew:!!values.showCrew});
+    });
   });
   document.addEventListener('click',ev=>{
-    if(ev.target.closest('#theme-switch')&&P.role==='admin'){
+    if(ev.target.closest('#theme-switch,[data-theme-toggle]')&&P.role==='admin'){
       // The rest of the Settings form may contain unsaved company edits.
       P.commit('Appearance saved',s=>{s.settings.theme=s.settings.theme==='dark'?'light':'dark'}, {render:false,quiet:true});
       return;

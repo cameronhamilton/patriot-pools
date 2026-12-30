@@ -5,6 +5,10 @@
   const dialog=document.getElementById('dialog'), alert=document.getElementById('toast');
   const mark='<img class="brand-logo" src="assets/patriot-pools-logo.webp" width="128" height="127" alt="Patriot Pools &amp; Spas"><span class="brand-name" aria-hidden="true"><b>Patriot</b><small>Pools &amp; Spas</small></span>';
   const icons={
+    sidebar:'M3 4h18v16H3zM9 4v16M15 9l-3 3 3 3',
+    chevron:'M9 6l6 6-6 6',
+    sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+    route:'M8 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M21 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9',
     dots:'M5 12h.2M12 12h.2M19 12h.2',
     bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0',
     materials:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7 5l9 5',
@@ -50,6 +54,7 @@
     timer=setTimeout(()=>alert.hidden=true,ms);
   }
   function close(){
+    P.hideSuggestions?.();
     if(dialog.contains(alert))document.body.append(alert);
     if(dialog.open)dialog.close();
     dialog.replaceChildren();
@@ -98,6 +103,7 @@
     if(P.role!=='admin'||P.preview||outdated||!canWrite())return false;
     try{if(damaged)P.restoreDamaged(next);else P.persist(next,P.state.revision)}
     catch(err){toast(err.message);return false}
+    P.clearSearchHistory?.();
     P.state=next;damaged=false;
     P.publishBoard();
     close();
@@ -105,6 +111,64 @@
     P.go('settings',true);
     return true;
   }
+  const sidebarKey='pp.office.sidebar';
+  let compact=false;
+  try{compact=localStorage.getItem(sidebarKey)==='compact'}catch{}
+  function setSidebar(){
+    const button=chrome.querySelector('[data-sidebar]');
+    if(!button)return;
+    document.body.classList.toggle('compact-office',compact);
+    button.setAttribute('aria-expanded',String(!compact));
+    button.title=compact?'Expand sidebar':'Collapse sidebar';
+    button.setAttribute('aria-label',button.title);
+  }
+  function officeChrome(brand,menu,switcher){
+    const {theme}=P.state.settings;
+    const dark=theme==='dark', mode=dark?'Use light mode':'Use dark mode';
+    const alerts=P.reminders(P.state).length;
+    const [key,sub]=P.route;
+    const section=key==='dash'&&sub&&sub!=='board'?
+      sub==='attention'?'Needs attention':'Dispatch':P.views.admin[key];
+    return `<div class="office-rail" id="office-rail">${brand}${menu}${switcher}</div>
+      <div class="office-bar">
+        <button class="bar-tool" data-sidebar aria-controls="office-rail">${icon('sidebar')}</button>
+        <div class="office-path">Office ${icon('chevron')} <b>${e(section)}</b></div>
+        <button class="office-search" data-find aria-label="Search jobs and customers">${icon('search')}<span>Search jobs, customers…</span><kbd>Ctrl K</kbd></button>
+        <button class="bar-tool" data-theme-toggle title="${mode}" aria-label="${mode}" ${P.readOnly?'disabled':''}>${icon(dark?'sun':'moon')}</button>
+        <a class="bar-tool alert-link" href="#/dash/attention" aria-label="Needs attention · ${alerts}" title="Needs attention">${icon('bell')}${alerts?`<b>${alerts}</b>`:''}</a>
+      </div>`;
+  }
+  function findJobs(){
+    const d=modal('Search jobs and customers',`<input type="search" autofocus aria-label="Search jobs and customers" placeholder="Address, customer or job number" autocomplete="off">
+      <div class="office-list" id="job-results"></div>`);
+    const field=d.querySelector('input'), results=d.querySelector('#job-results');
+    function update(){
+      const q=field.value.trim().toLowerCase();
+      const matches=P.state.jobs.filter(j=>!j.archived&&(!q||P.work.searchText(j).includes(q)));
+      results.innerHTML=matches.map(j=>`<a href="#/jobs/${e(j.id)}/steps"><span class="grow"><b>${e(j.address)}</b><br><small class="sub">${e(j.client)} · #${e(j.number)}</small></span>${icon('chevron')}</a>`).join('')||'<p class="empty">No matching open jobs.</p>';
+    }
+    field.oninput=update;
+    field.onkeydown=ev=>{
+      if(ev.key!=='Enter'||ev.isComposing)return;
+      ev.preventDefault();
+      results.querySelector('a')?.click();
+    };
+    update();
+  }
+  chrome.addEventListener('click',ev=>{
+    if(ev.target.closest('[data-sidebar]')){
+      compact=!compact;
+      setSidebar();
+      try{localStorage.setItem(sidebarKey,compact?'compact':'expanded')}catch{}
+    }
+    if(ev.target.closest('[data-find]'))findJobs();
+  });
+  document.addEventListener('keydown',ev=>{
+    if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'&&!dialog.open&&chrome.querySelector('[data-find]')){
+      ev.preventDefault();
+      findJobs();
+    }
+  });
   function header(){
     const company=P.companyName(P.state.settings);
     const color=P.state.settings.accent;
@@ -122,11 +186,21 @@
     const brand=`<a class="wordmark" data-go="${Object.keys(nav)[0]}" href="#/${Object.keys(nav)[0]}">${patriot?mark:'<span class="custom-name">'+e(company)+'</span>'}</a>`;
     const switcher=P.portal!==null?'':P.preview?'<button class="btn ghost sm" data-session="return">Return to office</button>':
       `<button class="view-as" data-session="switch"><span class="user-dot">${e(P.actorName().slice(0,1))}</span><span>${e(P.actorName())}</span>${icon('down')}</button>`;
-    chrome.innerHTML=brand+`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>`<a data-go="${key}" href="#/${key}" ${current===key?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`).join('')}</nav>${switcher}`;
+    const office=P.role==='admin';
+    const dispatch=office&&current==='dash'&&P.route[1]&&!['board','attention'].includes(P.route[1]);
+    const menu=`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>{
+      const shortcut=office&&key==='cal'?`<button class="dispatch-link" data-go="dash/dispatch" title="Dispatch" ${dispatch?'aria-current="page"':''}>${icon('route')}<span>Dispatch</span></button>`:'';
+      return shortcut+`<a data-go="${key}" title="${title}" href="#/${key}" ${current===key&&!dispatch?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`;
+    }).join('')}</nav>`;
+    const restoreFocus=chrome.querySelector('[data-theme-toggle]')===document.activeElement;
+    chrome.innerHTML=office?officeChrome(brand,menu,switcher):brand+menu+switcher;
+    if(office)setSidebar();
+    if(restoreFocus)chrome.querySelector('[data-theme-toggle]')?.focus({preventScroll:true});
     const notice=document.getElementById('notice');
     notice.innerHTML=P.preview?'Preview only · No decisions or read receipts will be saved.':P.readOnly?'This tab is read-only. <button data-session="take">Edit in this tab</button>':'';
   }
   function render(){
+    P.hideSuggestions?.();
     if(damaged)return;
     document.body.dataset.persona=P.role;
     const [key]=P.route;

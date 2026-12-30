@@ -3,7 +3,17 @@
   const P=globalThis.Pools, e=P.esc, icon=(name)=>P.icon(name);
   let query='', dragId='', activeFilter='';
   const assigned=j=>[...new Set([j.leadId,...j.memberIds].filter(Boolean))].map(id=>P.person(id)).filter(Boolean);
-  const crewLabel=j=>j.crewAlias || assigned(j)[0]?.alias || 'Unassigned';
+  function publicCrew(j){
+    // Only roster names are public. Keep the project-label checks for customer
+    // details and contact information, including names from legacy imports.
+    const customers={jobs:P.state.jobs,people:[]};
+    const crew=assigned(j);
+    const names=crew.filter(p=>!P.isHouseCrew(p.name)).map(person=>{
+      const name=person.name.trim();
+      return P.lobbyLabelAllowed(name,customers)?name.slice(0,80):'Assigned';
+    });
+    return crew.length && !names.length ? null : names;
+  }
   const phaseOf=(j,next,total)=>{
     if(!total)return 'Planning';
     if(!next)return j.handoverAt?'Complete':'Handover pending';
@@ -34,19 +44,21 @@
   }
   function scene(j){
     if(typeof j.lobbyScene==='string'&&Object.hasOwn(scenes,j.lobbyScene))return j.lobbyScene;
-    const label=j.displayLabel;
-    return /spa/i.test(label)?'spa':/lap pool/i.test(label)?'lap':/hillside|spillway/i.test(label)?'falls':/terrace/i.test(label)?'terrace':'classic';
+    return 'none';
+  }
+  function heading(j){
+    if(P.state.settings.showJobAddresses!==false && j.address.trim())return j.address.trim().slice(0,180);
+    return P.lobbyLabelAllowed(j.displayLabel)?j.displayLabel.slice(0,32):'Pool '+Number(j.number);
   }
   function snapshot(){
     const cards=P.state.board.jobIds.map(P.job).filter(j=>j&&!j.archived).map(j=>{
-      const alias=crewLabel(j);
       const {done,total,next,pct}=P.progress(j,true);
       const last=P.visibleTasks(j).filter(t=>t.status==='done'&&t.doneAt).sort((a,b)=>b.doneAt-a.doneAt)[0];
       const status=!total?'planning':!next?(j.handoverAt?'complete':'handover'):
         next.status==='blocked'?'waiting':next.status==='doing'?'doing':'next';
       return {
-        label:P.lobbyLabelAllowed(j.displayLabel)?j.displayLabel.slice(0,32):'Pool '+Number(j.number),
-        crew:P.lobbyLabelAllowed(alias)?alias.slice(0,26):'Assigned',
+        label:heading(j),
+        crew:publicCrew(j),
         phase:phaseOf(j,next,total),progress:pct,done,total,status,scene:scene(j),last:activity(last),current:activity(next)
       };
     });
@@ -59,13 +71,15 @@
   }
   function labels(j){
     const {next}=P.progress(j,true);
+    const crew=publicCrew(j);
     const options=(list,selected)=>Object.entries(list).map(([k,v])=>`<option value="${k}" ${selected===k?'selected':''}>${e(v)}</option>`).join('');
     const d=P.modal('Lobby labels',`<form class="stack" id="labels">
-      <p class="sub">These labels are visible to visitors. Leave out names, addresses and private instructions.</p>
-      <label class="field">Project label<input maxlength="32" name="project" required value="${e(j.displayLabel)}"></label>
-      <label class="field">Crew alias<input maxlength="26" name="crew" value="${e(j.crewAlias)}" placeholder="${e(crewLabel(j))}"></label>
+      <div><b>TV heading</b><p class="sub">${e(heading(j))}</p></div>
+      <label class="field">Anonymous project label<input maxlength="32" name="project" required value="${e(j.displayLabel)}"></label>
+      <p class="sub">Used when addresses are hidden or missing. Leave customer names, addresses and private details out of this label.</p>
+      ${crew?`<div><b>Assigned crew</b><p class="sub">${e(crew.join(' · ')||'Unassigned')}</p></div>`:''}
       <label class="field">Milestone<select name="phase"><option value="">Follow project progress</option>${P.MILESTONES.map(m=>`<option value="${m.id}" ${m.id===j.displayPhase?'selected':''}>${e(m.name)}</option>`).join('')}</select></label>
-      <label class="field">Pool illustration<select name="scene"><option value="">Automatic</option>${options(scenes,j.lobbyScene)}</select></label>
+      <label class="field">Pool illustration<select name="scene">${options(scenes,scene(j))}</select></label>
       ${next?`<label class="field">Activity for “${e(next.title)}”<select name="activity"><option value="">Automatic · ${e(activities[activity({...next,lobbyActivity:''})])}</option>${options(activities,next.lobbyActivity)}</select></label>`:''}
       <p class="sub">The TV shows preset activity names for the latest completed step and current work. Custom step titles and notes stay private.</p>
       </form>`,'<button class="btn ghost" data-close>Cancel</button><button class="btn accent" form="labels">Save labels</button>');
@@ -74,10 +88,10 @@
       const v=Object.fromEntries(new FormData(ev.target));
       P.commit('Lobby labels saved',s=>{
         const job=s.jobs.find(x=>x.id===j.id);
-        const label=v.project.trim(),crew=v.crew.trim();
-        if(!P.lobbyLabelAllowed(label,s)||crew&&!P.lobbyLabelAllowed(crew,s))throw Error('Choose anonymous labels for the lobby.');
+        const label=v.project.trim();
+        if(!P.lobbyLabelAllowed(label,s))throw Error('Choose an anonymous project label for the lobby.');
         if(s.jobs.some(x=>x.id!==j.id&&x.displayLabel.toLowerCase()===label.toLowerCase()))throw Error('Another project uses this label.');
-        Object.assign(job,{displayLabel:label,crewAlias:crew,displayPhase:v.phase,lobbyScene:v.scene});
+        Object.assign(job,{displayLabel:label,displayPhase:v.phase,lobbyScene:v.scene});
         if(next)job.tasks.find(t=>t.id===next.id).lobbyActivity=v.activity;
       },{close:true,jobId:j.id});
     };
@@ -92,36 +106,53 @@
       ${btn(j.id,'add','Add '+j.address+' to Active Jobs',icon('plus'),'icon-btn quick-add')}
     </div>`;
   }
-  function activeCard(j,index,all){
-    const {next:t,done,total,pct}=P.progress(j),people=assigned(j);
+  function stepSignal(j,step,total,previous){
+    let {status,reason,t}=step;
+    if(!t){
+      status=total?'Complete':'Planning';
+      reason=total?'All checklist steps complete.':'No steps yet.';
+    }else if(status==='Ready'&&t.status==='doing'){
+      status='In progress';
+      reason='Work on this step has started.';
+    }
+    const changed=previous.has(j.id)&&previous.get(j.id)!==status;
+    return btn(j.id,'status',status+' · '+reason,'<span aria-hidden="true"><i></i></span>'+e(status),
+      'step-signal'+(changed?' changed':''),`data-status="${e(status)}" data-reason="${e(reason)}"`);
+  }
+  function activeCard(j,index,all,step,previous){
+    const {next:t,done,total,pct}=P.progress(j),people=assigned(j).filter(p=>!P.isHouseCrew(p.name));
     const names=people.map(p=>p.name+(p.id===j.leadId?' (lead)':'')).join(', ');
     const avatars=people.slice(0,3).map(p=>`<span aria-hidden="true">${e(p.name.split(/\s+/).slice(0,2).map(v=>v[0]?.toUpperCase()).join(''))}</span>`).join('');
     const phase=t?P.milestone(j,t).name:total?'Ready for handover':'Planning';
-    const state=t?.status==='blocked'?'Blocked':t?.status==='doing'?'In progress':'Next';
-    const owner=P.person(t?.ownerId)?.name||'Assign step';
+    const name=P.person(t?.ownerId)?.name;
+    const owner=P.isHouseCrew(name)?'Assign person':name||'Assign step';
     return `<article class="active-job" draggable="true" data-board-id="${j.id}">
-      <div class="card-top">
+      <div class="job-address">
         ${grip}<div class="grow">${go(j)}<div class="sub">${e(j.client||j.displayLabel)}</div></div>
+      </div>
+      ${stepSignal(j,step,total,previous)}
+      <div class="job-phase">
+        ${e(phase)}
+        <div class="job-progress" title="Office checklist including internal work">
+          <span class="job-meter"><i style="width:${pct}%"></i></span>
+          <span>${done} of ${total}</span><b>${pct}%</b>
+        </div>
+      </div>
+      <div class="job-action">
+        ${e(t?.title||(total?'All steps complete':'No steps yet'))}
+        ${t?btn(j.id,'owner','Assign step',e(owner)+icon('down'),'step-pick'):''}
+      </div>
+      <div class="job-crew">
+        ${btn(j.id,'assign',names?'Assign crew · '+names:'Assign crew',avatars||'Assign crew','crew-pick')}
+      </div>
         <details class="card-menu"><summary aria-label="Options for ${e(j.address)}">${icon('dots')}</summary>
           <div>
+          ${btn(j.id,'labels','Edit lobby labels',icon('tv')+(P.state.settings.showJobAddresses===false?e(j.displayLabel):'TV display settings'),'tv-name')}
           ${btn(j.id,'up','Move up',icon('up')+' Move up','',index===0?'disabled':'')}
           ${btn(j.id,'down','Move down',icon('down')+' Move down','',index===all.length-1?'disabled':'')}
           ${t?btn(j.id,'done','Complete '+t.title,icon('check')+' Complete step',''):''}
           ${btn(j.id,'remove','Remove from board',icon('close')+' Remove from board','')}</div>
         </details>
-      </div>
-      <div class="card-progress">
-        <div><b>${e(phase)}</b><span title="Office checklist including internal work">${done} of ${total} <b>${pct}%</b></span></div>
-        <div class="card-track"><i style="width:${pct}%"></i></div>
-      </div>
-      <div class="card-next ${t?.status==='blocked'?'delay':''}">
-        <span><small>${t?state:'Checklist'}</small> ${e(t?.title||(total?'All steps complete':'No steps yet'))}</span>
-        ${t?btn(j.id,'owner','Assign step',e(owner)+icon('down'),'step-pick'):''}
-      </div>
-      <div class="card-foot">
-        ${btn(j.id,'assign',names?'Assign crew · '+names:'Assign crew',avatars+'<b>'+(names?e(people[0].name)+(people.length>1?' +'+(people.length-1):''):'Assign crew')+'</b>'+icon('down'),'crew-pick')}
-        ${btn(j.id,'labels','Edit lobby labels',icon('tv')+e(j.displayLabel),'tv-name')}
-      </div>
     </article>`;
   }
   function reminders(s){
@@ -157,6 +188,80 @@
     return `<section class="panel" id="attention"><div class="spread"><h2>Needs attention</h2>${activeFilter?btn('','filter','Show all alerts','Show all','office-back'):'<span class="pill">'+alerts.length+'</span>'}</div>
     <div class="office-list">${visible.map(a=>`<div><div class="grow"><b>${e(a.title)}</b><div class="sub">${e(a.subtitle)} · ${go(a.j)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up.</p>'}</div></section>`;
   }
+  function boardStats(open,{week,due,risk}){
+    const stats=[
+      ['jobs','Open jobs',open,'jobs'],
+      ['cal','Visits today',week[0].visits.length,week[0].visits.some(v=>!v.j)?'cal/'+week[0].date:'dash/dispatch'],
+      ['materials','Materials due',due,'dash/due'],
+      ['warn','Blocked or at risk',risk,'dash/risk']
+    ];
+    return `<section class="board-stats" data-widget="stats" aria-label="Job overview">${stats.map(([ic,name,n,route])=>
+      `<button data-go="${route}">${icon(ic)}<span>${name}<b>${n}</b></span></button>`).join('')}</section>`;
+  }
+  let scheduleDate;
+  function schedule(week){
+    const selected=week.find(d=>d.date===scheduleDate)||week[0];
+    const title=selected===week[0]?"Today's schedule":P.date(selected.date);
+    return `<section class="day-schedule" data-widget="schedule">
+      <h2>${title} ${icon('cal')}</h2>
+      <div class="schedule-week" role="group" aria-label="Next seven days">
+        ${week.map(day=>{
+          const d=new Date(day.date+'T12:00:00');
+          const label=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+          const count=day.visits.length;
+          return `<button data-board="day" data-id="${day.date}" aria-pressed="${day===selected}"
+            aria-label="${label}, ${count} ${count===1?'visit':'visits'}" title="${label}">
+            ${d.toLocaleDateString('en-US',{weekday:'short'})}<b>${d.getDate()}</b>
+            <span>${'<i></i>'.repeat(Math.min(count,3))}</span></button>`;
+        }).join('')}
+      </div>
+      <div class="day-stops">${selected.visits.map(({j,a})=>`
+        <button data-board="visit" data-id="${a.id}">
+          <time>${e(P.clock(a.time))}</time>
+          <span><b>${e(j?j.address:a.title)}</b><small>${j?e(a.title):'Office only'}</small></span>
+        </button>`).join('')||'<p class="empty">No visits scheduled for this day.</p>'}</div>
+      <a class="all-jobs" href="#/cal/${selected.date}">View calendar ${icon('arrow')}</a>
+    </section>`;
+  }
+  function inboxWidget(alerts,replies){
+    const rows=alerts.filter(item=>(item.type==='replies')===replies);
+    return `<section class="board-inbox" data-widget="${replies?'replies':'attention'}">
+      <div class="spread">
+        <h2>${replies?'Customer replies':'Needs attention'} <span>${rows.length}</span></h2>
+        <a href="#/${replies?'log/wait':'dash/attention'}">View all ${icon('arrow')}</a>
+      </div>
+      <div class="inbox-rows">${rows.slice(0,4).map(({j,title,action})=>{
+        const text=replies?P.waiting(j).at(-1)?.body:j.address;
+        return `<div><div><b>${e(replies?j.client||j.address:title)}</b><small>${e(text||j.address)}</small></div>${action}</div>`;
+      }).join('')||'<p class="empty">All caught up.</p>'}</div>
+    </section>`;
+  }
+  const openLobby=()=>`<a class="btn" href="lobby.html" target="_blank" rel="noopener">Open lobby display ↗</a>`;
+  const addressControl=()=>`<label class="address-control"><input type="checkbox" data-lobby-addresses
+    ${P.state.settings.showJobAddresses!==false?'checked':''} ${P.readOnly?'disabled':''}>Show job addresses</label>`;
+  document.addEventListener('change',ev=>{
+    if(!ev.target.matches('[data-lobby-addresses]') || P.role!=='admin')return;
+    const show=ev.target.checked;
+    P.commit(show?'Job addresses shown on TV':'TV now uses anonymous project labels',
+      s=>{s.settings.showJobAddresses=show},{render:false});
+    for(const field of document.querySelectorAll('[data-lobby-addresses]'))field.checked=P.state.settings.showJobAddresses!==false;
+  });
+  const castHelp=()=>btn('','cast-help','How to cast','How to cast','cast-help');
+  function castGuide(fromPreview){
+    const dlg=P.modal('Cast the lobby tab with Chrome',`
+      <p>Use Google Chrome on your computer. Connect it to the same Wi-Fi network as a TV with Google Cast or a Chromecast.</p>
+      <div>${addressControl()}<p class="sub">Turn this off for anonymous project labels. Assigned names remain visible.</p></div>
+      <ol class="cast-steps">
+        <li>Select <b>Open lobby display</b> below. A separate tab opens with the TV board.</li>
+        <li>In the <b>new lobby tab</b>, open Chrome’s top-right menu <b>⋮</b> → <b>Cast, save, and share</b> → <b>Cast…</b></li>
+        <li>Under <b>Sources</b>, select <b>Cast tab</b>. Choose your TV and check that it shows only the lobby board.</li>
+        <li>Keep both the office and lobby tabs open and the computer awake. You can work in the office tab.</li>
+      </ol>
+      <p class="cast-privacy">${icon('warn')}<span>Never share the office tab or your entire screen. They can show private customer information.</span></p>
+      <p>To stop, select the <b>Cast</b> icon beside Chrome’s address bar, then <b>Stop casting</b>.</p>`,
+      (fromPreview?btn('','preview','Back to preview','Back to preview','btn ghost'):'')+openLobby());
+    dlg.classList.add('cast-guide');
+  }
   function dashboard(){
     const s=P.state, jobs=s.jobs.filter(j=>!j.archived), chosen=s.board.jobIds.map(P.job), list=jobs.filter(j=>!chosen.includes(j));
     const alerts=reminders(s), count=kind=>alerts.filter(x=>x.type===kind).length;
@@ -167,29 +272,23 @@
       <div class="metrics">${summary('Needs reply','log',count('replies'),'replies')+summary('Quote decisions','cquo',count('quotes'),'quotes')+summary('Crew updates','cupd',count('updates'),'updates')+summary('Job reminders','clock',count('tasks')+count('visits'),'tasks')}</div>
       ${attentionList(alerts)}</div>`;
     if(mode&&mode!=='board')return P.operations(alerts);
+    const dispatch=P.dispatchSummary(alerts);
+    // Compare only rows visible before the refresh. Initial loads never pulse.
+    const previous=new Map(Array.from(document.querySelectorAll('.active-job .step-signal'),
+      el=>[el.dataset.id,el.dataset.status]));
     return `<div class="board-page board-home">
-      <div class="spread board-heading"><div><p class="date-line">${date}</p><h1>Active jobs <span>${chosen.length}</span></h1></div>
+      <div class="spread board-heading"><div><h1>Active jobs <span>${chosen.length}</span></h1><p class="date-line">${date}</p></div>
       <div class="row">
-        <a class="alert-link" href="#/dash/attention" aria-label="Needs attention · ${alerts.length}" title="Needs attention">${icon('bell')}<b>${alerts.length}</b></a>
-        <a class="btn ghost" href="#/dash/dispatch">${icon('clock')} Dispatch</a>
+        ${btn('','customize','Customize dashboard',icon('settings')+'<span>Customize</span>','btn ghost customize-board')}
+        <a class="btn ghost" href="#/dash/dispatch" aria-label="Dispatch" title="Dispatch">${icon('clock')} Dispatch</a>
         ${btn('','new','New job',icon('plus')+' New job','btn')}
       </div></div>
-      <div class="board-grid">
-        <aside class="board-side">
-        <section class="pool-rail panel" data-drop="remove">
-          <div class="spread"><h2>Available jobs</h2><span class="sub">${list.length}</span></div>
-          <label class="pool-search">${icon('search')}<input id="job-search" type="search" aria-label="Search available jobs" value="${e(query)}" placeholder="Find a job or customer"></label>
-          <div id="available">${list.map(available).join('')}</div>
-          <p class="empty" id="no-matches" hidden>${list.length?'No matching jobs.':'All open jobs are on the board.'}</p>
-          <a class="all-jobs" data-go="jobs" href="#/jobs">View all jobs ${icon('arrow')}</a>
-        </section>
-        <section class="lobby-control">
-          <div class="spread"><h2>${icon('tv')} Lobby display</h2>${btn('','preview','Preview lobby display','Preview','preview-link')}</div>
-          <span id="lobbyAck"></span>
-          <a href="lobby.html" target="_blank" rel="noopener">Open lobby display ${icon('arrow')}</a>
-        </section></aside>
-        <section class="active-area" data-drop="add" aria-label="Active jobs">
-          ${chosen.length?`<div class="active-grid">${chosen.map(activeCard).join('')}</div>`:`<div class="board-empty">
+      ${P.widgets.grid({
+        stats:()=>boardStats(jobs.length,dispatch),
+        active:()=>`<section class="active-area" data-widget="active" data-drop="add" aria-label="Active jobs">
+          ${chosen.length?`<div class="active-grid">
+            <div class="job-columns" aria-hidden="true"><span>Job</span><span>Step status</span><span>Phase</span><span>Next step</span><span>Crew</span></div>
+            ${chosen.map((j,i)=>activeCard(j,i,chosen,dispatch.steps.get(j.id),previous)).join('')}</div>`:`<div class="board-empty">
           <svg viewBox="0 0 126 92" width="126" height="92" fill="none" aria-hidden="true">
             <rect x="7" y="23" width="77" height="52" rx="9" transform="rotate(-10 7 23)" fill="var(--board-illustration,#d6e6f7)" stroke="#97b8d8"/>
             <rect x="29" y="20" width="81" height="56" rx="9" fill="var(--board-card-icon,#fff)" stroke="#8aaacc"/>
@@ -200,8 +299,29 @@
             <circle cx="104" cy="68" r="15" fill="#b22234"/><path d="M97 68h14m-7-7v14" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
           </svg>
           <h3>Drag jobs here to get started</h3><p>Or use the <b>+</b> beside a job. The lobby will show your active projects in priority order.</p></div>`}
-        </section>
-      </div>
+        </section>`,
+        schedule:()=>schedule(dispatch.week),
+        available:()=>`<section class="pool-rail panel" data-widget="available" data-drop="remove">
+          <div class="spread">
+            <h2>Available jobs <span>${list.length}</span></h2>
+            <label class="pool-search">${icon('search')}<input id="job-search" type="search" aria-label="Search available jobs" value="${e(query)}" placeholder="Find a job or customer"></label>
+            <a class="all-jobs" data-go="jobs" href="#/jobs">All jobs ${icon('arrow')}</a>
+          </div>
+          <div id="available">${list.map(available).join('')}</div>
+          <p class="empty" id="no-matches" hidden>${list.length?'No matching jobs.':'All open jobs are on the board.'}</p>
+        </section>`,
+        lobby:()=>`<section class="lobby-control" data-widget="lobby">
+          <div class="spread"><h2>${icon('tv')} Lobby display</h2>${btn('','preview','Preview lobby display','Preview','preview-link')}</div>
+          <span id="lobbyAck"></span>
+          ${addressControl()}
+          <div class="lobby-actions">
+            <a href="lobby.html" target="_blank" rel="noopener">Open lobby display ${icon('arrow')}</a>
+            ${castHelp()}
+          </div>
+        </section>`,
+        attention:()=>inboxWidget(alerts,false),
+        replies:()=>inboxWidget(alerts,true)
+      })}
     </div>`;
   }
   function afterBoard(){
@@ -236,20 +356,31 @@
     const list=P.state.board.jobIds, index=list.indexOf(id);
     const j=P.job(id),task=j&&P.progress(j).next;
     switch(action){
+      case 'customize':return P.widgets.customize();
       case 'add':return move(id);
       case 'remove':return move(id,null,true);
       case 'up':return move(id,list[index-1]);
       case 'down':return move(id,list[index+2]);
       case 'labels':return labels(j);
+      case 'status':return P.modal(target.dataset.status,
+        `<h3>${e(j.address)}</h3><p class="signal-note">${e(task?.title||'Checklist')}</p><p>${e(target.dataset.reason)}</p>`,
+        `<a class="btn" href="#/jobs/${e(id)}/steps">Open job ${icon('arrow')}</a>`);
       case 'assign':return P.assign(id);
       case 'owner':return P.assign(id,task.id);
       case 'done':return P.changeStatus(id,task.id,'done');
       case 'new':return P.editJob();
+      case 'day':
+        scheduleDate=id;
+        P.render();
+        document.querySelector('.schedule-week [aria-pressed=true]')?.focus({preventScroll:true});
+        return;
       case 'visit':return P.editAppt(id);
       case 'material':return P.editMaterial(id);
+      case 'cast-help':return castGuide(!!target.closest('.preview-window'));
       case 'preview':{
         publishBoard();
-        const dlg=P.modal('Lobby preview','<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>','<p class="sub grow">Open the lobby display, then use Chrome’s Cast tab option. Keep the office tab open. Never mirror the entire desktop.</p><a class="btn" href="lobby.html" target="_blank" rel="noopener">Open lobby display ↗</a>');
+        const dlg=P.modal('Lobby preview','<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>',
+          `<div class="grow">${addressControl()}<p class="sub">Cast only the separate lobby tab. Never share this preview or your desktop.</p></div>${castHelp()}${openLobby()}`);
         dlg.classList.add('preview-window');
         const wrap=dlg.querySelector('.screen-wrap');
         const fit=new ResizeObserver(()=>{wrap.firstElementChild.style.transform='scale('+wrap.clientWidth/1280+')'});
@@ -309,5 +440,5 @@
     clean();
   });
   document.addEventListener('dragend',clean);
-  Object.assign(P,{dashboard,publishBoard,afterBoard,publicSnapshot:snapshot});
+  Object.assign(P,{dashboard,reminders,publishBoard,afterBoard,publicSnapshot:snapshot});
 })();

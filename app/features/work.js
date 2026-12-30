@@ -42,9 +42,9 @@
   const check = (title, name, on, extra = '') =>
     `<label class="wk-check"><input type="checkbox" name="${name}" ${on ? 'checked' : ''} ${extra}>${e(title)}</label>`;
   const req = 'required maxlength="180" pattern=".*\\S.*"';
-  function dialog(title, body, label, submit, extra = '') {
+  function dialog(scope, title, body, label, submit, extra = '') {
     const revision = P.state.revision;
-    const dlg = P.modal(title, `<form id="workForm" class="work wk-stack">${body}<div class="wk-callout wk-alert" role="alert" hidden></div></form>`,
+    const dlg = P.modal(title, `<form id="workForm" data-suggest="${e(scope)}" class="work wk-stack">${body}<div class="wk-callout wk-alert" role="alert" hidden></div></form>`,
       `${extra}<button class="btn ghost" type="button" data-close>Cancel</button><button form="workForm" class="btn accent" type="submit">${e(label)}</button>`);
     const f = dlg.querySelector('#workForm');
     f.onsubmit = ev => {
@@ -213,10 +213,10 @@
     const newId = id || P.uid();
     const customers = P.state.contacts.map(x => [x.id, [x.client,x.address || x.email].filter(Boolean).join(' · ')]);
     const tpl = (P.state.settings.template || '').split('\n').map(x => x.trim()).filter(Boolean);
-    const f = dialog(j ? 'Edit job' : 'New job', `
+    const f = dialog('job', j ? 'Edit job' : 'New job', `
       ${j ? muted('Customer · ' + (c?.client || 'Unnamed')) :
         select('Customer','customerId',[['','Create a new contact'], ...customers],c?.id || '') +
-        `<div class="wk-fields" id="wkContact">${input('Customer name','client','','text','autocomplete="name"',true)}
+        `<div class="wk-fields" id="wkContact">${input('Customer name','client','','text','autocomplete="off"',true)}
          ${input('Email','email','','email')}${input('Mobile phone','phone','','tel')}</div>`}
       ${input('Job address','address',j?.address || c?.address,'text',req)}
       <div class="wk-fields">${input('Proposed start','proposedStart',j?.proposedStart,'date')}
@@ -336,7 +336,7 @@
     if (!admin() || !j || j.archived) return;
     const t = tasks(j).find(x => x.id === id);
     if (id && !t) return;
-    dialog(t ? 'Edit step' : 'Add step', input('Step name','title',t?.title,'text',req) +
+    dialog('step', t ? 'Edit step' : 'Add step', input('Step name','title',t?.title,'text',req) +
       select('Milestone','milestoneId',[['','Match by step name'],...j.milestones.map(m => [m.id,m.name])],t?.milestoneId) +
       select('Assigned to','ownerId',[['','Unassigned'],...people()],t?.ownerId) +
       check('Customer visible','visible',!t?.internal) +
@@ -392,7 +392,7 @@
   }
   function editMilestones(_,j) {
     if (!admin() || !j || j.archived) return;
-    dialog('Project milestones',muted('Rename each stage for this project. Set the milestone on each step.') +
+    dialog('milestone', 'Project milestones',muted('Rename each stage for this project. Set the milestone on each step.') +
       j.milestones.map((m,i) => input('Milestone '+(i+1),'phase'+i,m.name,'text',req)).join(''),
       'Save milestones',data => P.commit('Milestones updated',s => {
         current(s,j.id,true).milestones.forEach((m,i) => { m.name = data['phase'+i]; });
@@ -408,7 +408,7 @@
     blocked:(id,j) => {
       const t = tasks(j).find(t => t.id === id);
       if (!t || !(admin() || mine(t)) || j.archived) return;
-      dialog('Report delay',muted(t.title) + area('Reason for office review','reason','','required'),
+      dialog('delay', 'Report delay',muted(t.title) + area('Reason for office review','reason','','required'),
         'Mark blocked',data => {
           ensure(data.reason,'Enter a reason.');
           if (P.changeStatus(j.id,id,'blocked',data.reason)) P.close();

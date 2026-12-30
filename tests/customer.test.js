@@ -80,6 +80,7 @@ test('customer step links skip private work and suppress internal reasons in eve
   assert.doesNotMatch(P.portalPage(j),/Summit Concrete Co/);
   const source={senderName:'Avery',replyTo:'office@example.com',company:'Sample Pools',signoff:'Thanks,',phone:'555-0100',showCrew:true};
   Object.assign(s.settings,source);
+  assert.equal(C.crewName(s,j.tasks.find(t=>t.who==='In-house crew')),'');
   const html=P.portalPage(j);
   assert.match(html,/Summit Concrete Co/);
   assert.match(html,/Previous step/);

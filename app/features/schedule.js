@@ -29,7 +29,7 @@
   function visibility(a,j){
     const privateVisit=a.internal||j?.tasks.some(t=>t.id===a.taskId&&t.internal);
     const state=a.outcome || (!P.upcoming(a)&&a.time?'Awaiting update':'');
-    return badge(a.shareRequested?'Pending review':privateVisit?'Crew only':'Shared with homeowner',a.shareRequested?'warn':'')+
+    return badge(!a.jobId?'Office only':a.shareRequested?'Pending review':privateVisit?'Crew only':'Shared with homeowner',a.shareRequested?'warn':'')+
       (state?badge(state,a.outcome?'good':'warn'):'');
   }
   function visitRow(a,showAddress = true) {
@@ -61,7 +61,7 @@
   const dayInput = a => `<div class="wk-fields">${input('Date','date',a.date,'date','required')}${input('Time','time',a.time,'time')}</div>`;
   function requestChange(a,j) {
     const previous = a.changeRequest;
-    dialog('Request a schedule change', hint('Confirmed start · '+when(a)+'. The office must approve a new date.')+
+    dialog('change', 'Request a schedule change', hint('Confirmed start · '+when(a)+'. The office must approve a new date.')+
       dayInput(previous || a)+area('Reason for change','reason',previous?.reason),
       'Send request', data => {
         ensure(data.date !== a.date || data.time !== a.time, 'Choose a different date or time.');
@@ -121,7 +121,7 @@
     if (worker() && !choices.length) return P.toast('There are no assigned jobs to schedule.');
     const task = j?.tasks.find(t => t.id === (a?.taskId || taskId));
     const values = a || {date:day || P.ymd(),time:'09:00',title:task?.title || '',type:task?'install':'visit'};
-    const f = dialog(locked ? 'Scheduled start' : a ? 'Edit appointment' : 'New appointment',
+    const f = dialog('visit', locked ? 'Scheduled start' : a ? 'Edit appointment' : 'New appointment',
       (a ? requestCard(a) : '') + (admin()&&a?.shareRequested?hint('Crew requested sharing. Uncheck Internal visit to publish, or leave it checked to keep this private. Saving completes review.','warn'):'')+ (admin() && a?.needsReview ? hint(a.previousTaskId && !a.taskId ?
         'The previous step is unavailable. Review the visit and its visibility, then choose a step or keep it unlinked.' :
         'Review this date and save to clear the reminder.','warn') : '') +
@@ -245,7 +245,10 @@
     const events = selected ? groups.get(selected) || [] : all.filter(v => v.date >= day && v.date.startsWith(month));
     const requests = admin() ? all.filter(v => v.a?.changeRequest) : [];
     const head = first.toLocaleDateString('en-US',{month:'long',year:'numeric'});
-    return `<div class="work wk-stack"><div class="wk-split"><h1>Calendar</h1><div class="wk-line">${admin()?link('Crew week','cal/week'):link(personal?'All site activity':'My visits','cal/'+day+(personal?'':'/mine'))}${btn('+ Add appointment','newVisit',day,'accent')}</div></div>
+    return `<div class="work wk-stack"><div class="wk-split calendar-toolbar"><h1>Calendar</h1><div class="wk-line">
+      ${admin()?link('Crew week','cal/week')+btn('Import calendar','importCalendar','','ghost sm',P.readOnly?'disabled':''):
+        link(personal?'All site activity':'My visits','cal/'+day+(personal?'':'/mine'))}
+      ${btn('+ Add appointment','newVisit',day,'accent')}</div></div>
       ${requests.length ? `<div class="wk-section"><div class="wk-panel-head"><h2>Schedule requests</h2></div>${requests.map(v => visitRow(v.a)).join('')}</div>` : ''}
       <div class="wk-cal"><section class="wk-section">
         <div class="wk-panel-head wk-split"><h2>${e(head)}</h2>

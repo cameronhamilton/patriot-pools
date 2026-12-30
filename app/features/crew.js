@@ -25,7 +25,7 @@
     if (!allowed(j) || j.archived) return;
     const n = visibleNotes(j).find(x => x.id === id);
     if (id && (!admin() || !n)) return;
-    dialog(n ? 'Edit note' : 'Add site note',muted(j.address) +
+    dialog('note', n ? 'Edit note' : 'Add site note',muted(j.address) +
       (admin() ? select('Note type','kind',[['crew','Crew instruction'],['req','Customer request']],n?.kind || 'crew') : '') +
       area('Note for the crew','text',n?.text,'required') + check('Important · highlight for the crew','important',n?.important) +
       muted('Visible to the office and assigned crew only.'),'Save note',data => {

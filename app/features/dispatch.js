@@ -32,11 +32,27 @@
       gaps:gaps[0]||(!j.leadId?next:unassigned&&{j,id:unassigned.id,t:unassigned,status:'Unassigned',reason:'Assign the step before dispatch.'}),
       review:messages.length>0};
   }
+  const recordsFor=alerts=>P.state.jobs.filter(j=>!j.archived).map(j=>collect(j,alerts));
+  const affected=(records,key)=>records.filter(r=>key==='due'?r.due.length:r[key]).length;
+  const stops=(records,day)=>records.flatMap(r=>r.rows.filter(x=>x.a.date===day)).sort((x,y)=>P.bySlot(x.a,y.a));
+  P.dispatchSummary=alerts=>{
+    const records=recordsFor(alerts);
+    const today=P.ymd();
+    const office=P.state.appts.filter(a=>!a.jobId&&!a.outcome&&P.committed(a));
+    const week=Array.from({length:7},(_,n)=>{
+      const date=P.dayOffset(n,today);
+      const visits=stops(records,date);
+      for(const a of office)if(a.date===date)visits.push({a});
+      return {date,visits:visits.sort((x,y)=>P.bySlot(x.a,y.a))};
+    });
+    const steps=new Map(records.map(({j,next})=>[j.id,next]));
+    return {week,steps,due:affected(records,'due'),risk:affected(records,'risk')};
+  };
   function toolbar(records,view){
     return `<div class="spread"><div><a href="#/dash">‹ Active jobs</a><h1>Dispatch</h1></div>
       <div class="op-search"><input id="opFind" type="search" aria-label="Find an open job" placeholder="Find any open job…" autocomplete="off"><div id="opMatches" hidden></div></div></div>
       <div class="op-counts">${filters.map(([key,title,icon])=>{
-        const n=records.filter(r=>key==='due'?r.due.length:r[key]).length;
+        const n=affected(records,key);
         return `<a href="#/dash${view===key?'/dispatch':'/'+key}" class="${key===view?'on':''}">${P.icon(icon)}<span>${title}</span><b>${n}</b></a>`;
       }).join('')}</div>`;
   }
@@ -70,7 +86,7 @@
     let rows;
     if(view==='all')rows=records.map(r=>r.next);
     else if(filter)rows=records.filter(r=>r[view]).map(r=>view==='review'?r.next:r[view]);
-    else rows=records.flatMap(r=>r.rows.filter(x=>x.a.date===day)).sort((x,y)=>P.bySlot(x.a,y.a));
+    else rows=stops(records,day);
     const chosen=rows.find(r=>r.id===selected);
     const heading=view==='all'?'All open jobs':filter?filter[1]:'Stops · '+P.date(day);
     const controls=view==='all'?link('By phase & search','jobs/phase'):filter?link('Clear filter','dash/dispatch'):
@@ -179,7 +195,7 @@
     if(lastRoute!==P.route)selected='';
     lastRoute=P.route;
     const view=P.route[0]==='materials'?'orders':P.route[1];
-    const records=P.state.jobs.filter(j=>!j.archived).map(j=>collect(j,alerts));
+    const records=recordsFor(alerts);
     if(view==='week')return `<div class="board-page"><div class="spread"><h1>Calendar</h1>${link('Month view','cal')}</div>${week(records)}</div>`;
     if(view==='orders')return `<div class="board-page"><div class="spread"><h1>Materials</h1>
       <div class="order-switch">${[['','Open'],['received','Received'],['all','All']].map(([key,text])=>

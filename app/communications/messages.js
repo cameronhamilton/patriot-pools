@@ -35,7 +35,7 @@
     if (mode === 'app') s.dms.push(client?entry:{...entry,senderName:C.sender(s)});
     else {
       C.require(mode === 'email' ? C.validEmail(j.email) : !!j.phone,'Save a valid recipient on the contact first.');
-      s.log.unshift({...entry,...C.outgoing(s,mode,body),simulated:true,kind:mode === 'sms' ? 'text':'email',to:mode === 'email' ? j.email:j.phone,
+      s.log.unshift({...entry,...C.outgoing(s,mode,body),replyText:body,simulated:true,kind:mode === 'sms' ? 'text':'email',to:mode === 'email' ? j.email:j.phone,
         toName:j.client,address:j.address,subject:mode === 'email' ? subject : ''});
     }
     if (!client) for (const m of P.waiting(j,s)) if (answerIds.includes(m.id)) {

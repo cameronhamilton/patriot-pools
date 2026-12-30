@@ -7,7 +7,12 @@
   const known=(set,value)=>typeof value==='string'&&Object.hasOwn(set,value);
   function validCard(c){
     if(!c||!Number.isInteger(c.progress)||c.progress<0||c.progress>100||
-      !['label','phase','crew'].every(k=>typeof c[k]==='string'&&c[k].length<=60))return false;
+      typeof c.label!=='string'||c.label.length>180||
+      typeof c.phase!=='string'||c.phase.length>60)return false;
+    // Earlier workspaces sent a single crew string.
+    if(Array.isArray(c.crew)){
+      if(!c.crew.every(name=>typeof name==='string'&&name.trim()&&name.length<=80))return false;
+    }else if(c.crew!==null&&(typeof c.crew!=='string'||c.crew.length>60))return false;
     // Existing tabs can still publish the four-field, 5.5.0 snapshot.
     if(c.total===undefined)return Object.keys(c).length===4;
     return Number.isSafeInteger(c.total)&&Number.isSafeInteger(c.done)&&c.done>=0&&c.total>=c.done&&
@@ -48,20 +53,29 @@
     else tile.classList.add('plain');
     const heading=node('div','','heading');
     const title=node('h2',c.label);
-    if(c.label.length>17)title.className='long';
+    if(c.label.length>38)title.className='long';
     heading.append(title,node('p',c.phase));
     const body=node('div','','activity');
     if(c.last)body.append(event('done','Completed',activities[c.last]));
     if(c.current)body.append(event(c.status==='waiting'?'waiting':'next',statusLabels[c.status],activities[c.current]));
     else if(c.status==='handover')body.append(event('next','Up next','Final handover'));
-    const bottom=node('div','','bottom'),crew=node('div','','crew');
-    if(c.crew.length>12)crew.classList.add('long');
-    crew.append(icon('crew'),node('span',c.crew));
+    const bottom=node('div','','bottom');
+    // null means only unnamed staff. An empty list is actually unassigned.
+    if(c.crew!==null){
+      const assigned=Array.isArray(c.crew)?c.crew:[c.crew];
+      const names=assigned.length?assigned.filter(name=>!/^in[- ]house crew$/i.test(name.trim())):['Unassigned'];
+      if(names.length){
+        const crew=node('div','','crew'),roster=node('div','','roster');
+        for(const name of names)roster.append(node('span',name));
+        crew.append(icon('crew'),roster);
+        bottom.append(crew);
+      }
+    }
     const progress=node('div','','progress'),meter=node('div','','bar'),bar=node('i','');
     bar.style.width=c.progress+'%';meter.append(bar);
     if(c.total)progress.append(node('span',c.done+' of '+c.total+' steps'));
     progress.append(meter,node('b',c.progress+'%'));
-    bottom.append(crew,progress);
+    bottom.append(progress);
     tile.append(heading,body,bottom);
     return tile;
   }
@@ -71,7 +85,34 @@
     return cell;
   }
   function mount(root){
-    let page=0,snapshot,lastDraw;
+    let page=0,snapshot,lastDraw,round=0;
+    // Keep the default large type for short addresses. Only reduce a heading
+    // when it would push that card's progress or crew outside its bounds.
+    function fitTitles(){
+      for(const tile of root.querySelectorAll('article')){
+        const title=tile.querySelector('h2');
+        title.style.fontSize='';
+        if(tile.scrollHeight<=tile.clientHeight)continue;
+        const max=parseFloat(getComputedStyle(title).fontSize);
+        let low=0,high=max;
+        for(let step=0;step<8;step++){
+          const size=(low+high)/2;
+          title.style.fontSize=size+'px';
+          if(tile.scrollHeight>tile.clientHeight)high=size;
+          else low=size;
+        }
+        title.style.fontSize=low+'px';
+      }
+    }
+    // Wrap names into lines at the TV's actual width. Show another line halfway
+    // through each page, continuing where that group of projects left off.
+    function showNames(line){
+      for(const roster of root.querySelectorAll('.roster')){
+        const height=parseFloat(getComputedStyle(roster).lineHeight);
+        const lines=Math.round(roster.scrollHeight/height);
+        if(lines>1)roster.scrollTop=Math.round((line%lines)*height);
+      }
+    }
     const time=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'});
     const render=()=>{
       const cards=snapshot?.cards||[], pages=Math.max(1,Math.ceil(cards.length/6));
@@ -107,6 +148,7 @@
       }
       footer.append(node('span',stale?'Updates paused · Check the office tab':'Live project board',stale?'paused':'live'),pageInfo,node('span',stamp?'Last refresh '+stamp:'','refresh'));
       root.replaceChildren(grid,footer);
+      fitTitles();
     };
     const update=()=>{
       snapshot=read();
@@ -116,10 +158,22 @@
     };
     window.addEventListener('storage',ev=>{if(ev.key===KEY||!ev.key)update()});
     window.addEventListener('pageshow',update);
+    window.addEventListener('resize',fitTitles);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
-    setInterval(()=>{page++;render()},ROTATE);
+    let secondHalf=false;
+    setInterval(()=>{
+      secondHalf=!secondHalf;
+      if(secondHalf)showNames(round*2+1);
+    },ROTATE/2);
+    setInterval(()=>{
+      page++;
+      if(page*6>=(snapshot?.cards.length||0))round++;
+      render();
+      showNames(round*2);
+    },ROTATE);
     setInterval(update,5000);
     update();
+    document.fonts.ready.then(fitTitles);
   }
   const ack=typeof BroadcastChannel==='function'?new BroadcastChannel('pp.lobby.ack'):null;
   const root=document.getElementById('lobby');

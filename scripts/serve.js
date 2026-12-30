@@ -2,13 +2,13 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+const types = {'.woff2':'font/woff2','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 
 function server() {
   return http.createServer((req,res) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
-    const url = pathname.replace(/^\/patriot-pools\//,'/').replace(/\/$/, '/index.html');
-    if (!/^\/(?:(?:app|assets|styles|sample)\/[\w/-]+\.[\w.]+|(?:index|lobby)\.html)$/.test(url) || !types[path.extname(url)]) {
+    const url = pathname.replace(/^\/patriot-pools\//,'/').replace(/^\/compact\.html$/,'/').replace(/\/$/, '/index.html');
+    if (!/^\/(?:(?:app|assets|styles|sample|mockups)\/[\w/-]+\.[\w.]+|(?:index|lobby)\.html)$/.test(url) || !types[path.extname(url)]) {
       res.writeHead(404).end();
       return;
     }

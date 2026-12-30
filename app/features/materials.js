@@ -85,10 +85,6 @@
       mark(row,status);
     },{jobId:m.jobId,detail:[m.name,quantity(m),m.supplier].filter(Boolean).join(' · '),undo:true,close:true});
   }
-  function suggestions(key,id) {
-    const names = [...new Set(P.state.materials.map(m => m[key]).filter(Boolean))].sort();
-    return `<datalist id="${id}">${names.map(n => `<option value="${e(n)}"></option>`).join('')}</datalist>`;
-  }
   function editMaterial(id='',jobId='') {
     const m = P.state.materials.find(x => x.id===id);
     const j = P.job(m?.jobId || jobId);
@@ -99,16 +95,16 @@
         <div class="wk-line">${link('Open materials','jobs/'+j.id+'/materials')}
         <a class="wk-link" href="https://maps.google.com/?q=${encodeURIComponent(j.address)}" target="_blank" rel="noopener">Directions</a></div></div>`);
     }
-    const f = dialog(m ? 'Edit material':'Add material', muted(j.address) +
+    const f = dialog('material', m ? 'Edit material':'Add material', muted(j.address) +
       (m?.needsReview ? hint('Check the needed-by and delivery dates after the schedule change. Save to clear this reminder.','warn') : '') +
-      input('Item name','name',m?.name,'text',req+' list="wkProducts" autocomplete="off"') + suggestions('name','wkProducts') +
+      input('Item name','name',m?.name,'text',req) +
       `<div class="wk-fields">
         ${input('Quantity','qty',m?.qty,'text','placeholder="e.g. 12"')}
         ${input('Unit','unit',m?.unit,'text','placeholder="boxes, ft, sets…"')}
-        ${input('Supplier','supplier',m?.supplier,'text','list="wkSuppliers"')}${input('Order reference','orderRef',m?.orderRef)}
+        ${input('Supplier','supplier',m?.supplier)}${input('Order reference','orderRef',m?.orderRef)}
         ${select('For step','taskId',[['','No step'],...tasks(j).map(t => [t.id,t.title])],m?.taskId,true)}
         ${input('Needed by','needBy',m?.needBy,'date')}${input('Confirmed delivery','deliveryDate',m?.deliveryDate,'date')}
-      </div>` + suggestions('supplier','wkSuppliers') +
+      </div>` +
       check('Quantity pending · set a follow-up date','qtyPending',m?.qtyPending)+
       input('Quantity follow-up','qtyDue',m?.qtyDue,'date')+
       '<div id="wkDeliveryHint"></div>' +
@@ -170,7 +166,7 @@
     const scheduled = W.visits(j).filter(a => !a.outcome && (a.date>=P.ymd() || a.type==='inspection' && !j.tasks.some(t=>t.id===a.taskId&&t.status==='done'))).length;
     const decisions=P.state.quotes.filter(q=>q.jobId===j.id&&q.status==='sent').length;
     const open = pending || remaining || scheduled || decisions || materials(j).some(m=>m.qtyPending);
-    dialog('Job closeout',`<div class="wk-title">${e(j.address)}</div>`+
+    dialog('closeout', 'Job closeout',`<div class="wk-title">${e(j.address)}</div>`+
       (open ? hint([pending+' open steps',remaining+' outstanding materials',scheduled+' scheduled visits',decisions+' pending quotes',materials(j).filter(m=>m.qtyPending).length+' unconfirmed quantities'].join(' · '),'warn') : '')+
       (j.handoverAt ? hint('Handover recorded '+date(j.handoverAt),'good') :
         check('Record handover to the homeowner','handover',!open)) +
