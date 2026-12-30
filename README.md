@@ -66,7 +66,7 @@ New demos and older backups without a theme start in light mode. The preference 
 
 ## Demonstrate the lobby board
 
-1. Select **TV view** at the top of the dashboard to preview the lobby board. Job addresses are shown by default. Turn off **Show job addresses** to use anonymous labels on every TV. Assigned names stay visible. Choose **How to cast**, select **Windows** or **Mac**, then **Open TV display**. Share only the separate lobby tab or window. Keep both tabs open in the same browser profile and the laptop awake.
+1. Select **Lobby preview** at the top of the dashboard. Job addresses are shown by default. Turn off **Show job addresses** to use anonymous labels on every TV. Assigned names stay visible. Choose **How to cast**, select **Windows** or **Mac**, then **Open TV display**. Share only the separate lobby tab or window. Keep both tabs open in the same browser profile and the laptop awake.
    - For [Google Cast](https://support.google.com/chromecast/answer/3228332?hl=en), open the new tab in Chrome and choose **⋮ → Cast, save, and share → Cast → Sources → Cast tab**. Select your TV.
    - For [Apple TV on a Mac](https://support.apple.com/guide/mac-help/stream-video-and-audio-with-airplay-mchld7e543a0/mac), drag the lobby tab into a separate window. Use **Control Center → Screen Mirroring** to share that window or extend the display.
    - For HDMI, extend the desktop using [Windows + P](https://support.microsoft.com/en-us/windows/hardware/display-graphics/how-to-use-multiple-monitors-in-windows) or [Mac display settings](https://support.apple.com/guide/mac-help/displays-settings-on-mac-mh40768/mac). Move only the lobby window onto the TV.

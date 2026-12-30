@@ -45,13 +45,13 @@ async function enableLobby(p){
   await action(p,'save').click();
 }
 
-test('TV view opens the preview without a visible Lobby display widget or a second Dispatch shortcut',async t=>{
+test('Lobby preview opens without a visible Lobby display widget or a second Dispatch shortcut',async t=>{
   const p=await dashboard(t);
   const heading=p.locator('.board-heading');
   assert.equal(await p.locator('.lobby-control,.lobby-thumb').count(),0);
   assert.equal(await heading.getByText('Dispatch',{exact:true}).count(),0);
   assert.equal(await p.locator('nav [data-go="dash/dispatch"]').count(),1);
-  await heading.getByRole('button',{name:'TV view',exact:true}).click();
+  await heading.getByRole('button',{name:'Lobby preview',exact:true}).click();
   await p.getByRole('dialog',{name:'Lobby preview'}).waitFor();
   await p.frameLocator('.lobby-frame').locator('article').first().waitFor();
   await p.keyboard.press('Escape');

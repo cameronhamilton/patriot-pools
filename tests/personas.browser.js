@@ -193,7 +193,7 @@ test('Linked screenshots work alongside older and customized office records with
   await tour.goto(origin+'?demo=dispatch');
   assert.match(await tour.locator('.op-list h2').innerText(),/Stops/);
   await tour.goto(origin+'?demo=dashboard');
-  await tour.getByRole('button',{name:'TV view'}).click();
+  await tour.getByRole('button',{name:'Lobby preview'}).click();
   await tour.frameLocator('.lobby-frame').getByText('740 Maple Fern Way',{exact:true}).waitFor({timeout:4000});
   assert.equal(await tour.locator('.preview-window a').getAttribute('href'),'lobby.html?tour=1');
   assert.equal(await page.evaluate(()=>localStorage.getItem(Pools.KEY)),original);

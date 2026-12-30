@@ -348,7 +348,8 @@
   function dashboard(){
     const s=P.state, jobs=s.jobs.filter(j=>!j.archived), chosen=s.board.jobIds.map(P.job), list=jobs.filter(j=>!chosen.includes(j));
     const alerts=reminders(s), count=kind=>alerts.filter(x=>x.type===kind).length;
-    const date=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+    const today=new Date(),weekday=today.toLocaleDateString('en-US',{weekday:'long'});
+    const date=today.toLocaleDateString('en-US',{month:'long',day:'numeric'});
     const mode=P.route[1];
     if(mode==='attention')return `<div class="board-page attention-page">
       <a href="#/dash">‹ Active jobs</a>
@@ -360,10 +361,10 @@
     const previous=new Map(Array.from(document.querySelectorAll('.active-job .step-signal'),
       el=>[el.dataset.id,el.dataset.status]));
     return `<div class="board-page board-home">
-      <div class="spread board-heading"><div><h1>Active jobs <span>${chosen.length}</span></h1><p class="date-line">${date}</p></div>
+      <div class="spread board-heading"><div><h1>Active jobs <span>${chosen.length}</span></h1><p class="date-line"><span>${weekday}, </span>${date}</p></div>
       <div class="row">
         ${btn('','customize','Customize dashboard',icon('settings')+'<span>Customize</span>','btn ghost customize-board')}
-        ${btn('','preview','TV view',icon('tv')+' TV view','btn ghost','aria-haspopup="dialog"')}
+        ${btn('','preview','Lobby preview',icon('tv')+' Lobby preview','btn ghost','aria-haspopup="dialog"')}
         ${btn('','new','New job',icon('plus')+' New job','btn')}
       </div></div>
       ${P.widgets.grid({

@@ -492,6 +492,8 @@ test('TV shows the latest dated public completion or falls back to checklist ord
   const card=tv.locator('article');
   assert.equal(await card.locator('.done b').innerText(),'Concrete work');
   assert.equal(await card.locator('.next b').innerText(),'Material delivery');
+  assert.ok(await card.locator('.done svg').isVisible(),'Completed checkmark is missing');
+  assert.ok(await card.locator('.next svg').isVisible(),'Up next arrow is missing');
   assert.doesNotMatch(await card.innerText(),/Confidential purchase|Gate layout/);
   assert.doesNotMatch(await p.evaluate(()=>localStorage.getItem(Pools.displayKey)),/Confidential purchase|"gate"/);
   await p.evaluate(()=>Pools.commit('Restore partial completion dates',s=>{
