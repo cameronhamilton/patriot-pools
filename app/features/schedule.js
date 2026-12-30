@@ -261,7 +261,7 @@
     const requests = admin() ? all.filter(v => v.a?.changeRequest) : [];
     const head = first.toLocaleDateString('en-US',{month:'long',year:'numeric'});
     return `<div class="work wk-stack"><div class="wk-split calendar-toolbar"><h1>Calendar</h1><div class="wk-line">
-      ${admin()?link('Crew week','cal/week')+btn('Import calendar','importCalendar','','ghost sm',P.readOnly?'disabled':''):
+      ${admin()?link('Week view','cal/week')+btn('Import calendar','importCalendar','','ghost sm',P.readOnly?'disabled':''):
         link(personal?'All site activity':'My visits','cal/'+day+(personal?'':'/mine'))}
       ${btn('+ Add appointment','newVisit',day,'accent')}</div></div>
       ${requests.length ? `<div class="wk-section"><div class="wk-panel-head"><h2>Schedule requests</h2></div>${requests.map(v => visitRow(v.a)).join('')}</div>` : ''}

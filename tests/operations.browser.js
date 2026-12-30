@@ -131,7 +131,10 @@ test('Dispatch can add a step owner, update linked visits and undo both changes'
 
 test('New appointment and step editors share one named roster',async t=>{
   const {p,go,ids,field,click}=await open(t);
-  await go('cal/week');
+  await go('cal');
+  await p.getByRole('link',{name:'Week view',exact:true}).click();
+  assert.equal(new URL(p.url()).hash,'#/cal/week');
+  assert.match(await p.locator('.op-week h2').innerText(),/^Week view · /);
   await click('+ Appointment');
   await field('jobId').selectOption(ids[0]);
   await field('title').fill('Confirm gate access');

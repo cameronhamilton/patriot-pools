@@ -105,7 +105,7 @@
           <div><b>${e(t?.title||a?.title||'Review handover')}</b>${v&&t&&v.taskId!==t.id&&v.title!==t.title?muted('Next visit · '+v.title):''}${v?`<button data-work="visit" data-w-id="${v.id}" class="op-time">${e(W.when(v))}</button>`:muted('Unscheduled')}</div>
           <div>${t?`<select class="op-pick" data-pick="${t.id}" aria-label="Assign ${e(t.title)} at ${e(j.address)}">${W.options(W.memberOptions(t.ownerId,true),t.ownerId)}</select>`:e(P.crewMember(a&&P.crewFor(a))?.name||'—')}${muted('Lead · '+lead)}</div>
           <div class="op-state">${badge(state,state==='Awaiting update'||view==='gaps'?'warn':view==='review'?'sky':tone(status))}${j.partial?muted('Partial handover'):''}${view==='all'?muted('Finish · '+W.date(j.proposedEnd)):''}</div></div>`;
-      }).join('')||empty(filter?'No jobs need attention here.':'No stops scheduled. Add an appointment or check Crew week.')}
+      }).join('')||empty(filter?'No jobs need attention here.':'No stops scheduled. Add an appointment or check Week view.')}
       ${samples.some(a=>a.date===day)?`<div class="op-bottom">${muted('Fill gaps on demo jobs with '+samples.length+' crew-only visits through '+P.date(samples.at(-1).date)+'.')}${btn('Add sample stops','sampleDispatch')}</div>`:''}
       <div class="op-bottom">${btn('+ Appointment','newVisit',day)}${link('Open calendar →','cal/'+day)}</div>
     </section>${chosen?detail(chosen,records.find(r=>r.j===chosen.j),view):''}</div>`;
@@ -126,7 +126,7 @@
       return `<button data-work="visit" data-w-id="${a.id}" class="op-shift ${conflict?'op-conflict':''}"><b>${e(P.clock(a.time))} ${conflict?'· Conflict':''}</b>
       ${e(j?.address)}<small>${e(a.title)}<span class="op-week-owner"> · ${e(P.crewMember(P.crewFor(a))?.name||'Unassigned')}</span></small><span class="op-visit-state">${status}</span></button>`;
     };
-    return `<section class="panel op-week"><div class="spread op-head"><h2>Crew week · ${P.date(first)} – ${P.date(days[6])}</h2>
+    return `<section class="panel op-week"><div class="spread op-head"><h2>Week view · ${P.date(first)} – ${P.date(days[6])}</h2>
       <div class="row">${link('‹ Previous','cal/week/'+P.dayOffset(-7,first))}${link('This week','cal/week') }${link('Next ›','cal/week/'+P.dayOffset(7,first))}${btn('+ Appointment','newVisit',date)}</div></div>
       <div class="op-week-grid"><table><thead><tr><th scope="col">Crew</th>${days.map(d=>`<th scope="col" ${d===P.ymd()?'aria-current="date"':''}>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short'})} ${Number(d.slice(-2))}</th>`).join('')}</tr></thead>
       <tbody>${crews.filter(([id])=>scheduled.has(id)).map(([id,name])=>`<tr><th scope="row">${e(name)}</th>${days.map(d=>`<td>${visits.filter(a=>visitOwner(a)===id&&a.date===d).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>
