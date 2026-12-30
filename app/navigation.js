@@ -61,8 +61,9 @@
     url.searchParams.delete('demo');
     url.searchParams.set('tour','1');
     history.replaceState(null,'',url);
-    if(screen==='dashboard'||screen==='dispatch'){
+    if(screen==='dashboard'||screen==='dispatch'||screen==='tv'){
       switchView('admin','',false,screen==='dispatch'?'dash/dispatch':'dash');
+      if(screen==='tv')P.previewLobby();
     }else{
       const {jobId,crewId}=P.state.tour||{};
       if(screen==='homeowner'&&P.job(jobId))switchView('customer',jobId);

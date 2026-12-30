@@ -6,8 +6,7 @@
 html[data-theme=dark]{
   --bg:#091729;--panel:#12243b;--line:#2b445f;--track:#304862;
   --ink:#f3f7ff;--muted:#b4c7de;--action:#83cfff;--meter:#57bcff;
-  --next-bg:#203f61;--complete:#71e4cc;--complete-bg:#124243;
-  --hold:#ff98a9;--hold-bg:#48273b;
+  --hold:#ff98a9;
   background-color:var(--bg)
 }
 body{
@@ -20,7 +19,7 @@ body{
     radial-gradient(ellipse at 18% 116%,#154361 0%,transparent 50%),var(--bg);
 }
 h2,p{margin:0}
-.lobby-header,.metric,#totals,footer,.pages,.dots,.crew,.progress,.event{display:flex;align-items:center}
+.lobby-header,.metric,#totals,footer,.pages,.dots,.crew,.progress{display:flex;align-items:center}
 .lobby-header,footer{justify-content:space-between}
 .lobby-header{
   gap:3vw;padding:1.9vh 2.5vw;background:#06172e40;border-bottom:1px solid #a9dfff26
@@ -48,22 +47,19 @@ article{
 .scene{position:absolute;right:1%;top:1.5%;width:34%;height:43%;z-index:-1;pointer-events:none}
 .scene svg{display:block;width:100%;height:100%;position:absolute}
 article:not(.plain) .heading{width:68%}
-h2{font-size:1.52em;letter-spacing:-.04em;font-weight:690;line-height:1.13;overflow-wrap:anywhere;text-wrap:balance}
-h2.long{font-size:1.24em}
-.heading p{font-size:1.04em;margin-top:.23em;color:var(--action);font-weight:570}
-.activity{display:grid;align-content:center;gap:.34em;flex:1;padding:.38em 0}
-.event{gap:.55em;font-size:.96em}
-.event span{min-width:5.65em}
-.event b{font-weight:625}
-.event i{display:grid;place-items:center;width:1.4em;height:1.4em;border-radius:50%;background:var(--next-bg);color:var(--action);flex:none}
+/* Only the address steps up in size. All other card text inherits the same scale. */
+h2{font-size:1.5em;letter-spacing:-.035em;line-height:1.13;overflow-wrap:anywhere;text-wrap:balance}
+h2,.event b,.progress b{font-weight:650}
+.heading p{margin-top:.3em;color:var(--muted);text-transform:capitalize}
+.activity{display:grid;align-content:center;gap:.58em;flex:1;padding:.5em 0}
+.event{display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:baseline}
+.event.next span{color:var(--action)}
 .event.done{color:var(--muted)}
-.event.done i{color:var(--complete);background:var(--complete-bg)}
-.event.waiting i{color:var(--hold);background:var(--hold-bg)}
+.event.done b{font-weight:inherit}
 .event.waiting{color:var(--hold)}
-.event svg,.crew svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.bottom{padding-top:.45em;border-top:1px solid var(--line);display:grid;gap:.35em}
-.crew{gap:.55em;font-weight:610;min-width:0}
-.crew svg{width:1.2em;height:1.2em;color:var(--muted);stroke-width:1.9}
+.bottom{padding-top:.65em;border-top:1px solid var(--line);display:grid;gap:.5em}
+.crew{gap:.55em;min-width:0}
+.crew svg{width:1.2em;height:1.2em;color:var(--muted);flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .roster{
   display:flex;flex-wrap:wrap;column-gap:1.35em;align-content:start;
   height:1.33em;line-height:1.33;overflow:hidden;min-width:0;
@@ -74,8 +70,7 @@ h2.long{font-size:1.24em}
   background:var(--muted);width:.22em;height:.22em;border-radius:50%;
 }
 .progress{gap:.85em}
-.progress span{font-size:.91em;color:var(--muted);white-space:nowrap}
-.progress b{font-size:1.22em;font-weight:665;color:var(--action);letter-spacing:-.035em}
+.progress span{color:var(--muted);white-space:nowrap}
 .bar{height:.42em;background:var(--track);border-radius:1em;flex:1;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:inherit;background:var(--meter)}
 footer{color:var(--muted);font-size:.88em;padding:0 .4vw}

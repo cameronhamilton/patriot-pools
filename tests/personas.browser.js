@@ -132,6 +132,20 @@ test('Walkthrough links resolve local sample IDs, select the matching view and a
   await expectPage(page,'admin','dash',/Active jobs/);
 });
 
+test('The TV walkthrough opens the preview on a first visit and returns to the sample dashboard',async t=>{
+  const page=await open(t,origin+'patriot-pools/?demo=tv',390);
+  await page.frameLocator('.lobby-frame').getByText('740 Maple Fern Way',{exact:true}).waitFor();
+  assert.equal(await page.locator('.preview-window a').getAttribute('href'),'lobby.html?tour=1');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('pp.lobby.1')),null);
+  await page.keyboard.press('Escape');
+  await expectPage(page,'admin','dash',/Active jobs/);
+  await page.reload();
+  assert.equal(await page.locator('.lobby-frame').count(),0);
+  await page.goto(origin+'?demo=tv&c=missing-project');
+  await expectPage(page,'customer',undefined,/Project unavailable/);
+  assert.equal(await page.locator('.lobby-frame').count(),0);
+});
+
 test('Walkthrough links respect portal restrictions and follow renamed records',async t=>{
   const page=await open(t,origin+'?demo=crew',390);
   await expectPage(page,'worker','today',/Today/);

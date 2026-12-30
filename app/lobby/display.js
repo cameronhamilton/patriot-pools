@@ -31,20 +31,18 @@
     const n=document.createElement(tag);
     n.className=cls;n.textContent=text;return n;
   }
-  function icon(kind){
-    const paths={crew:'M3 20v-2q0-5 6-5t6 5v2M9 10a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7m6-6a3 3 0 1 1 0 6m2 3q4 0 4 6',done:'M4 12l5 5L20 6',next:'M4 12h16m-6-6 6 6-6 6',waiting:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18m0 5v4l3 2'};
+  function crewIcon(){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 24 24');
     svg.setAttribute('aria-hidden','true');
     const path=document.createElementNS(svg.namespaceURI,'path');
-    path.setAttribute('d',paths[kind]);
+    path.setAttribute('d','M3 20v-2q0-5 6-5t6 5v2M9 10a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7m6-6a3 3 0 1 1 0 6m2 3q4 0 4 6');
     svg.append(path);
     return svg;
   }
   function event(kind,label,text){
     const row=node('div','','event '+kind);
-    const mark=node('i','');mark.append(icon(kind));
-    row.append(mark,node('span',label),node('b',text));
+    row.append(node('span',label),node('b',text));
     return row;
   }
   function card(c,index){
@@ -53,12 +51,11 @@
     else tile.classList.add('plain');
     const heading=node('div','','heading');
     const title=node('h2',c.label);
-    if(c.label.length>38)title.className='long';
     heading.append(title,node('p',c.phase));
     const body=node('div','','activity');
-    if(c.last)body.append(event('done','Completed',activities[c.last]));
     if(c.current)body.append(event(c.status==='waiting'?'waiting':'next',statusLabels[c.status],activities[c.current]));
     else if(c.status==='handover')body.append(event('next','Up next','Final handover'));
+    if(c.last)body.append(event('done','Completed',activities[c.last]));
     const bottom=node('div','','bottom');
     // null means only unnamed staff. An empty list is actually unassigned.
     if(c.crew!==null){
@@ -67,7 +64,7 @@
       if(names.length){
         const crew=node('div','','crew'),roster=node('div','','roster');
         for(const name of names)roster.append(node('span',name));
-        crew.append(icon('crew'),roster);
+        crew.append(crewIcon(),roster);
         bottom.append(crew);
       }
     }

@@ -328,6 +328,12 @@
     const back=fromPreview?btn('','preview','Back to preview','Back to preview','btn ghost'):'';
     P.castGuide(addressControl(),back+openLobby('Open TV display'));
   }
+  function previewLobby(){
+    publishBoard();
+    const dlg=P.modal('Lobby preview',lobbyScreen(),
+      `<div class="grow">${addressControl()}<p class="sub">Share only the separate lobby tab or window. Keep this preview private.</p></div>${castHelp()}${openLobby()}`);
+    dlg.classList.add('preview-window');
+  }
   function dashboard(){
     const s=P.state, jobs=s.jobs.filter(j=>!j.archived), chosen=s.board.jobIds.map(P.job), list=jobs.filter(j=>!chosen.includes(j));
     const alerts=reminders(s), count=kind=>alerts.filter(x=>x.type===kind).length;
@@ -443,13 +449,7 @@
       case 'visit':return P.editAppt(id);
       case 'material':return P.editMaterial(id);
       case 'cast-help':return castGuide(!!target.closest('.preview-window'));
-      case 'preview':{
-        publishBoard();
-        const dlg=P.modal('Lobby preview',lobbyScreen(),
-          `<div class="grow">${addressControl()}<p class="sub">Share only the separate lobby tab or window. Keep this preview private.</p></div>${castHelp()}${openLobby()}`);
-        dlg.classList.add('preview-window');
-        break;
-      }
+      case 'preview':return previewLobby();
       case 'all-alerts':activeFilter='';return;
       case 'filter':
         activeFilter=activeFilter===id?'':id;
@@ -503,5 +503,5 @@
     clean();
   });
   document.addEventListener('dragend',clean);
-  Object.assign(P,{dashboard,reminders,publishBoard,afterBoard,publicSnapshot:snapshot});
+  Object.assign(P,{dashboard,reminders,publishBoard,previewLobby,afterBoard,publicSnapshot:snapshot});
 })();

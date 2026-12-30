@@ -4,7 +4,7 @@
   'use strict';
   const params=new URLSearchParams(location.search);
   const requested=params.get('demo');
-  const screen=!params.has('c')&&['homeowner','dashboard','job','dispatch','crew'].includes(requested)?requested:null;
+  const screen=!params.has('c')&&['tv','homeowner','dashboard','job','dispatch','crew'].includes(requested)?requested:null;
   const tour=!!screen||params.get('tour')==='1';
   const key=name=>tour?'pp.tour.'+name:name;
   const lobbyURL=tour?'lobby.html?tour=1':'lobby.html';

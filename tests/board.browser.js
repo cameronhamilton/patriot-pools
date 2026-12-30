@@ -261,6 +261,31 @@ async function sevenProjects(p){
   return projects;
 }
 
+test('TV cards use one text size for details and larger, consistently sized addresses',async t=>{
+  const {context,p,url}=await workspace(t);
+  const projects=await sevenProjects(p);
+  const tv=await context.newPage();
+  const sizes=selector=>tv.locator('article '+selector+':visible').evaluateAll(nodes=>
+    nodes.filter(el=>el.innerText.trim()).map(el=>parseFloat(getComputedStyle(el).fontSize)));
+  for(const [width,height] of [[1280,720],[1920,1080]]){
+    await tv.setViewportSize({width,height});
+    await tv.goto(url+'lobby.html');
+    await tv.evaluate(()=>document.fonts.ready);
+    assert.deepEqual(await labels(tv),projects.slice(0,6));
+    const addresses=await sizes('h2'),details=[];
+    assert.equal(addresses.length,6);
+    assert.ok((await tv.locator('article .heading p').allInnerTexts()).includes('Planning & Permits'));
+    for(const selector of ['.heading p','.event span','.event b','.roster span','.progress span','.progress b']){
+      const values=await sizes(selector);
+      assert.ok(values.length,'Missing visible TV text for '+selector);
+      details.push(...values);
+    }
+    assert.equal(new Set(details).size,1,'Card details vary in size at '+height+'p');
+    assert.equal(new Set(addresses).size,1,'Addresses vary in size at '+height+'p');
+    assert.ok(addresses[0]>details[0],'Addresses should stand out at '+height+'p');
+  }
+});
+
 test('Settings saves the page timer and changes rotation on an open TV',async t=>{
   const {context,p,url}=await workspace(t);
   const projects=await sevenProjects(p);
