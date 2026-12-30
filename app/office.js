@@ -85,32 +85,38 @@
         if(q&&![name,address,c.email,c.phone].join(' ').toLowerCase().includes(q)&&(!/^\d+$/.test(q)||!String(c.phone||'').replace(/\D/g,'').includes(q)))return '';
         const count=j?P.waiting(j).length:0;
         const path='cust/'+(j?j.id+'/'+(count?'msgs':'over'):'contact/'+c.id);
-        return `<a href="#/${path}" data-go="${path}"><span class="office-avatar">${e(name.split(/\s+/).slice(0,2).map(n=>n[0]).join(''))}</span><div class="grow"><strong>${e(name)}</strong><div class="sub">${e(address)}${c.phone?' · '+e(c.phone):''}</div></div>
-          ${count?'<span class="pill red">Needs reply</span>':''}<span class="pill">${j?j.archived?'Archived':'Open job':'Contact'}</span>${P.icon('arrow')}</a>`;
+        return `<a href="#/${path}" data-go="${path}">
+          <span class="office-avatar" aria-hidden="true">${e(name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join(''))}</span>
+          <strong>${e(name)}</strong><span class="sub">${e(address)}</span><span class="sub">${e(c.phone||'')}</span>
+          <span class="contact-flags">${count?'<span class="pill red">Needs reply</span>':''}<span class="pill">${j?j.archived?'Archived':'Open job':'Contact'}</span></span>
+          ${P.icon('chevron')}</a>`;
       }).join('');
     }).join('')||'<p class="empty">No matching customers.</p>';
   }
   function customersPage(){
     const [,id,tab='over']=P.route;
     if(!id)return `<div class="stack"><div class="spread"><h1>Customers</h1>${button('+ New customer','contact','','accent')}</div>
-      <section class="panel stack"><input id="contactSearch" type="search" aria-label="Search customers" placeholder="Search name, address, email or phone" value="${e(search)}"><div class="office-list" id="contactRows">${customerRows()}</div></section></div>`;
+      <div class="contact-filter">${P.icon('search')}<input id="contactSearch" type="search" aria-label="Search customers" placeholder="Name, address, email or phone" value="${e(search)}"></div>
+      <div class="panel office-list" id="contactRows">${customerRows()}</div></div>`;
     const j=P.job(id), c=P.contact(j?.customerId||tab);
     if(!c)return '<a href="#/cust">View all customers</a>';
     const jobs=related(c);
     const tabs=[['over','Overview',0],['msgs','Messages',j&&P.waiting(j).length],['upd','Updates',j&&P.state.updates.filter(u=>u.jobId===j.id&&!u.sentAt).length],['quo','Quotes',j&&P.state.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&!q.ackAt).length]];
     const visit=j&&P.publicSchedule(j)[0];
-    const tabsHtml=j?`<div class="office-tabs">${tabs.map(([k,n,count])=>`<a class="${k===tab?'on':''}" data-go="cust/${id}/${k}" href="#/cust/${id}/${k}">${n}${count?' ('+count+')':''}</a>`).join('')}</div>`:'';
+    const tabsHtml=j?`<nav aria-label="Customer sections" class="office-tabs">${tabs.map(([k,n,count])=>`<a ${k===tab?'aria-current="page"':''} data-go="cust/${id}/${k}" href="#/cust/${id}/${k}">${n}${count?' ('+count+')':''}</a>`).join('')}</nav>`:'';
     const decision=j&&P.state.quotes.filter(q=>q.jobId===id&&q.status==='sent').length;
-    return `<div class="stack"><button class="office-back" data-back="cust">← Back</button><section class="panel stack">
-      <div class="spread contact-summary"><div class="grow"><h1>${e(c.client||c.address||'Customer')}</h1><p class="sub">${e(j?.address||c.address)}</p></div>
-      <div class="row">${button('Edit contact','contact',c.id)}${j?button('Preview project','preview',id):''}</div></div>${tabsHtml}</section>
-      ${j&&tab!=='over'?P.customerTab(j,tab):`<div class="office-columns">
+    return `<div class="stack"><header class="contact-head">
+      <div class="spread"><button class="office-back" data-back="cust">← Back</button>
+        <div class="row">${button('Edit contact','contact',c.id)}${j?button('Preview project','preview',id):''}</div></div>
+      <div class="contact-summary"><h1>${e(c.client||c.address||'Customer')}</h1><p class="sub">${e(j?.address||c.address)}</p></div>
+      ${tabsHtml}</header>
+      ${j&&tab!=='over'?P.customerTab(j,tab):`<div class="office-columns contact-overview">
         <section class="panel stack">
           ${j?`<div class="spread"><h2>Project</h2><a data-go="jobs/${id}/steps" href="#/jobs/${id}/steps">Open job →</a></div>
           <div><div class="sub">Next homeowner visit</div><b>${visit?e(visit.title)+' · '+P.date(visit.date)+' · '+P.clock(visit.time):'No visit booked'}</b></div>
           ${decision?`<a href="#/cust/${id}/quo">${decision} awaiting approval</a>`:''}
           <div class="row">${['materials','notes','history'].map(k=>`<a class="btn ghost sm" href="#/jobs/${id}/${k}">${k[0].toUpperCase()+k.slice(1)}</a>`).join('')}</div>`:''}
-          <div class="spread"><h3>Jobs for this customer</h3>${button('+ Start a job','start',c.id)}</div>
+          <div class="spread contact-jobs"><h3>Jobs for this customer</h3>${button('+ Start a job','start',c.id)}</div>
           ${jobs.map(job=>`<a href="#/cust/${job.id}/over">${e(job.address)} · ${job.archived?'Archived':'Open'}</a>`).join('')}
         </section>
         <section class="panel stack"><h2>Contact</h2>
@@ -153,7 +159,7 @@
   }
   function settingsPage(){
     const s=P.state.settings;
-    return `<div class="stack"><div class="spread"><h1>Settings</h1>${button('Switch demo view','view')}</div>
+    return `<div class="stack settings-page"><div class="spread"><h1>Settings</h1>${button('Switch demo view','view')}</div>
       <section class="panel appearance" aria-labelledby="theme-name">
         <span class="appearance-icon">${P.icon('moon')}</span>
         <div class="theme-copy"><h2 id="theme-name">Dark mode</h2>
@@ -163,19 +169,19 @@
       </section>
       <div class="office-columns">
       <form class="panel stack" id="prefs"><h2>Company</h2>
-        ${input('Business name','company',P.companyName(s),'text','required maxlength="60"')}
+        <div class="company-name">${input('Business name','company',P.companyName(s),'text','required maxlength="60"')}
+          <label class="field">Brand color<input type="color" name="accent" value="${e(s.accent)}"></label></div>
         <div class="form-grid">${input('Office phone','phone',s.phone,'tel')}${input('Reply-to email','replyTo',s.replyTo,'email')}</div>
-        ${input('Sender name','senderName',s.senderName)}${input('Sign-off','signoff',s.signoff)}
-        <label class="row">Brand color <input type="color" name="accent" value="${e(s.accent)}"></label>
-        <label><input type="checkbox" name="autoNext" ${s.autoNext?'checked':''}> Suggest the next step after completion</label>
-        <label><input type="checkbox" name="showCrew" ${s.showCrew?'checked':''}> Show assigned crew names on customer steps and progress updates</label>
+        <div class="form-grid">${input('Sender name','senderName',s.senderName)}${input('Sign-off','signoff',s.signoff)}</div>
+        <label class="job-pref"><input type="checkbox" name="autoNext" ${s.autoNext?'checked':''}> Suggest the next step after completion</label>
+        <label class="job-pref"><input type="checkbox" name="showCrew" ${s.showCrew?'checked':''}> Show assigned crew names on customer steps and progress updates</label>
         <details class="job-facts"><summary>Default steps for new jobs</summary>
         <label class="field">New job checklist · one step per line<textarea name="template" rows="8">${e(s.template)}</textarea></label>
         <p class="sub">New jobs group steps by milestone. Edit the suggested milestone on any step.</p></details>
         <button class="btn accent">Save settings</button>
       </form>
       <div class="stack">
-      <details class="panel people-panel"><summary>People & crews · ${P.state.people.length}</summary><div class="row">${button('+ Add','person')}</div><div class="office-list">${P.state.people.map(p=>`<div><div class="grow"><b>${e(p.name)}</b><div class="sub">${e(p.type)}</div></div>${button('Edit','person',p.id)}</div>`).join('')}</div></details>
+      <details class="panel people-panel"><summary>People & crews · ${P.state.people.length}</summary><div class="row">${button('+ Add','person')}</div><div class="office-list">${P.state.people.map(p=>`<div><div class="grow"><b>${e(p.name)}</b><div class="sub">${p.type==='person'?'Individual':e(p.type)}</div></div>${button('Edit','person',p.id)}</div>`).join('')}</div></details>
         ${P.dataPanel()}
         <div class="panel spread"><span class="sub">Version ${VERSION}</span>${button('Check for updates','version')}</div>
       </div></div></div>`;

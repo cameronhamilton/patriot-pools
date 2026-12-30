@@ -1,0 +1,149 @@
+/* Job lists and detail pages use the same column rhythm as the dashboard. */
+#workResults{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#workResults .wk-panel-head{font-size:15px;letter-spacing:-.02em;padding:12px 16px}
+#workResults .wk-job-link{font-size:14px;font-weight:510;padding:13px 16px}
+#workResults .wk-title{font-size:15px;font-weight:640}
+#workResults .wk-line{gap:4px 8px}
+#workResults .wk-muted,.job-page .wk-muted{font-size:13px}
+#workResults .wk-name>.wk-muted{margin-top:3px}
+#workResults .wk-badge,.job-page .wk-badge{font-size:11.5px;padding:3px 7px;font-weight:600}
+.job-columns,.step-columns{
+  align-items:center;background:var(--inset);color:var(--muted);font-size:12px;font-weight:570;
+  padding:10px 16px;border-radius:var(--radius) var(--radius) 0 0;border-bottom:1px solid var(--line)
+}
+.job-columns{display:none}
+.job-history{gap:12px}
+.job-history .wk-pad{padding:16px;gap:10px}
+.job-history .wk-panel-head{padding:14px 16px}
+.job-history h2{font-size:16px}
+.job-history .wk-event-feed{font-size:14px}
+.job-history .wk-event-feed strong,.warranty-row b{font-weight:610}
+.job-history .wk-event-feed>div{padding-bottom:14px}
+.warranty-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px 18px;padding:12px 16px;font-size:14px}
+.warranty-row>div{flex:1 1 260px}
+.warranty-row>.wk-muted{flex:0 1 auto;margin-left:auto}
+.wk-pad .warranty-row{padding-inline:0}
+.job-history .wk-detail summary{font-size:14px}
+@media(min-width:1101px){
+  #workResults .wk-job-link,.job-columns{
+    display:grid;gap:16px;grid-template-columns:minmax(0,1.65fr) minmax(0,1.12fr) minmax(0,1fr) minmax(145px,.8fr) 10px
+  }
+  .job-directory .wk-job-link .wk-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .job-directory .wk-label+br{display:none}
+}
+.job-page{gap:12px}
+.job-links .btn,.job-links .wk-link{font-size:13px;font-weight:550;min-height:30px;padding:5px 0}
+.job-links .btn{border:0;background:transparent;color:var(--action)}
+.job-links .wk-line{gap:15px}
+.job-heading .wk-label{font-size:11px;letter-spacing:.055em;margin-bottom:3px}
+.job-heading h1{font-size:clamp(23px,2.25vw,29px)}
+.job-heading .btn{min-height:36px;padding:8px 12px;font-size:13px}
+.job-summary{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+  background:var(--inset);padding:12px 16px;gap:10px 24px
+}
+.job-glance{display:flex;flex-wrap:wrap;align-items:center;gap:5px 20px;font-size:14px}
+.work .job-glance .wk-link,.job-facts>summary{font-size:13px;font-weight:570}
+.job-summary-meter{min-width:145px}
+.job-summary-meter .wk-meter{height:5px;margin:4px 0 2px}
+.job-summary>.wk-callout,.job-summary>.wk-rule,.job-facts[open]{grid-column:1/-1}
+.job-facts[open] .wk-facts{font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+.job-page .wk-tabs{gap:20px}
+.job-page .wk-tabs a{padding:10px 3px;font-size:14px;font-weight:590;border-bottom-width:2px}
+.steps-panel{gap:10px}
+.step-bar .wk-line{margin-left:auto}
+.step-bar .wk-check{font-size:13px;gap:4px;min-height:34px}
+.step-bar .wk-check input{width:16px;height:16px}
+.step-bar .btn[data-work=milestones]{background:transparent;color:var(--action);border-color:transparent}
+.step-bar .btn[data-work=milestones]:hover,.job-links .btn:hover{text-decoration:underline}
+.step-columns,.task-brief{
+  display:grid;align-items:center;gap:12px;
+  grid-template-columns:minmax(0,1.65fr) minmax(0,.8fr) minmax(0,1fr) 166px
+}
+.task-brief{padding:10px 16px;min-height:60px;font-size:14px}
+.task-brief:last-child{border-radius:0 0 var(--radius) var(--radius)}
+.task-brief:hover{background:var(--inset)}
+.task-brief.wk-current{background:var(--wk-current,#f5f9ff);box-shadow:inset 3px 0 var(--pool)}
+.task-brief.status-blocked{box-shadow:inset 3px 0 var(--danger-fg)}
+.status-done .step-name{color:var(--muted)}
+.step-name b{font-weight:620;line-height:1.35}
+.step-name .wk-muted,.step-delay{margin-top:3px;font-size:12px}
+.step-delay{color:var(--danger-fg);font-weight:540}
+.step-field,.step-tools,.step-avatar{display:flex;align-items:center;gap:7px}
+.step-field{font-size:13px;color:var(--action);font-weight:520;text-align:left;min-height:35px;justify-self:start}
+.step-owner{color:var(--ink)}
+.step-field:hover{color:var(--action);text-decoration:underline;text-underline-offset:3px}
+.step-field .sym{width:16px;height:16px;color:var(--muted)}
+.step-avatar{border-radius:50%;width:26px;height:26px;flex:none;justify-content:center;
+  background:var(--wash);color:var(--action);font-size:11px;font-weight:640}
+.step-tools{justify-content:flex-end}
+.step-tools>.btn{min-width:76px}
+.step-options{align-self:center}
+.step-options summary{width:34px;height:34px;justify-content:center;align-items:center}
+.step-options[open] summary{background:var(--wash);color:var(--action)}
+.step-options>div{width:210px;overflow-y:auto;overscroll-behavior:contain;z-index:10}
+.step-options.above>div{bottom:100%;top:auto}
+.step-options .wk-muted{padding:6px 10px 10px;border-bottom:1px solid var(--line);font-size:12px}
+.step-options .step-actions{display:block}
+.step-options .step-edit{border-top:1px solid var(--line);padding-top:4px;margin-top:4px}
+.step-options .btn.sm{background:none;border:none;justify-content:flex-start;padding:8px 10px;
+  font-size:13px;font-weight:520;color:var(--ink);box-shadow:none}
+.step-options .btn.sm:hover:enabled{background:var(--hover)}
+.step-options .btn.sm:focus-visible{outline-offset:-2px}
+.step-options [data-work=blocked]{color:var(--danger-fg)}
+.wk-task .step-actions{gap:6px}
+.wk-task .step-actions [data-work=post]{border-color:transparent;color:var(--action);background:none}
+.wk-task .step-actions .btn{font-size:13px}
+@media(max-width:1100px){
+  .step-columns,.task-brief{grid-template-columns:minmax(0,1.35fr) minmax(0,.78fr) minmax(0,1.13fr) 145px;gap:8px}
+  .step-tools>.btn{padding-inline:7px;min-width:62px}
+  .job-summary{gap:9px 14px}
+  .step-tools{gap:3px}
+}
+@media(max-width:740px){
+  .warranty-row{align-items:start;flex-direction:column}
+  .warranty-row>div,.warranty-row>.wk-muted{flex:auto;margin-left:0}
+  .job-page{gap:10px}
+  .job-heading,.job-links{gap:8px}
+  .job-heading .wk-label{font-size:10.5px}
+  .job-links .wk-line{gap:10px}
+  .job-links .btn,.job-links .wk-link{min-height:34px;font-size:12px}
+  .job-summary{grid-template-columns:1fr auto;gap:8px 12px;padding:10px 12px}
+  .job-glance{grid-column:1/-1;gap:4px 13px}
+  .job-glance .wk-line{flex-basis:100%}
+  .job-glance .wk-muted,.work .job-glance .wk-link,.job-summary .wk-muted,.job-facts>summary{font-size:12px}
+  .job-summary-meter{min-width:0}
+  .job-facts[open] .wk-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .job-page .wk-tabs{gap:0;justify-content:space-between}
+  .job-page .wk-tabs a{font-size:clamp(11.5px,3.25vw,14px);padding:10px 1px}
+  .step-bar,.step-bar .wk-line{gap:3px}
+  .step-bar .btn.sm,.step-bar .wk-check{padding-inline:6px;min-height:38px;font-size:12.5px}
+  .step-bar .wk-check{padding-left:0}
+  .step-columns{display:none}
+  .task-brief{grid-template-columns:auto 1fr auto;gap:3px 10px;padding:10px 12px}
+  .task-brief:first-of-type,.step-columns+.task-brief{border-radius:var(--radius) var(--radius) 0 0}
+  .step-name{grid-column:1/3}
+  .step-tools{grid-area:1/3;align-self:start}
+  .step-tools .btn.sm{font-size:12px;min-height:36px}
+  .step-owner,.task-brief>.wk-muted{grid-column:1;max-width:35vw}
+  .step-visit{grid-column:2/-1}
+  .step-options summary{height:38px;width:34px}
+  .step-options .btn.sm,.step-field{min-height:39px}
+  .step-field{font-size:12.5px;gap:5px}
+  .step-avatar{width:22px;height:22px;font-size:10px}
+  .job-filters{gap:8px}
+  .job-filters .wk-input{font-size:16px}
+  .job-filters .wk-switch button{font-size:13px;padding:7px 11px}
+  #workResults .wk-job-link{padding:12px 14px;gap:8px}
+  #workResults .wk-count{display:flex;gap:10px;align-items:center}
+  #workResults .wk-count .wk-meter{flex:1;height:5px}
+  .wk-task .step-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wk-task .step-actions .btn{padding-inline:4px}
+}
+@media(max-width:375px){
+  .job-links .wk-line{gap:7px}
+  .step-bar .wk-check,.step-bar .btn.sm{font-size:12px;padding-inline:3px}
+  .step-bar .wk-check input{margin-right:1px}
+  .step-name .wk-line{gap:4px}
+  .step-visit .step-field{font-size:12px}
+}

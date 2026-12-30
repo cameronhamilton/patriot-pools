@@ -213,7 +213,7 @@ test('dispatch, job controls and received stock stay out of the primary workflow
   await go('jobs/'+ids[0]+'/steps');
   const row=p.locator('.task-brief').first();
   assert.ok(!(await row.locator('[data-work=step]').isVisible()));
-  await row.getByText('Step actions').click();
+  await row.getByLabel('Step actions for Drop off tile').click();
   await row.getByRole('button',{name:'Edit step'}).click();
   await p.locator('dialog[open]').waitFor();
   await p.keyboard.press('Escape');
@@ -221,4 +221,52 @@ test('dispatch, job controls and received stock stay out of the primary workflow
   assert.doesNotMatch(await p.locator('.op-orders').innerText(),/Compact heat pump/);
   await p.locator('.order-switch a[href="#/materials/received"]').click();
   assert.match(await p.locator('.op-orders').innerText(),/Compact heat pump/);
+});
+
+test('Step controls keep assignment, scheduling, reordering and status available on narrow screens',async t=>{
+  const {p,go,ids}=await open(t);
+  await go('jobs/'+ids[0]+'/steps');
+  const rows=p.locator('.task-brief');
+  const first=rows.first(), menu=first.locator('summary');
+  const complete=p.getByRole('button',{name:'Mark complete',exact:true});
+  assert.equal(await rows.count(),6);
+  assert.equal(await complete.count(),0);
+  assert.match(await rows.nth(1).innerText(),/Waiting for “Drop off tile”/);
+  const bar=p.locator('.job-summary .wk-meter');
+  assert.ok(await bar.evaluate(el=>el.clientWidth>80&&el.clientHeight>=4&&el.parentElement.scrollHeight<=el.parentElement.clientHeight));
+  await menu.press('Enter');
+  assert.ok(await first.getByRole('button',{name:'Move up'}).isDisabled());
+  assert.equal(await complete.count(),1);
+  await p.keyboard.press('Escape');
+  assert.ok(await menu.evaluate(el=>el===document.activeElement&&!el.parentElement.open));
+  await first.locator('[data-work=assign]').click();
+  assert.match(await p.locator('dialog').innerText(),/Step owner · Drop off tile/);
+  await p.keyboard.press('Escape');
+  await first.locator('[data-work=visit]').click();
+  assert.equal(await p.locator('dialog [name=title]').inputValue(),'Tile drop-off');
+  await p.keyboard.press('Escape');
+  await p.setViewportSize({width:320,height:690});
+  await p.evaluate(()=>Pools.commit('Dark mode',s=>{s.settings.theme='dark'}));
+  const last=rows.last();
+  await last.locator('summary').click();
+  await p.waitForFunction(()=>{
+    const rect=document.querySelector('.step-options[open]>div')?.getBoundingClientRect();
+    return rect&&rect.top>=document.querySelector('header.app-header').offsetHeight &&
+      rect.bottom<=document.querySelector('.office-rail nav').getBoundingClientRect().top;
+  });
+  assert.ok(await last.getByRole('button',{name:'Move down'}).isDisabled());
+  await last.getByRole('button',{name:'Move up'}).click();
+  assert.match(await rows.nth(4).innerText(),/Pool school/);
+  await p.getByRole('button',{name:'Undo'}).click();
+  await p.evaluate(()=>scrollTo(0,0));
+  p.on('dialog',dialog=>dialog.accept());
+  await first.getByRole('button',{name:'Start',exact:true}).click();
+  assert.match(await first.innerText(),/In progress/);
+  await complete.click();
+  assert.equal(await rows.count(),5);
+  assert.match(await first.innerText(),/Tile and coping install\s+Up next/);
+  assert.doesNotMatch(await first.innerText(),/Waiting for “Drop off tile”/);
+  await p.getByLabel('Hide completed steps').uncheck();
+  assert.equal(await rows.count(),16);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
 });

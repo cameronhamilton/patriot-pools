@@ -196,14 +196,14 @@
     const canDecide=q.status==='sent'&&!q.reviewLink&&!q.supersededBy&&!j.archived;
     const allowEdit=!client&&!q.supersededBy&&!j.archived;
     return `<div class="cm-box">
-      <div class="cm-row cm-between">${go(client?'cquo':route(j),'‹ All quotes')}${pill(status[q.status],q.status==='accepted'?'success':'')}</div>
+      <div class="cm-row cm-between">${go(client?'cquo':route(j),'‹ All quotes')}${pill(status[q.status],q.status==='accepted'?'success':q.status==='sent'?'warn':'')}</div>
       ${breakdown(P.state,q)}
       ${q.reviewLink?'<div class="cm-callout cm-warning">Original agreement needs office review.</div>':''}
       ${stale?'<div class="cm-callout cm-warning">The accepted project total has changed. The office needs to issue a revised offer before acceptance.</div>':''}
       ${decision?`<div class="cm-callout cm-tight"><strong>${status[q.status]}${q.decisionName?' by '+e(q.decisionName):''}</strong>
         <span>${q.answeredAt?C.date(q.answeredAt,true):'Decision date unavailable'}</span>
         ${q.reason?`<p class="cm-copy">${e(q.reason)}</p>`:''}</div>`:''}
-      <div class="cm-row">
+      <div class="cm-row cm-quote-actions">
         ${decision&&q.status==='accepted'&&client&&P.visibleTasks(j).some(t=>t.id===q.taskId)?go('home/'+q.taskId,'View updated plan'):''}
         ${!client&&q.reviewSchedule?`<div class="cm-callout">Check the dates for this approved change. ${go('jobs/'+j.id+'/visits','Open visits')} ${b('schedule-reviewed','Dates reviewed',j.id,q.id)}</div>`:''}
         ${client&&!P.preview ? b('quote-question','Ask a question',j.id,q.id):''}
@@ -224,11 +224,11 @@
     return `<section class="cm-box">
       <div class="cm-row cm-between"><div class="cm-tight"><small>Accepted total</small><h2>${money(total)}</h2></div>
         ${!client&&!j.archived?b('new-quote','New quote',j.id,'','btn accent'):''}</div>
-      <div class="cm-list">${list.map(q=>`<div class="cm-row">
-        <div class="cm-grow cm-tight"><strong>${e(q.title)}</strong><small>Revision ${q.version} · ${C.date(q.date)}</small>
-          <div class="cm-row">${pill(q.reviewLink?'Review link':status[q.status],q.status==='accepted'?'success':q.status==='sent'?'warn':'')}${!client&&q.answeredAt&&!q.ackAt?pill('New','active'):''}</div></div>
-        <div class="cm-tight"><strong>${money(q.cents)}</strong>
-          ${go((client?'cquo':route(j))+'/'+q.id,client&&q.status==='sent'?(q.baseId?'Review changes':'Review quote'):'View revision','btn ghost sm')}</div>
+      <div class="cm-list cm-quotes">${list.map(q=>`<div class="cm-quote">
+        <div class="cm-tight"><strong>${e(q.title)}</strong><small>Revision ${q.version} · ${C.date(q.date)}</small></div>
+        <div class="cm-row">${pill(q.reviewLink?'Review link':status[q.status],q.status==='accepted'?'success':q.status==='sent'?'warn':'')}${!client&&q.answeredAt&&!q.ackAt?pill('New','active'):''}</div>
+        <strong>${money(q.cents)}</strong>
+        ${go((client?'cquo':route(j))+'/'+q.id,client&&q.status==='sent'?(q.baseId?'Review changes':'Review quote'):'View revision',client&&q.status==='sent'?'btn accent sm':'btn ghost sm')}
       </div>`).join('') || '<p>No quotes yet.</p>'}</div>
     </section>`;
   }

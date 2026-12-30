@@ -85,7 +85,7 @@
   }
   function feed(j,id) {
     const posts=C.published(P.state,j).filter(u=>!id||u.id===id);
-    return `<div class="cm cm-page">
+    return `<div class="cm cm-page cm-feed">
       ${id?go('cupd','‹ All updates'):''}
       <h1>${id?'Project update':'Updates'}</h1>
       ${posts.map(u=>`<div class="cm-box">${publication(j,u,true,!id)}</div>`).join('') || '<p class="cm-box">No shared updates here yet.</p>'}
@@ -101,12 +101,14 @@
       ${list.map(u=>{
         const t=j.tasks.find(x=>x.id===u.taskId), pub=s.publications.find(p=>p.jobId===j.id&&p.submissionId===u.id);
         const visible=pub&&!!visibleUpdate(j,pub.id);
-        return `<article class="cm-box">
+        return `<article class="cm-box cm-submission">
           <div class="cm-row cm-between"><strong>${e(t?.title||'Project update')}</strong>${pub?pill(visible?'Published':'Hidden',visible?'success':'warn'):pill('Needs review','warn')}</div>
-          <small>${e(u.by||'Office')} · ${C.date(u.at,true)} · Internal submission</small>
-          <p class="cm-copy">${e(u.text)}</p>${thumbs(u)}
-          ${pub?`<div class="cm-callout cm-tight"><strong>Customer version · ${C.date(pub.at,true)}</strong><p class="cm-copy">${e(pub.text)}</p>
-            <small>${e(j.tasks.find(x=>x.id===pub.taskId)?.title || 'General project update')} · ${pub.photos.length} photos</small>${thumbs(pub)}</div>`:''}
+          <div class="cm-versions">
+            <div class="cm-tight"><strong>Internal submission</strong><small>${e(u.by||'Office')} · ${C.date(u.at,true)}</small>
+            <p class="cm-copy">${e(u.text)}</p>${thumbs(u)}</div>
+            ${pub?`<div class="cm-tight"><strong>Customer version</strong><small>${C.date(pub.at,true)} · ${e(j.tasks.find(x=>x.id===pub.taskId)?.title || 'General project update')} · ${pub.photos.length} photo${pub.photos.length===1?'':'s'}</small>
+            <p class="cm-copy">${e(pub.text)}</p>${thumbs(pub)}</div>`:''}
+          </div>
           ${j.archived?'':`<div class="cm-row">${pub?b('link-update','Assign to step',j.id,pub.id):b('review-update','Review for customer',j.id,u.id,'btn accent')}</div>`}
         </article>`;
       }).join('') || '<div class="cm-box">No updates here yet.</div>'}

@@ -1,3 +1,7 @@
+@font-face{
+  font-family:Inter;font-weight:100 900;font-display:swap;
+  src:url(../assets/inter-latin-wght-normal.woff2) format("woff2");
+}
 html{background:var(--bg);scroll-padding-top:92px}
 body{min-height:100dvh}
 html[data-theme="dark"] body{
@@ -15,7 +19,7 @@ html[data-theme="dark"] ::selection{background:#255e95;color:#fff}
 *{box-sizing:border-box}
 body,h1,h2,h3,h4,p,figure{margin:0}
 [hidden]{display:none!important}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 "Inter","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Inter","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;letter-spacing:-.012em}
 h1,h2,h3,h4{line-height:1.24;letter-spacing:-.025em;overflow-wrap:anywhere}
 h1{font-size:clamp(25px,2.3vw,32px)}
 h2{font-size:19px}h3{font-size:16px}h4{font-size:14px}
@@ -86,13 +90,16 @@ label{cursor:pointer} input:disabled,select:disabled{background:var(--inset)!imp
 #notice:not(:empty){background:var(--warning-bg);color:var(--warning-fg);text-align:center;font-weight:600;padding:10px}
 #notice button{text-decoration:underline}
 body:has(dialog[open]){overflow:hidden}
-dialog{border:0;padding:0;color:var(--ink);border-radius:18px;width:min(590px,94vw);max-width:96vw;max-height:90dvh;box-shadow:0 24px 80px #071a3455;background:var(--panel);overscroll-behavior:contain}
+dialog{border:1px solid var(--line);padding:0;color:var(--ink);border-radius:14px;width:min(590px,94vw);max-width:96vw;max-height:90dvh;box-shadow:0 20px 60px #071a3440;background:var(--panel);overscroll-behavior:contain}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 dialog::backdrop{background:rgb(14 35 58 / 48%);backdrop-filter:blur(2px)}
-.dlg-top,.dlg-actions{display:flex;align-items:center;gap:10px;padding:15px 22px;flex:none}
+.dlg-top,.dlg-actions{display:flex;align-items:center;gap:10px;padding:12px 20px;flex:none}
+.dlg-top h2{font-size:18px}
+.dlg-top .icon-btn{border-color:transparent;color:var(--muted)}
 .dlg-top{justify-content:space-between;border-bottom:1px solid var(--line)}
 .dlg-actions{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}
-.dlg-main{padding:21px 22px;overflow:auto;min-height:0}
+.dlg-main{padding:18px 20px;overflow:auto;min-height:0}
+.dlg-main :is(.wk-stack,.stack){gap:14px}
 #toast{position:fixed;z-index:300;bottom:26px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(90vw,610px);background:var(--navy);color:white;box-shadow:0 6px 25px #172a4630;border-radius:12px;padding:14px 19px;font-size:14px}
 #toast button{color:#acdfff;margin-left:16px;text-decoration:underline;font-weight:600}
 dialog #toast{position:static;transform:none;max-width:none;width:auto;flex:none;border-radius:0}

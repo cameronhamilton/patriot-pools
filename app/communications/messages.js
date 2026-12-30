@@ -62,13 +62,13 @@
     const messages = C.thread(j), unanswered = P.waiting(j);
     const d = P.preview ? {} : draft(j.id), mode = client ? 'app' : d.mode || 'app';
     const channelsUI = channels.map(([id,label])=>b('mode',label,j.id,id,'btn sm '+(mode === id ? 'accent':'ghost'))).join('');
-    return `<section class="cm-box">
-      <div class="cm-row cm-between"><h2>${client ? 'Your conversation':'Conversation'}</h2>
-      ${!client && unanswered.length ? `<div class="cm-row">${pill(`${unanswered.length} need${unanswered.length===1?'s':''} a reply`,'warn')}${b('handled','Mark handled',j.id)}</div>`:''}</div>
+    return `<section class="cm-box cm-conversation" aria-label="Messages">
+      ${client?'':`<div class="cm-row cm-between"><h2>Conversation</h2>
+      ${unanswered.length ? `<div class="cm-row">${pill(`${unanswered.length} need${unanswered.length===1?'s':''} a reply`,'warn')}${b('handled','Mark handled',j.id)}</div>`:''}</div>`}
       <div class="cm-thread" role="log" aria-label="Conversation">${messages.map(m=>messageCard(m,j,client)).join('') || '<p class="cm-quiet">No messages yet.</p>'}</div>
       ${P.preview ? '<small>Read-only preview</small>' : `<form class="cm-stack" data-cm-form="reply" data-id="${e(j.id)}" data-answers="${e(JSON.stringify(unanswered.map(m=>m.id)))}">
-        ${client ? '<small>Reply in the app</small>' : `<div class="cm-row" aria-label="Reply channel">${channelsUI}</div>
-          <small data-recipient></small>
+        ${client ? '' : `<div class="cm-row"><div class="cm-channels" role="group" aria-label="Reply channel">${channelsUI}</div>
+          <small data-recipient></small></div>
           <div data-subject>${field('Subject','subject',d.subject ?? 'Your project at '+j.address)}</div>`}
         ${area(client ? 'Message the office':'Reply','body',d.body || '','required maxlength="5000"')}
         ${client?'':'<small class="cm-copy" data-signature hidden></small>'}
@@ -143,15 +143,17 @@
       <div class="tabs">${tabs.map(([k,label])=>go('log/'+k,label,k===tab?'on':'')).join('')}</div>
       ${s.outbox.length?`<details class="cm-box"><summary>Milestone email delivery · ${s.outbox.filter(o=>o.status!=='sent').length} pending</summary>
       ${s.outbox.map(o=>`<div class="cm-row">${go('cust/'+o.jobId+'/msgs',P.job(o.jobId)?.address)} ${pill(mailLabel[o.status]||'Pending')} ${e(P.job(o.jobId)?.milestones.find(m=>m.id===o.milestoneId)?.name)}</div>`).join('')}</details>`:''}
-      <div class="cm-box"><input type="search" data-search-conversations aria-label="Search messages" placeholder="Search customer, address or message" value="${e(searches.get(tab))}">
+      <div class="cm-box cm-inbox"><input type="search" data-search-conversations aria-label="Search messages" placeholder="Search messages or contacts" value="${e(searches.get(tab))}">
       <small data-no-results hidden>No messages match this search.</small>
       <div class="cm-list">${data.map(({j,last:m,count})=>{
         const title = m.crew ? 'Crew · '+m.to : j.client || 'Homeowner';
         const search = [title,j.address,m.body,m.text,m.subject].join(' ').toLowerCase();
         return `<button type="button" class="cm-linkrow" data-search-row="${e(search)}" data-cm="${sent ? 'sent':'go'}" data-id="${e(sent ? m.id : `cust/${j.id}/msgs`)}">
-          <span class="cm-grow cm-tight"><strong>${e(title)}</strong><small>${e(j.address)} · ${C.date(m.at,true)} · ${channelName(m)}</small>
-          <span class="cm-truncate">${e(m.subject || m.body || m.text)}</span></span>
-          ${count ? pill('Needs reply','warn'):m.kind ? pill('Simulated'):''}</button>`;
+          <span class="cm-grow cm-inbox-row">
+            <span class="cm-row"><strong>${e(title)}</strong>${count ? pill('Needs reply','warn'):m.kind ? pill('Simulated'):''}</span>
+            <small>${e(j.address)}</small><small class="cm-when">${channelName(m)} · ${C.date(m.at,true)}</small>
+            <span class="cm-truncate">${e(m.subject || m.body || m.text)}</span>
+          </span></button>`;
       }).join('') || `<p class="cm-quiet">${tab==='wait'?'Everyone has a reply.':'Nothing here yet.'}</p>`}</div></div></div>`;
   }
   actions.sent = id => {
@@ -174,8 +176,10 @@
     const j=getJob(P.state,id);
     const people=[...new Set([...j.memberIds,j.leadId,...j.tasks.filter(t=>P.committed(t)).map(t=>t.ownerId)])].filter(x=>P.person(x));
     C.require(people.length,'Assign a crew member first.');
+    // Add emphasis without changing the text copied to the simulated SMS.
+    const sheet=body.split('\n').map((line,i,lines)=>line&&(i===0||!lines[i-1])?`<strong>${e(line)}</strong>`:e(line)).join('\n');
     editor('Preview crew sheet','sheet',id,'',choice('Recipient','to',[['','Choose a named recipient'],...people.map(x=>[x,P.person(x).name])])+
-      `<p class="cm-copy cm-callout">${e(body)}</p><small>Internal instructions · Simulated SMS</small>`,'Simulate SMS').querySelector('select').required=true;
+      `<small>Internal instructions · Simulated SMS</small><p class="cm-copy cm-sheet">${sheet}</p>`,'Simulate SMS').querySelector('select').required=true;
   }
   submits.sheet = (id,v,form) => P.commit('Simulated crew sheet saved',s=>{
     const j=getJob(s,id), recipient=s.people.find(x=>x.id===form.elements.to.value);

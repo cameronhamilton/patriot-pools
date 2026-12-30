@@ -61,8 +61,8 @@
     const scheduled = tasks(j).find(t => t.id === a.taskId && mine(t));
     const items = materials(j).filter(m => m.status !== 'delivered' && (m.taskId && m.taskId===a.taskId ||
       m.deliveryDate===a.date || m.needBy===a.date));
-    return `<section class="wk-section" data-w-job="${e(j.id)}">
-      <div class="wk-row wk-split"><div class="wk-line">${badge(P.clock(a.time),'good')}<b>${e(a.title)}</b>
+    return `<section class="wk-section crew-stop" data-w-job="${e(j.id)}">
+      <div class="wk-row wk-split"><div class="wk-line">${badge(P.clock(a.time),'good')}${scheduled?.title===a.title?'':`<b>${e(a.title)}</b>`}
       ${j.startApptId===a.id ? badge('Locked start','sky') : ''}
       ${a.changeRequest ? badge('Change requested','warn') : ''}</div>${btn('View visit','visit',a.id)}</div>
       ${jobHead(j)}
@@ -89,31 +89,29 @@
     const done = jobs.flatMap(j => tasks(j).filter(t => mine(t) && t.status==='done' && t.doneAt).map(t => ({j,t})))
       .sort((x,y) => y.t.doneAt-x.t.doneAt).slice(0,8);
     const arriving = jobs.flatMap(j => materials(j).filter(m => m.status !== 'delivered'));
-    return `<div class="work wk-stack">
+    return `<div class="work wk-stack crew-today">
       <div class="wk-split"><div><h1>Today</h1>${muted([P.actorName(),date(today)].join(' · '))}</div>
         <div class="wk-line">${P.state.settings.phone ? `<a href="tel:${e(P.state.settings.phone.replace(/[^\d+]/g,''))}" class="btn ghost">Call office</a>` : ''}
           ${btn('+ Add appointment','newVisit',today,'accent')}</div></div>
       <div class="wk-field-layout">
         <div class="wk-stack">
           <h2>Today's stops · ${todayRows.length}</h2>
-          ${todayRows.map(stop).join('') || hint('No visits assigned to you today. Check unscheduled steps below.')}
-        </div>
-        <div class="wk-stack">
-          <section class="wk-section"><div class="wk-panel-head wk-split"><h2>Later</h2>${link('Open calendar','cal')}</div>
-            ${later.slice(0,6).map(({a}) => W.visitRow(a)).join('') || empty('No later visits scheduled.')}</section>
-          <details class="wk-section wk-detail"><summary class="wk-panel-head">Materials · ${arriving.length}</summary>
-            ${arriving.map(m => `<div class="wk-row">${link(P.job(m.jobId).address,'jobs/'+m.jobId+'/materials')}
-             ${W.materialRow(m,true)}</div>`).join('') || empty('No deliveries pending.')}</details>
+          ${todayRows.map(stop).join('') || hint('No visits assigned to you today.'+(pending.length?' Check unscheduled steps below.':''))}
           <details id="crewBacklog" class="wk-section wk-detail" ${(backlog.get(P.actor)??!todayRows.length)?"open":""}><summary class="wk-panel-head">Unscheduled · ${pending.reduce((n,x)=>n+x.list.length,0)}</summary>
           ${pending.map(({j,list}) => `<section class="wk-section" data-w-job="${e(j.id)}">${jobHead(j)}
             ${instructions(j).length ? `<div class="wk-row wk-stack wk-compact">${siteHints(j)}</div>` : ''}
             ${list.map(t => taskRow(j,t)).join('')}</section>`).join('') || hint('No unscheduled steps.')}</details>
+          <details class="wk-section wk-detail"><summary class="wk-panel-head">Materials · ${arriving.length}</summary>
+            ${arriving.map(m => `<div class="wk-row">${link(P.job(m.jobId).address,'jobs/'+m.jobId+'/materials')}
+             ${W.materialRow(m,true)}</div>`).join('') || empty('No deliveries pending.')}</details>
           <details class="wk-section wk-detail"><summary class="wk-panel-head">Recently completed · ${done.length}</summary>
             ${done.map(({j,t}) => `<div class="wk-row wk-stack wk-compact" data-w-job="${e(j.id)}">
               <b>${e(t.title)}</b>${muted(j.address+' · '+date(t.doneAt))}
               <div class="wk-line">${btn('Post update','post',t.id)}${link('View job','jobs/'+j.id+'/steps')}</div></div>`).join('') ||
                 empty('Finished steps will appear here for photos.')}</details>
         </div>
+        <section class="wk-section"><div class="wk-panel-head wk-split"><h2>Later</h2>${link('Open calendar','cal')}</div>
+          ${later.slice(0,6).map(({a}) => W.visitRow(a,true,true)).join('') || empty('No later visits scheduled.')}</section>
       </div></div>`;
   }
   W.myPosts=j=>{

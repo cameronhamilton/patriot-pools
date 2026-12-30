@@ -1,14 +1,14 @@
 /* Layout shared by the office and field views. */
-:root{--radius:16px;--shadow:0 4px 18px #16284908,0 1px 3px #16284908}
+:root{--radius:12px;--shadow:0 1px 3px #16284908}
 :root:not([data-theme=dark]){--bg:#f3f6fa;--navy:#162d50;--ink:#132b4b;--action:#126696;--meter:#168fc2;--line:#e1e9f1}
 #page,.shell{max-width:1360px;padding-inline:clamp(20px,3vw,48px)}
 #page{padding-top:32px}
 .shell nav{gap:clamp(0px,.6vw,10px)}
 .shell nav a{font-size:14px}
-.btn{border-radius:10px}
-.panel,.cm-box,.work .wk-section{border-color:transparent;box-shadow:var(--shadow)}
+.btn{border-radius:8px}
+.panel,.cm-box,.work .wk-section{border-color:var(--line);box-shadow:var(--shadow)}
 .wk-section .wk-section{box-shadow:none}
-.board-page{gap:24px}
+.board-page{gap:18px}
 .board-heading .date-line{font-size:14px;letter-spacing:.01em;color:var(--muted);margin:0 0 4px}
 .board-heading h1{letter-spacing:-.04em;display:flex;align-items:center;gap:12px}
 .board-heading h1 span{font-size:16px;display:grid;place-items:center;color:var(--action);background:var(--wash-border);border-radius:50%;min-width:29px;height:29px}
@@ -112,13 +112,9 @@
 @media(max-width:360px){#page,.shell{padding-inline:10px}.shell nav a{font-size:8.5px}}
 
 
-.task-brief>.wk-split>.wk-line .btn{background:none;border-color:transparent;color:var(--action)}
-.task-brief>.wk-split>.wk-line .btn:hover{background:var(--wash)}
-.step-options>summary,.job-facts>summary,.people-panel>summary{font-weight:600;cursor:pointer;color:var(--action);font-size:14px;width:fit-content}
+.job-facts>summary,.people-panel>summary{font-weight:600;cursor:pointer;color:var(--action);font-size:14px;width:fit-content}
 .people-panel>summary{font-size:18px;color:var(--ink)}
-.step-options[open] .wk-line,.job-facts[open]>:last-child,.people-panel[open]>.row{margin-top:12px}
-.job-glance .wk-line{gap:22px}
-.wk-section:has(>.task-brief){overflow:hidden}
+.job-facts[open]>:last-child,.people-panel[open]>.row{margin-top:12px}
 .order-switch{display:flex;gap:4px;background:var(--track);padding:4px;border-radius:12px}
 .order-switch a{padding:7px 13px;color:var(--muted);font-weight:600;text-decoration:none;font-size:14px}
 .order-switch .selected{color:var(--ink);background:var(--panel);box-shadow:var(--shadow);border-radius:9px}
@@ -131,7 +127,6 @@
  [data-persona=admin] .view-as{margin-right:32px}
  .shell nav a{min-width:44px}
  .shell nav .sym{width:20px}
- .wk-split.job-glance .wk-line{gap:6px 12px}
 }
 @media(max-width:365px){.shell nav a{font-size:9px}}
 

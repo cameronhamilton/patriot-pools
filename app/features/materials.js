@@ -31,19 +31,20 @@
     const onsite = m.status === 'delivered';
     const canEdit = admin() && !j.archived;
     const late = m.needBy && !onsite && m.needBy < P.ymd();
+    const delivery = !onsite && m.status === 'ordered' && m.deliveryDate;
     const when = onsite ? [m.deliveredAt && 'Received '+date(m.deliveredAt)] :
-      [m.needBy && 'Needed by '+date(m.needBy),m.status === 'ordered' && m.deliveryDate && 'Delivery '+date(m.deliveryDate)];
-    return `<div class="wk-row wk-stack wk-compact">
-      <div class="wk-line"><span class="wk-title">${e(m.name)}</span>${quantity(m) ? e(quantity(m)) : ''}
+      [m.needBy && m.needBy!==delivery && 'Needed by '+date(m.needBy),delivery && (delivery===m.needBy?'Delivery due ':'Delivery ')+date(delivery)];
+    return `<div class="wk-row material-row">
+      <div class="material-copy"><div class="wk-line"><span class="wk-title">${e(m.name)}</span>${quantity(m) ? e(quantity(m)) : ''}
         ${badge(statuses.find(([k]) => k === m.status)?.[1] || 'To order',onsite?'good':m.status==='order'?'warn':'sky')}
         ${m.qtyPending?badge('Quantity pending · '+date(m.qtyDue),'warn'):late ? badge('Overdue','alert') : ''}${admin() && m.needsReview ? badge('Review date','warn') : ''}</div>
       ${muted([m.supplier,admin() && m.orderRef ? 'Order '+m.orderRef : '',t?.title,...when].filter(Boolean).join(' · '))}
       ${productInfo(m) && !compact ? hint(productInfo(m)) : ''}
-      ${admin() && !compact && m.notes ? muted(m.notes) : ''}
-      <div class="wk-line">
+      ${admin() && !compact && m.notes ? muted(m.notes) : ''}</div>
+      <div class="wk-line material-actions">
         ${canEdit ? btn(onsite && !m.installedProduct ? 'Record installation':'Edit material','material',m.id) : ''}
-        ${canEdit && m.status==='order' ? btn('Mark ordered','ordered',m.id,'accent sm') : ''}
-        ${!j.archived && m.status==='ordered' ? btn('Mark on site','received',m.id,'accent sm') : ''}
+        ${canEdit && m.status==='order' ? btn('Mark ordered','ordered',m.id) : ''}
+        ${!j.archived && m.status==='ordered' ? btn('Mark on site','received',m.id) : ''}
       </div>
     </div>`;
   }
@@ -54,7 +55,8 @@
       <div class="wk-panel-head wk-split"><h2>Materials · ${rows.length}</h2>
       ${admin() && !j.archived ? btn('+ Add material','addMaterial',j.id,'accent sm') : ''}</div>
       ${rows.map(m => materialRow(m)).join('') || empty('No materials on this job yet.')}
-      ${admin() && held.length ? `<div class="wk-row">${hint(held.length+' proposed item(s) excluded from orders until approved.','warn')}
+      ${admin() && held.length ? `<div class="wk-row wk-split material-review">
+        <span>${held.length} proposed ${held.length===1?'item is':'items are'} awaiting approval before ordering.</span>
         ${link('Review scope','cust/'+j.id+'/quo')}</div>` : ''}</section>`;
   }
   function mark(m,status) {
@@ -234,9 +236,16 @@
       events.push({label:'Completed · '+t.title,at:t.doneAt,actor:t.doneBy || ''});
     }
     events.sort((a,b) => (b.at||0)-(a.at||0));
-    const products = list => list.map(m => `<div class="wk-row">${e(materialText(m))}
-      ${muted([m.orderedAt && 'Ordered '+date(m.orderedAt),m.deliveredAt && 'Received '+date(m.deliveredAt)].filter(Boolean).join(' · '))}</div>`).join('');
-    return `<div class="wk-stack">
+    const products = list => list.map(m => {
+      const supply = [quantity(m),m.supplier,m.orderRef].filter(Boolean).join(' · ');
+      const dates = [m.orderedAt && 'Ordered '+date(m.orderedAt),m.deliveredAt && 'Received '+date(m.deliveredAt)].filter(Boolean);
+      return `<div class="wk-row warranty-row">
+        <div><b>${e(m.name)}</b>${supply?muted(supply):''}</div>
+        ${productInfo(m)?`<div>${e(productInfo(m))}</div>`:''}
+        ${dates.length?muted(dates.join(' · ')):''}
+      </div>`;
+    }).join('');
+    return `<div class="wk-stack job-history">
       ${found.length?`<section class="wk-section wk-pad"><h2>Matching products</h2>${products([...new Map(found.map(m=>[materialText(m),m])).values()])}</section>`:''}
       <section class="wk-section wk-pad wk-stack"><div class="wk-split"><h2>Handover &amp; closeout</h2>
         ${!j.archived ? btn('Review handover & archive','closeout',j.id,'accent sm') : badge('Read-only','good')}</div>
