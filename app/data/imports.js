@@ -179,7 +179,7 @@
       case 'quotes': return [['Address','Quote','Revision','Amount','Status','Date','Answered','Scope','Schedule impact','Notes'],
         ...s.quotes.map(q => [address(q),q.title,q.version,q.cents == null ? '' : (q.cents/100).toFixed(2),q.status,q.date,day(q.answeredAt),q.scope,q.impact,q.notes])];
       case 'messages': return [['Date','Address','Channel','Direction','Subject','Message'],
-        ...[...s.log,...s.dms].sort((a,b) => a.at-b.at).map(m => [new Date(m.at).toISOString(),address(m),m.crew?'Crew':m.kind||'App',m.from==='client'?'Received':'Sent',m.subject,m.body || m.text])];
+        ...[...s.log,...s.dms].sort((a,b) => a.at-b.at).map(m => [new Date(m.at).toISOString(),address(m),m.crew?'Crew':m.kind||'',m.from==='client'?'Received':'Sent',m.subject,m.body || m.text])];
       case 'history': return [['Address','Date','Actor','Action','Detail'], ...s.jobs.flatMap(j => j.history.map(h => [j.address,day(h.at),h.actor,h.label,h.detail]))];
       case 'visits': return [['Address','Appointment','Date','Time','Crew','Type','Private'], ...s.appts.map(a => [address(a),a.title,a.date,a.time,worker(a.crewId),a.type,yesNo(a.internal)])];
       default: throw Error('Choose an export.');

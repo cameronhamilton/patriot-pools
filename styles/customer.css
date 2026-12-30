@@ -23,18 +23,22 @@
 .cm-sheet{border-top:1px solid var(--cm-line);padding-top:12px;font-size:14px;color:var(--cm-quiet)}
 .cm-sheet strong{font-size:15px;color:var(--cm-ink)}
 .cm-sheet strong:first-child{font-size:18px}
-.cm-delivery{border:1px solid var(--cm-line);border-radius:12px;background:var(--panel);overflow:hidden}
-.cm-delivery small,.cm .cm-simulation{font-size:13px}
+dialog:has(.cm-delivery){width:min(650px,96vw)}
+.cm-delivery{width:100%;min-width:0;border:1px solid var(--cm-line);border-radius:12px;background:var(--panel);overflow:hidden;font-size:clamp(16px,1.2vw,18px)}
+.cm-delivery small,.cm .cm-simulation{font-size:14px}
 .cm-delivery .cm-copy a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .cm-simulation{text-align:center}
 .cm-attachment{background:var(--inset);padding:7px 11px;border:1px solid var(--cm-line);border-radius:8px;justify-self:start}
-.cm-sms-dialog{width:min(444px,94vw)}
-.cm-sms{max-width:400px;margin-inline:auto;border-radius:20px}
+.cm-sms{border-radius:18px}
 .cm-sms-contact{display:grid;justify-items:center;text-align:center;padding:15px;background:var(--inset);border-bottom:1px solid var(--cm-line)}
 .cm-sms-contact span{display:grid;place-items:center;width:44px;height:44px;margin-bottom:5px;border-radius:50%;background:var(--wash);color:var(--action-dark);font-size:17px;font-weight:650}
-.cm-sms-content{display:flex;flex-direction:column;align-items:flex-end;padding:16px;gap:10px}
-.cm-sms-content>small:not(.cm-attachment){align-self:center;font-size:12px}
-.cm-sms-content .cm-copy{background:#0868cd;color:#fff;padding:10px 14px;border-radius:18px 18px 4px 18px;max-width:90%;line-height:1.45}
+.cm-sms-content{display:flex;flex-direction:column;align-items:flex-end;padding:clamp(12px,3vw,22px);gap:14px}
+.cm-sms-content>small:not(.cm-attachment){align-self:center}
+.cm-sms-content .cm-copy{background:#0868cd;color:#fff;padding:12px 16px;border-radius:18px 18px 4px 18px;width:fit-content;max-width:94%;overflow-wrap:anywhere;line-height:1.5}
+@media(max-width:480px){
+ dialog:has(.cm-delivery) .dlg-main{padding:12px}
+ .cm-sms-content .cm-copy{padding:11px 14px;max-width:97%}
+}
 .cm-email{--mail-pad:clamp(14px,4vw,22px)}
 .cm-email-brand{display:flex;align-items:center;gap:10px;padding:14px var(--mail-pad);font-weight:680;font-size:17px;color:white;background:linear-gradient(105deg,var(--navy),var(--mail-accent));border-bottom:3px solid var(--flag-red)}
 .cm-email-brand img{width:36px;height:36px;border-radius:50%;background:white}

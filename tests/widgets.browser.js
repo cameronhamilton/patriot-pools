@@ -57,6 +57,22 @@ test('Visible dashboard panels line up across each desktop row as the job list g
   }
 });
 
+test('Increasing Active jobs height reveals more work without stretching the rows',async t=>{
+  const p=await dashboard(t);
+  const grid=p.locator('.active-grid');
+  const heights=()=>grid.locator('.active-job').evaluateAll(rows=>rows.map(el=>el.offsetHeight));
+  const original=await heights();
+  assert.ok(original.every(h=>h<=72),original.join(', '));
+  await p.locator('.available-job [data-board=add]').first().click();
+  assert.ok(await grid.evaluate(el=>el.scrollHeight>el.clientHeight));
+  await customize(p).click();
+  await action(p,'options').click();
+  await row(p,'active').locator('[data-size=h]').selectOption('9');
+  await action(p,'save').click();
+  assert.deepEqual((await heights()).slice(0,4),original);
+  assert.ok(await grid.evaluate(el=>el.scrollHeight<=el.clientHeight));
+});
+
 test('Hide, add, move and reset widgets without changing job records or board priorities',async t=>{
   const p=await dashboard(t),saved=await records(p);
   assert.deepEqual(await widgets(p),defaults);
@@ -108,9 +124,9 @@ test('Live dashboard editing resizes the actual widgets, reflows neighbors and s
   assert.ok(await p.evaluate(()=>window.originalGrid===document.querySelector('.active-grid')));
   await p.mouse.up();
   assert.equal(await size('active','w').inputValue(),'3');
-  assert.equal(await size('active','h').inputValue(),'7');
+  assert.equal(await size('active','h').inputValue(),'6');
   await action(p,'options').click();
-  await size('schedule','h').selectOption('7');
+  await size('schedule','h').selectOption('6');
   await action(p,'options').click();
   await slot('active').dragTo(slot('schedule'));
   await action(p,'save').click();

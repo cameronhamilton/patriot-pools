@@ -32,6 +32,40 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const tab=(page,name)=>page.locator('nav').getByRole('link',{name,exact:true});
 const records=page=>page.evaluate(()=>localStorage.getItem(Pools.KEY));
 
+test('Switch view stays at the upper right across demo roles and sidebar sizes',async t=>{
+  const page=await office(t);
+  const switcher=button(page,'Switch view');
+  await tab(page,'Crew').click();
+  assert.equal(await page.locator('main h1').innerText(),'Crew members');
+  const check=async width=>{
+    await page.setViewportSize({width,height:800});
+    // Crossing the phone breakpoint replaces the office header. Wait for the
+    // new menu before resolving the switcher to avoid measuring a detached node.
+    await page.waitForFunction(()=>Pools.role!=='admin' ||
+      !!document.querySelector('#chrome [data-more]')===matchMedia('(max-width:900px)').matches);
+    assert.ok(await switcher.evaluate(el=>{
+      const header=document.querySelector('#chrome');
+      const box=el.getBoundingClientRect();
+      const right=header.getBoundingClientRect().right-parseFloat(getComputedStyle(header).paddingRight);
+      return !el.closest('.office-rail')&&box.top>=0&&box.bottom<=header.getBoundingClientRect().bottom&&
+        Math.abs(right-box.right)<1&&box.height>=44&&header.scrollWidth<=header.clientWidth&&
+        el.innerText.includes(Pools.actorName())&&el.innerText.includes('Switch view');
+    }),await page.locator('body').getAttribute('data-persona')+' at '+width);
+  };
+  await check(1366);
+  await button(page,'Collapse sidebar').click();
+  await check(1366);
+  await button(page,'Expand sidebar').click();
+  for(const role of ['worker','customer','admin']){
+    for(const width of [1366,901,390,320])await check(width);
+    await switcher.click();
+    const dialog=page.getByRole('dialog',{name:'View as'});
+    await dialog.getByLabel('Demo view').selectOption(role);
+    await button(page,'Open view').click();
+    assert.equal(await page.locator('body').getAttribute('data-persona'),role);
+  }
+});
+
 test('Long job addresses and customer names stay above dashboard actions on phones',async t=>{
   const page=await office(t);
   await page.evaluate(()=>{

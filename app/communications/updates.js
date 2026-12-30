@@ -4,6 +4,18 @@
   const {esc:e,button:b,go,pill,actions,submits,getJob,modal,editor,area,choice}=C;
   const officePath=j=>'cust/'+j.id+'/upd';
   const canPost=(t,s=P.state)=>P.committed(t,s)&&(P.role==='admin'||P.mine(t));
+  const missingRecipient='Add a phone number or valid email address to the customer contact first.';
+  function notificationOptions(j){
+    const options=[];
+    if(String(j.phone||'').trim())options.push(['text','SMS · '+j.phone]);
+    if(C.validEmail(j.email))options.push(['email','Email · '+j.email]);
+    return options;
+  }
+  function requireNotification(j,channel){
+    const options=notificationOptions(j);
+    C.require(options.length,missingRecipient);
+    C.require(options.some(([kind])=>kind===channel),'Select an available SMS or email recipient.');
+  }
   function stepPicker(j,current,publicOnly=false) {
     const steps=publicOnly ? P.visibleTasks(j) : j.tasks.filter(t=>canPost(t));
     return choice('Link to a step','taskId',[['','General project update'],...steps.map(t=>[t.id,t.title+(t.internal?' (internal)':'')])],current);
@@ -127,15 +139,17 @@
   actions['review-update']=(id,uid)=>{
     const j=getJob(P.state,id), u=P.state.updates.find(x=>x.id===uid&&x.jobId===id);
     C.require(u&&!u.sentAt&&!j.archived);
+    const options=notificationOptions(j);
     const dialog=editor('Review for customer','publish',id,uid,
       `<section data-edit class="cm-stack">${stepPicker(j,u.taskId,true)}
         ${area('Customer note','text',u.text,'required maxlength="5000"')}
         ${u.photos.length ? `<div class="cm-photos">${u.photos.map((photo,k)=>`<label class="cm-tight"><img class="cm-thumb" data-file="${e(photo)}:t" alt="Photo ${k+1}">
           <span class="cm-choice"><input name="photo" type="checkbox" value="${k}" checked>Photo ${k+1}</span></label>`).join('')}</div>`:''}
         ${u.photos.length>=2?'<label class="cm-choice"><input name="compare" type="checkbox"> Show two selected photos as Before and After, in upload order</label>':''}
-        ${choice('Notify customer','channel',[['app','App only'],['text','App + SMS (simulated)'],['email','App + email (simulated)']])}
+        ${options.length?choice('Notify customer (simulated)','channel',options):`<p class="cm-callout cm-warning">${missingRecipient}</p>`}
         <small>The original submission stays private. Check the note and selected photos before publishing.</small></section>
       <section data-preview hidden class="cm-stack"></section>`,'Preview');
+    dialog.querySelector('[form="cm-form"]').disabled=!options.length;
     dialog.querySelector('[data-preview]').addEventListener('click',ev=>{
       if(!ev.target.matches('[data-edit-again]')) return;
       dialog.querySelector('[data-edit]').hidden=false;
@@ -148,22 +162,19 @@
     C.require(u&&!u.sentAt&&!j.archived&&text&&(!tid||P.visibleTasks(j,s).some(t=>t.id===tid)));
     const photos=indices.map(i=>u.photos[i]);
     C.require(photos.every(Boolean),'Select available photos.');
+    requireNotification(j,channel);
     const at=Date.now(), pub={id:P.uid(),jobId:j.id,taskId:tid,at,text,photos,comparison,submissionId:u.id};
     u.sentAt=at; u.ackAt=at;
     s.publications.push(pub);
     const notice={id:P.uid(),jobId:j.id,at,from:'office',senderName:C.sender(s),body:text,updId:pub.id};
-    if(channel==='app') s.dms.push(notice);
-    else {
-      C.require(channel==='text'?!!j.phone:channel==='email'&&C.validEmail(j.email),'Choose a valid recipient.');
-      s.log.unshift({...notice,photos:[...photos],...C.notification(s,j,channel,text+'\n'+C.portalUrl(j,'cupd/'+pub.id),'Project update')});
-      return notice.id;
-    }
+    s.log.unshift({...notice,photos:[...photos],...C.notification(s,j,channel,text+'\n'+C.portalUrl(j,'cupd/'+pub.id),'Project update')});
+    return notice.id;
   }
   submits.publish=(id,uid,form)=>{
     const values=new FormData(form),tid=values.get('taskId'),text=values.get('text').trim(),indices=values.getAll('photo').map(Number),channel=values.get('channel');
     const j=getJob(P.state,id), u=P.state.updates.find(x=>x.id===uid&&x.jobId===id);
     C.require(text,'Enter a customer note.');
-    C.require(channel==='app'||(channel==='text'?!!j.phone:C.validEmail(j.email)),'Choose App only or add the missing contact details first.');
+    requireNotification(j,channel);
     const comparison=values.has('compare');
     C.require(!comparison||indices.length===2,'Select two photos for the comparison.');
     const preview=form.querySelector('[data-preview]');
@@ -171,8 +182,8 @@
       const selected=indices.map(i=>u.photos[i]),t=j.tasks.find(t=>t.id===tid);
       preview.innerHTML=`<p class="cm-label">Customer preview</p><strong>${e(t?.title||'Project update')}</strong>
         <p class="cm-copy">${e(text)}</p>${comparison?compare(selected,''):`<div class="cm-photos">${selected.map((p,i)=>`<img class="cm-thumb" data-file="${e(p)}:t" alt="Selected photo ${i+1}">`).join('')}</div>`}
-        <small>${channel==='app'?'App only':'Simulated · '+e(channel==='text'?j.phone:j.email)}</small>
-        ${channel==='app'?'':`<small class="cm-copy">The notification includes a link to this update and the following signature.\n${e(C.signature(P.state,channel))}</small>`}
+        <small>Simulated ${channel==='text'?'SMS · '+e(j.phone):'email · '+e(j.email)}</small>
+        <small class="cm-copy">The notification includes a link to this update and the following signature.\n${e(C.signature(P.state,channel))}</small>
         <button type="button" class="btn ghost" data-edit-again>Edit selection</button>`;
       P.hydrate(preview);
       form.querySelector('[data-edit]').hidden=true; preview.hidden=false;
@@ -181,6 +192,6 @@
     }
     C.commitMessage('Update published',s=>publish(s,getJob(s,id),uid,tid,text,indices,channel,comparison),{jobId:id,detail:text,close:true});
   };
-  Object.assign(C,{publication,feed,officeUpdates,publish});
+  Object.assign(C,{publication,feed,officeUpdates,publish,notificationOptions,requireNotification,missingRecipient});
   P.openPost=openPost;
 })();

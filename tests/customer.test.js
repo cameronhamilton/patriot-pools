@@ -64,9 +64,10 @@ test('published versions keep the internal submission private and broadcasts lea
   const incoming={id:'incoming',at:Date.now(),jobId:j.id,from:'client',body:'Do I need to be there?'};
   s.dms.push(incoming);
   assert.equal(P.waiting(j).length,1);
-  assert.throws(()=>C.publish(s,j,u.id,j.tasks[0].id,'Project photo',[0],'app'));
-  C.publish(s,j,u.id,t.id,'Project photo',[0],'app');
-  assert.throws(()=>C.publish(s,j,u.id,t.id,'Duplicate',[0],'app'));
+  assert.throws(()=>C.publish(s,j,u.id,j.tasks[0].id,'Project photo',[0],'text'));
+  assert.throws(()=>C.publish(s,j,u.id,t.id,'Project photo',[0],'app'));
+  C.publish(s,j,u.id,t.id,'Project photo',[0],'text');
+  assert.throws(()=>C.publish(s,j,u.id,t.id,'Duplicate',[0],'text'));
   assert.equal(P.waiting(j).length,1);
   assert.equal(P.badges().cupd,1);
   j.clientSeenAt=Date.now();
@@ -81,7 +82,9 @@ test('published versions keep the internal submission private and broadcasts lea
   assert.equal(C.thread(j).filter(m=>m.updId).length,0);
   assert.equal(P.badges().cupd,0);
   P.role='admin';
-  C.reply(s,j,'app','You can leave the side gate open.','',[incoming.id]);
+  assert.throws(()=>C.reply(s,j,'app','Reply','',[incoming.id]));
+  assert.equal(P.waiting(j).length,1);
+  C.reply(s,j,'sms','You can leave the side gate open.','',[incoming.id]);
   assert.equal(P.waiting(j).length,0);
   assert.equal(P.validate(s),s);
 });

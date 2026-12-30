@@ -1,3 +1,21 @@
+/* Shared demo view switcher */
+#chrome .view-as{
+  flex:none;border:1px solid var(--line);margin-right:0;padding:5px 10px 5px 6px;gap:8px;
+  min-height:44px;line-height:1.2;text-align:left;font-size:13px;background:var(--panel)
+}
+#chrome .view-as:hover{background:var(--wash);border-color:var(--action)}
+#chrome .view-as .user-dot{display:grid;width:30px;background:var(--primary);color:var(--on-accent)}
+.view-label{display:grid;gap:1px}
+.view-label>span{overflow:hidden;text-overflow:ellipsis}
+.view-label small{font-size:11px;font-weight:560}
+.view-label small,.view-as .sym{color:var(--action)}
+.view-as .sym{flex:none}
+@media(max-width:550px){
+  #chrome .view-as{padding-inline:8px;gap:6px}
+  #chrome .view-as .user-dot{display:none}
+  #chrome>.wordmark .custom-name{max-width:43vw}
+}
+
 /* Office only. Field and homeowner pages keep their own navigation. */
 body[data-persona=admin]{
   --rail:198px;--gutter:clamp(18px,2vw,32px);--radius:10px;
@@ -66,7 +84,7 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
     font-weight:510;border-radius:7px;padding:0 13px;min-height:37px;color:var(--muted)
   }
   #chrome .office-rail nav .sym{display:block;width:19px;height:19px}
-  #chrome .office-rail nav :is(a,button):hover,.office-rail .view-as:hover{
+  #chrome .office-rail nav :is(a,button):hover{
     background:var(--hover);color:var(--ink);text-decoration:none;
   }
   #chrome .office-rail nav [aria-current]{background:var(--wash);color:var(--action);font-weight:640}
@@ -75,31 +93,21 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
   .office-rail nav [data-go=cust]:before{
     content:'';position:absolute;left:6px;right:6px;height:1px;top:-12px;background:var(--line)
   }
-  .office-rail nav [data-go=settings]{margin-top:auto}
+  .office-rail nav [data-go=settings]{margin-top:auto;margin-bottom:15px}
   .office-rail nav b{
     background:var(--danger-bg);color:var(--danger-fg);margin-left:auto;
     min-width:20px;line-height:20px;text-align:center;font-weight:630;border-radius:7px;
   }
-  .office-rail .view-as{
-    margin:19px 0 15px;padding:8px;gap:10px;position:relative;flex:none;
-    font-size:13px;font-weight:590;
-  }
-  .office-rail .view-as:before{
-    content:'';position:absolute;left:0;right:0;top:-10px;height:1px;background:var(--line);
-  }
-  .office-rail .view-as .sym{margin-left:auto;color:var(--muted)}
-  .office-rail .user-dot{display:grid;width:35px;background:var(--primary);color:var(--on-accent)}
   body[data-persona=admin].compact-office{--rail:76px}
   .compact-office .office-rail{padding:0 13px}
   .compact-office .office-rail .brand-logo{width:42px}
-  .compact-office .office-rail .brand-name,.compact-office .office-rail .view-as svg{display:none}
+  .compact-office .office-rail .brand-name{display:none}
   .compact-office .office-rail .custom-name{font-size:0}
   .compact-office .office-rail .custom-name:first-letter{font-size:22px}
-  .compact-office .office-rail :is(nav,.view-as) span:not(.user-dot){
+  .compact-office .office-rail nav span{
     position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap
   }
-  .compact-office #chrome .office-rail nav :is(a,button),.compact-office .office-rail .view-as{justify-content:center;padding:0}
-  .compact-office .office-rail .view-as{height:44px}
+  .compact-office #chrome .office-rail nav :is(a,button){justify-content:center;padding:0}
   .compact-office .office-rail nav b{
     position:absolute;top:4px;right:4px;min-width:15px;line-height:15px;font-size:10px;
     color:white;background:var(--red);box-shadow:0 0 0 2px var(--rail-bg);
@@ -110,14 +118,12 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
   body[data-persona=admin]:not(.compact-office){--rail:190px;--gutter:18px}
   .office-rail .wordmark{font-size:16px;gap:8px}
   .office-rail .brand-logo{width:42px}
-  .office-search kbd{margin-left:6px}
+  .office-search kbd{display:none}
   [data-persona=admin] .op-layout{grid-template-columns:minmax(0,1fr)}
   [data-persona=admin] .op-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:900px){
   .office-rail{display:contents}
-  [data-persona=admin] .office-rail .view-as{order:1;flex-shrink:0;margin-right:0;min-height:44px}
-  .office-rail .view-as .user-dot{display:grid}
   .office-path,.bar-tool[data-sidebar],.office-search :is(span,kbd){display:none}
   .office-bar{gap:4px;justify-content:flex-end}
   .office-search{background:none;border:0;color:var(--ink);padding:0;justify-content:center}
@@ -159,16 +165,15 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 }
 @media(max-width:550px){
   [data-persona=admin] #chrome{min-height:62px;gap:4px;padding-inline:12px}
-  .office-rail .wordmark{font-size:15px;gap:7px}
-  .office-rail .view-as{padding:4px;min-width:44px;justify-content:center}
-  .office-rail .view-as .sym,.office-rail .view-as span:nth-child(2){
-    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
-  }
-  .office-bar{gap:0}
+  .office-rail .wordmark{font-size:15px;gap:7px;flex-shrink:1}
+  #chrome .office-bar .view-as{max-width:none;margin-left:4px}
+  .office-bar{gap:0;flex:1 0 auto}
 }
-@media(max-width:370px){
+@media(max-width:410px){
+  .office-rail .wordmark{font-size:13px}
+}
+@media(max-width:389px){
   .office-rail .brand-name{display:none}
-  .office-rail .wordmark{max-width:25%}
 }
 
 /* Customer directory and the header shared by the four customer tabs. */

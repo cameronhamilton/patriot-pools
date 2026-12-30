@@ -32,6 +32,34 @@ async function enable(p){
   await p.locator('[data-widget-action=save]').click();
 }
 
+test('Wider widgets add columns in place and collapse back to one column on a phone',async t=>{
+  const p=await dashboard(t,1440);
+  const columns=(id,selector='.inbox-rows>div')=>panel(p,id).locator(selector).evaluateAll(rows=>
+    new Set(rows.map(el=>Math.round(el.getBoundingClientRect().left))).size);
+  const width=(id,n)=>p.locator('[data-widget-row="'+id+'"] [data-size=w]').selectOption(String(n));
+  assert.equal(await columns('attention'),1);
+  await p.locator('[data-board=customize]').click();
+  await p.locator('[data-widget-action=options]').click();
+  await width('attention',4);
+  assert.equal(await columns('attention'),2);
+  await width('attention',6);
+  assert.equal(await columns('attention'),3);
+  await width('schedule',6);
+  assert.ok(await columns('schedule','.day-stops button')>=3);
+  for(const id of ['materials','replies']){
+    await p.locator('[data-widget-row="'+id+'"] input').check();
+    await width(id,6);
+    assert.ok(await columns(id)>=2);
+  }
+  await p.locator('[data-widget-action=save]').click();
+  await p.reload();
+  assert.equal(await columns('attention'),3);
+  await p.setViewportSize({width:390,height:844});
+  for(const id of ['attention','materials','replies'])assert.equal(await columns(id),1);
+  assert.equal(await columns('schedule','.day-stops button'),1);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
 test('Saved seven-widget layouts keep their order and opt into three new widgets on a phone',async t=>{
   const p=await dashboard(t,320);
   const prior={order:['replies','lobby','active','schedule','available','stats','attention'],

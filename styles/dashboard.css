@@ -30,7 +30,7 @@
 .widget-slot .lobby-control{overflow:auto;scrollbar-width:thin}
 .widget-slot .day-stops,.widget-slot #available{max-height:none;min-height:0}
 .board-home .widget-slot .active-grid{overflow:auto;min-height:0;scrollbar-width:thin}
-.widget-slot .active-grid .job-columns{flex:none}
+.widget-slot .active-grid .job-columns{flex:none;position:sticky;top:0;z-index:1}
 .widget-slot .active-grid .card-menu[open]>div{position:static}
 .widget-slot .active-grid .card-menu[open]{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:start}
 .widget-slot .active-grid .card-menu[open]>div{display:flex;flex-wrap:wrap;width:auto;gap:2px;box-shadow:none}
@@ -38,10 +38,10 @@
 .widget-slot .board-empty{min-height:0;overflow:auto}
 .board-home .board-grid .active-area{min-height:0;grid-area:auto;order:0}
 .board-home .active-grid{display:flex;flex-direction:column;flex:1;gap:0}
-.board-home .active-grid .active-job{flex:1 0 auto}
+.board-home .active-grid .active-job{flex:none}
 .board-home .active-grid .active-job,.board-home .job-columns{
   display:grid;align-items:center;grid-template-columns:minmax(0,1.55fr) minmax(96px,.8fr) minmax(0,1.12fr) minmax(0,1.22fr) minmax(94px,.86fr) 26px;
-  gap:10px;padding:9px 12px;min-height:68px;
+  gap:10px;padding:6px 12px;min-height:68px;
 }
 .board-home .job-columns{background:var(--inset);color:var(--muted);font-size:12px;min-height:36px;font-weight:540;border-radius:var(--radius) var(--radius) 0 0}
 .job-columns span:first-child{padding-left:19px}
@@ -196,15 +196,16 @@
 @container slot (max-width:610px){
   .board-home .job-columns{display:none}
   .board-home .active-grid .active-job:first-of-type{border-top:0;border-radius:var(--radius) var(--radius) 0 0}
-  .board-home .active-grid .active-job{flex:1 0 auto;grid-template-columns:minmax(0,1fr) max(90px,30%) 36px;gap:2px 6px;padding:10px 7px 10px 12px}
+  .board-home .active-grid .active-job{grid-template-columns:minmax(0,1fr) max(90px,30%) 36px;gap:0 6px;padding:6px 7px 6px 12px}
   .job-address{grid-column:1;grid-row:1;align-self:stretch;position:relative}
   .job-address .board-link::after{content:"";position:absolute;inset:0}
   .board-home .job-address .grip{display:none}
   .board-home .card-menu summary{display:grid;place-items:center;width:36px;min-height:40px}
   .job-crew{grid-column:2;grid-row:1}
   .job-crew .crew-pick{width:100%;min-height:40px;text-align:right}
-  .step-signal{grid-column:1;grid-row:2;min-height:32px}
-  .job-phase{grid-column:1;grid-row:3}
+  .step-signal{grid-column:1;grid-row:2}
+  .job-phase{grid-column:1;grid-row:3;display:flex;align-items:center;gap:6px}
+  .job-progress{flex:1;min-width:38px;margin:0;gap:4px}
   .job-action{grid-column:2/4;grid-row:2/4;text-align:right;padding-right:5px}
   .job-action .step-pick{margin-left:auto;min-height:36px;justify-content:flex-end;width:100%;margin-top:0}
 }
@@ -263,12 +264,19 @@
 .board-inbox h2 span{margin-left:5px;font-size:12px;color:var(--muted)}
 .board-inbox>.spread a{font-size:12.5px}
 .board-inbox>.spread .sym{width:15px}
-.inbox-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:12px}
+.inbox-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px 22px;margin-top:12px}
 .inbox-rows>div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
 .inbox-rows>div+div{border-top:1px solid var(--line);padding-top:8px}
 .inbox-rows>div>div{min-width:0}
 .inbox-rows small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--muted)}
 .inbox-rows .btn{padding:6px 9px;min-height:32px;flex:none;font-size:12px}
+/* Keep actions beside their item as the widget gains columns. */
+@container slot (min-width:556px){
+  .inbox-rows>div{border-top:1px solid var(--line);padding-top:8px}
+  .inbox-rows small{white-space:normal;overflow-wrap:anywhere}
+  .day-stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-content:start}
+  .day-stops button:not(:last-child)::before{display:none}
+}
 
 /* The dashboard itself is the editing surface. */
 .widget-toolbar{position:sticky;top:56px;z-index:12;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow);margin-bottom:6px}
@@ -357,14 +365,14 @@
 
 /* The same list can sit beside a full jobs table or span a dashboard row. */
 .widget-list{container:widget-list / inline-size}
-.widget-list .inbox-rows{max-height:288px;overflow:auto;scrollbar-width:thin;padding-right:4px}
+.widget-list .inbox-rows{grid-template-columns:repeat(auto-fit,minmax(min(100%,287px),1fr));padding-right:4px}
 .widget-list .inbox-rows>div{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto}
 .widget-list .inbox-rows small{white-space:normal;overflow-wrap:anywhere}
 .widget-list .inbox-rows b{font-weight:610}
 .widget-list .widget-late{color:var(--danger-fg);font-weight:550}
 .widget-list .empty{padding:18px 4px;font-size:13px}
 .widget-list .btn:focus-visible{outline-offset:-2px}
-@container widget-list (max-width:470px){
+@container widget-list (max-width:470px) or (min-width:600px){
   .widget-list .inbox-rows>div{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
   .widget-list .inbox-rows>div>div:nth-child(2){font-size:12px}
   .widget-list .btn{grid-area:1/2/3/3}

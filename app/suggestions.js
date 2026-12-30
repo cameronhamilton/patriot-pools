@@ -14,17 +14,15 @@
     if(P.preview || !s) return [];
     if(field.type==='search') return searches.get(searchKey(field)) || [];
     if(!f || !key || P.readOnly) return [];
-    const {suggest,cmForm,id,mode='app'}=f.dataset;
+    const {suggest,cmForm,id,mode}=f.dataset;
     const scope=suggest || cmForm || f.id;
     const admin=W.admin(), worker=W.worker(), customer=P.role==='customer';
     if(admin && key==='memberName')return values(s.people.filter(P.isCrewMember),'name');
     if(scope==='reply' && (admin || (customer && id===P.actor))){
-      if(mode==='app'){
-        const sender=customer?'client':'office';
-        return values(newest(s.dms).filter(m=>m.jobId===id && m.from===sender &&
+      if(customer){
+        return values(newest(s.dms).filter(m=>m.jobId===id && m.from==='client' &&
           !m.updId && !m.quoteId && !m.milestoneId),key);
       }
-      if(!admin) return [];
       return values(s.log.filter(m=>m.jobId===id && m.kind===(mode==='sms'?'text':'email') &&
         m.from==='office' && m.replyText),key==='body'?'replyText':key);
     }

@@ -132,28 +132,33 @@
   function preview(id,qid) {
     const j=getJob(P.state,id),q=byId(P.state,j,qid);
     C.require(q && q.status==='draft'&&!q.supersededBy&&!q.reviewLink&&!j.archived);
+    const options=C.notificationOptions(j);
     const dialog=editor('Preview quote','send-quote',id,qid,breakdown(P.state,q)+
-      choice('Share with '+(j.client||'the homeowner'),'mode',[['app','App only'],...(C.validEmail(j.email)?[['email','App + email · '+j.email]]:[]),...(j.phone?[['text','App + SMS · '+j.phone]]:[])])+
-      `<small>Simulated delivery · The exact revision above will appear under Quotes.</small><div data-notification></div>`,'Send to client');
-    dialog.querySelector('[name=mode]').onchange=event=>{
-      const kind=event.target.value;
-      dialog.querySelector('[data-notification]').innerHTML=kind==='app'?'':C.deliveryPreview(quoteNotification(P.state,j,q,kind));
+      (options.length?choice('Share with '+(j.client||'the homeowner'),'mode',options)+
+        `<small>Simulated delivery · The exact revision above will appear under Quotes.</small><div data-notification></div>`:
+        `<p class="cm-callout cm-warning">${C.missingRecipient}</p>`),'Send to client');
+    if(!options.length){
+      dialog.querySelector('[form="cm-form"]').disabled=true;
+      return;
+    }
+    const mode=dialog.querySelector('[name=mode]');
+    const render=()=>{
+      dialog.querySelector('[data-notification]').innerHTML=C.deliveryPreview(quoteNotification(P.state,j,q,mode.value));
     };
+    mode.onchange=render;
+    render();
   }
   actions['preview-quote']=preview;
   submits['send-quote']=(id,qid,form)=>C.commitMessage('Quote shared · Simulated',s=>{
-    const j=getJob(s,id),q=byId(s,j,qid),mode=form.elements.mode.value;
+    const j=getJob(s,id),q=byId(s,j,qid),mode=form.elements.mode?.value;
     C.require(q?.status==='draft'&&!q.supersededBy&&!q.reviewLink&&!j.archived);
     C.require(!q.baseId||C.baseTotal(s,q)===q.previousCents,'The accepted total changed. Revise the quote first.');
+    C.requireNotification(j,mode);
     q.status='sent';
     q.sentAt=Date.now();
     const msg={id:P.uid(),jobId:id,from:'office',senderName:C.sender(s),at:q.sentAt,body:quoteMessage(q),quoteId:q.id};
-    if(mode==='app') s.dms.push(msg);
-    else {
-      C.require(mode==='email'?C.validEmail(j.email):mode==='text'&&j.phone);
-      s.log.unshift({...msg,...quoteNotification(s,j,q,mode)});
-      return msg.id;
-    }
+    s.log.unshift({...msg,...quoteNotification(s,j,q,mode)});
+    return msg.id;
   },{jobId:id,close:true,detail:qid});
   actions['quote-file']=async (id,qid)=>{
     const j=getJob(P.state,id,['admin','customer'],false),q=allowed(j,qid);

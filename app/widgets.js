@@ -11,7 +11,7 @@
   const ids=Object.keys(titles);
   const optional=['replies','materials','gaps','approvals'];
   const widths=[[2,'1/3'],[3,'1/2'],[4,'2/3'],[6,'Full']];
-  const initial={stats:[6,1],active:[4,6],schedule:[2,6],attention:[2,4],available:[2,4],lobby:[2,4]};
+  const initial={stats:[6,1],active:[4,5],schedule:[2,5],attention:[2,4],available:[2,4],lobby:[2,4]};
   const minRows=(id,w)=>id==='stats'?(w===6?1:2):['active','schedule'].includes(id)?4:3;
   function size(id,w,h){
     const [cols,rows]=initial[id]||[3,5];

@@ -139,7 +139,7 @@ test('A homeowner only receives suggestions from their own sent replies',async t
   for(const [index,text] of ['Fern delivery is Monday','Fern delivery is Friday'].entries()){
     await conversation(index);
     await body.fill(text);
-    await click('Send message');
+    await click('Simulate SMS');
     assert.equal(await body.inputValue(),'');
   }
   await body.fill('Fern delivery');

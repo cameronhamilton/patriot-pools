@@ -121,11 +121,11 @@ function demoData(settings) {
       address:j.address,toName:j.client,to:kind==='email'?j.email:j.phone});
   }
   function question(j,offset,body,reply) {
-    const msg = {id:uid(),jobId:j.id,from:'client',at:at(offset,16,41),body};
+    const msg = {id:uid(),jobId:j.id,from:'client',kind:'text',simulated:true,at:at(offset,16,41),body};
     s.dms.push(msg);
     if (!reply) return;
     msg.handledAt = msg.readAt = at(offset,17,8);
-    s.dms.push({id:uid(),jobId:j.id,from:'office',at:msg.handledAt,body:reply});
+    s.dms.push({id:uid(),jobId:j.id,from:'office',at:msg.handledAt,body:reply,kind:'text',simulated:true,to:j.phone,toName:j.client});
   }
   function archive(j,offset,note) {
     j.handoverAt = at(offset,10,45);
@@ -513,7 +513,7 @@ P.fillSampleAssignments=s=>{
 
 // Fill gaps in the next nine weeks without moving existing bookings. Dispatch
 // keys stay separate from the calendar importer's selectable sample events.
-function sampleDispatch(s,rounds=demoData().rounds) {
+function sampleDispatch(s,rounds=demoData().rounds,through='') {
   const choices=[];
   for(const [job,owner,titles] of rounds){
     const match=assignment(s,job,owner.name);
@@ -526,6 +526,7 @@ function sampleDispatch(s,rounds=demoData().rounds) {
   const today=P.ymd(), extra=[];
   for(let d=0;d<63;d++){
     const date=P.dayOffset(d,today);
+    if(date<=through)continue;
     const booked=scheduled.filter(a=>a.date===date);
     // Rotate by calendar date, independent of when the sample was generated.
     const day=Date.parse(date)/86400000;
@@ -547,9 +548,57 @@ function sampleDispatch(s,rounds=demoData().rounds) {
 }
 
 P.sampleDispatch=sampleDispatch;
+// The original demo numbered these four projects 1–4 and used company names
+// for crews. Only recognize the complete fictional set, never an address alone.
+function legacyRounds(s,rounds){
+  const originals=[2417,2423,2421,2425].map((number,i)=>{
+    const [source,owner,titles]=rounds.find(([job])=>job.number===number);
+    const matches=s.jobs.filter(j=>j.number===i+1&&j.client===source.client&&j.address===source.address&&
+      j.email===source.email&&j.phone==='(555) 010-'+source.phone.slice(-4));
+    if(matches.length===1)return [matches[0],owner,titles];
+  });
+  if(originals.some(row=>!row))return [];
+  const result=[];
+  for(const [job,example,titles] of originals){
+    if(job.archived)continue;
+    let owner=job.memberIds.map(id=>P.crewMember(id,s)).find(Boolean);
+    if(!owner){
+      if(job.memberIds.length||job.leadId||s.people.some(p=>p.name===example.name))continue;
+      owner=example;
+      s.people.push(owner);
+      job.memberIds.push(owner.id);
+      job.leadId=owner.id;
+      (job.memberRoles??={})[owner.id]=owner.lastCrewRole;
+    }
+    result.push([job,owner,titles]);
+  }
+  return result;
+}
+
+// Called on a draft when the office opens Dispatch. Protect the original
+// coverage even if a stop was moved, deleted or completed in the meantime.
+P.extendSampleDispatch=s=>{
+  const end=P.dayOffset(62);
+  let through=s.demoDispatchThrough||'';
+  if(!through)for(const a of s.appts){
+    const original=a.dispatchKey?.match(/^dispatch:\d+:(\d{4}-\d\d-\d\d)$/)?.[1];
+    if(original>through)through=original;
+  }
+  if(through>=end)return 0;
+  const {rounds}=demoData();
+  const standard=rounds.filter(([job])=>matchingJob(s,job));
+  const eligible=standard.length>=3?standard:legacyRounds(s,rounds);
+  if(!eligible.length)return 0;
+  const visits=sampleDispatch(s,eligible,through);
+  if(!visits.length)return 0;
+  s.appts.push(...visits);
+  s.demoDispatchThrough=end;
+  return visits.length;
+};
 P.sampleData=settings=>{
   const {s,rounds}=demoData(settings);
   s.appts.push(...sampleDispatch(s,rounds));
+  s.demoDispatchThrough=P.dayOffset(62);
   return s;
 };
 

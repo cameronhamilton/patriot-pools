@@ -59,7 +59,8 @@ test('Mobile office replies keep the latest message and Send visible across chan
   await reply.fill('The tile is ready.');
   for(const [width,height] of [[390,844],[320,568],[360,640],[844,390],[768,1024]]){
     await page.setViewportSize({width,height});
-    for(const mode of ['App','SMS','Email']){
+    assert.deepEqual(await page.locator('[data-cm=mode]').allTextContents(),['SMS','Email']);
+    for(const mode of ['SMS','Email']){
       await button(mode).tap();
       await checkComposer(page);
       assert.equal(await reply.inputValue(),'The tile is ready.');
@@ -87,6 +88,34 @@ test('Mobile office replies keep the latest message and Send visible across chan
   assert.equal(await reply.inputValue(),'');
   await button('View email').last().tap();
   assert.match(await email.innerText(),/The tile is ready\./);
+});
+
+test('SMS preview stays spacious while the bubble fits short and long messages',async t=>{
+  const {page,go,ids,button}=await launch(t,1440);
+  await go('cust/'+ids.job+'/msgs');
+  const preview=async body=>{
+    await page.evaluate(body=>{
+      const j=Pools.state.jobs[0];
+      Pools.state.log.unshift({id:'test-preview',kind:'text',from:'office',jobId:j.id,to:j.phone,toName:j.client,body,at:Date.now()});
+      Pools.comm.actions.sent('test-preview');
+    },body);
+    const content=page.locator('dialog .cm-sms-content');
+    const bubble=content.locator('.cm-copy');
+    assert.equal(await bubble.textContent(),body);
+    assert.ok(await bubble.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const width=(await bubble.boundingBox()).width;
+    const available=(await content.boundingBox()).width;
+    assert.ok(width<=available);
+    await button('Close').click();
+    return {width,available};
+  };
+  for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:800});
+    const compact=await preview('OK');
+    assert.ok(compact.width<85 && compact.available>=Math.min(520,width-85));
+    const long=await preview('A'.repeat(720));
+    assert.ok(long.width>compact.width && long.available===compact.available);
+  }
 });
 
 test('SMS progress previews match the saved text and reopen from Sent after a settings change',async t=>{
@@ -141,7 +170,8 @@ test('The phone inbox, contact actions and homeowner composer work in portrait a
   await page.locator('textarea[name=body]').fill('Is the gate wide enough?');
   await page.setViewportSize({width:390,height:450});
   await checkComposer(page);
-  await button('Send message').tap();
+  await button('Simulate SMS').tap();
+  assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).kind),'text');
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).body),'Is the gate wide enough?');
 });
@@ -171,7 +201,9 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await go('cupd');
   await go('cmsg');
   assert.equal(await compose.inputValue(),'Is the delivery on time?');
-  await button('Send message').click();
+  await button('Email').click();
+  await button('Simulate email').click();
+  assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).kind),'email');
   assert.equal(await page.evaluate(()=>Pools.waiting(Pools.state.jobs[0]).length),1);
   await role('worker',ids.crew);
   await page.evaluate(({job,pad})=>Pools.openPost(job,pad),ids);
@@ -185,6 +217,7 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await button('Review for customer').click();
   await page.locator('textarea[name=text]').fill('The pad has cured.');
   await page.locator('input[name=photo]').last().uncheck();
+  assert.deepEqual(await page.locator('select[name=channel] option').evaluateAll(options=>options.map(o=>o.value)),['text','email']);
   await page.locator('select[name=channel]').selectOption('text');
   await button('Preview').click();
   assert.equal(await page.locator('[data-preview] img').count(),1);
@@ -258,6 +291,8 @@ test('saved revision preview, immutable approval, selected attachment and linked
   await page.locator('input[name=file]').setInputFiles(photo);
   await button('Save & preview').click();
   await button('Send to client').waitFor();
+  assert.deepEqual(await page.locator('dialog [name=mode] option').evaluateAll(options=>options.map(o=>o.value)),['text','email']);
+  assert.ok(await page.locator('dialog .cm-sms').isVisible());
   assert.match(await page.locator('dialog').innerText(),/\$3,456\.78/);
   assert.match(await page.locator('dialog').innerText(),/concrete-pad\.jpg/);
   await page.locator('dialog [name=mode]').selectOption('email');

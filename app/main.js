@@ -160,13 +160,14 @@
     const [key,sub]=P.route;
     const section=key==='dash'&&sub&&sub!=='board'?
       sub==='attention'?'Needs attention':'Dispatch':P.views.admin[key];
-    return `<div class="office-rail" id="office-rail">${brand}${menu}${switcher}</div>
+    return `<div class="office-rail" id="office-rail">${brand}${menu}</div>
       <div class="office-bar">
         <button class="bar-tool" data-sidebar aria-controls="office-rail">${icon('sidebar')}</button>
         <div class="office-path">Office ${icon('chevron')} <b>${e(section)}</b></div>
         <button class="office-search" data-find aria-label="Search jobs and customers">${icon('search')}<span>Search jobs, customers…</span><kbd>Ctrl K</kbd></button>
         <button class="bar-tool" data-theme-toggle title="${mode}" aria-label="${mode}" ${P.readOnly?'disabled':''}>${icon(dark?'sun':'moon')}</button>
         <a class="bar-tool alert-link" href="#/dash/attention" aria-label="Needs attention · ${alerts}" title="Needs attention">${icon('bell')}${alerts?`<b>${alerts}</b>`:''}</a>
+        ${switcher}
       </div>`;
   }
   function findJobs(){
@@ -216,8 +217,13 @@
     const nav=P.views[P.role], badges=P.badges?.()||{};
     const current=P.route[0];
     const brand=`<a class="wordmark" data-go="${Object.keys(nav)[0]}" href="#/${Object.keys(nav)[0]}">${patriot?mark:'<span class="custom-name">'+e(company)+'</span>'}</a>`;
+    const actor=P.actorName();
     const switcher=P.portal!==null?'':P.preview?'<button class="btn ghost sm" data-session="return">Return to office</button>':
-      `<button class="view-as" data-session="switch"><span class="user-dot">${e(P.actorName().slice(0,1))}</span><span>${e(P.actorName())}</span>${icon('down')}</button>`;
+      `<button type="button" class="view-as" data-session="switch" aria-haspopup="dialog" aria-controls="dialog" aria-label="Switch view" title="Switch view · ${e(actor)}">
+        <span class="user-dot" aria-hidden="true">${e(actor.slice(0,1))}</span>
+        <span class="view-label"><span>${e(actor)}</span><small>Switch view</small></span>
+        <svg class="sym" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>
+      </button>`;
     const office=P.role==='admin';
     const mobile=office&&phone.matches;
     const active=office?officeSection():current;
@@ -225,6 +231,7 @@
       ${moreLinks.includes(active)?'aria-current="page"':''}>${icon('dots')}<span>More</span></button>`:'';
     const menu=`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>{
       if(mobile&&moreLinks.includes(key))return '';
+      if(office&&key==='crew')title='Crew';
       const shortcut=office&&!mobile&&key==='cal'?`<button class="dispatch-link" data-go="dash/dispatch" title="Dispatch" ${active==='dash/dispatch'?'aria-current="page"':''}>${icon('route')}<span>Dispatch</span></button>`:'';
       return shortcut+`<a data-go="${key}" title="${title}" href="#/${key}" ${active===key?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`;
     }).join('')}${more}</nav>`;

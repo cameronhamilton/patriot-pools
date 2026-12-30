@@ -156,6 +156,43 @@ test('Dispatch has at least three timed job stops every day for nine weeks, incl
   assert.deepEqual(P.sampleDispatch(s),[]);
 });
 
+test('The original four-project demo gets named stops for nine weeks and keeps all existing bookings',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,30,9).getTime()});
+  const s=P.migrate(require('./fixtures/v4-backup.json'));
+  const original=structuredClone(s.appts);
+  const unrelated=structuredClone(s);
+  unrelated.jobs[0].client='Another customer';
+  assert.equal(P.extendSampleDispatch(unrelated),0);
+  assert.deepEqual(unrelated.appts,original);
+  assert.ok(P.extendSampleDispatch(s)>0);
+  P.validate(s);
+  assert.deepEqual(s.appts.slice(0,original.length),original);
+  for(const a of s.appts.filter(a=>a.dispatchKey)){
+    const job=s.jobs.find(j=>j.id===a.jobId);
+    assert.ok(!job.archived&&a.internal&&job.memberIds.includes(a.crewId)&&P.crewMember(a.crewId,s));
+    assert.deepEqual(P.conflicts(a,s),[]);
+  }
+  for(let d=0;d<63;d++){
+    const day=P.dayOffset(d);
+    assert.ok(s.appts.filter(a=>a.date===day&&a.time&&!a.outcome&&s.jobs.some(j=>!j.archived&&j.id===a.jobId)).length>=3,day);
+  }
+  assert.equal(P.extendSampleDispatch(s),0);
+});
+
+test('New days extend Dispatch without replacing deleted stops or changing a rescheduled stop',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2027,1,8,9).getTime()});
+  const s=P.resetData();
+  delete s.demoDispatchThrough;
+  const [removed,moved]=s.appts.filter(a=>a.dispatchKey&&a.date===P.dayOffset(5));
+  s.appts=s.appts.filter(a=>a!==removed);
+  moved.date=P.dayOffset(74);
+  t.mock.timers.tick(86400000);
+  assert.equal(P.extendSampleDispatch(s),3);
+  assert.equal(s.appts.filter(a=>a.date===P.dayOffset(62)&&a.dispatchKey).length,3);
+  assert.ok(!s.appts.some(a=>a.dispatchKey===removed.dispatchKey));
+  assert.deepEqual(s.appts.filter(a=>a.dispatchKey===moved.dispatchKey),[moved]);
+});
+
 test('Dispatch samples respect existing bookings and only match known demo jobs and owners',t=>{
   t.mock.timers.enable({apis:['Date'],now:new Date(2027,0,9,9).getTime()});
   const s=P.resetData();

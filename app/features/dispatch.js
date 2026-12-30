@@ -172,10 +172,23 @@
     },{jobId:id,undo:true,detail:t.title+' · '+(P.person(assigned)?.name||'Unassigned')});
     if(!ok)input.value=t.ownerId;
   });
+  let checkedDemo='';
+  W.after.push(()=>{
+    if(P.route[0]!=='dash'||!['dispatch','day'].includes(P.route[1])||!W.admin()||P.preview||P.readOnly)return;
+    const key=P.ymd()+'-'+P.state.jobs[0]?.id;
+    if(checkedDemo===key||P.state.demoDispatchThrough>=P.dayOffset(62))return;
+    checkedDemo=key;
+    const draft=structuredClone(P.state);
+    const count=P.extendSampleDispatch(draft);
+    if(count)P.commit(count+' sample stops added',s=>Object.assign(s,draft),{undo:true});
+  });
   W.actions.sampleDispatch=()=>{
     if(!W.admin()||P.preview||P.readOnly)return;
     const samples=P.sampleDispatch(P.state);
-    if(samples.length)P.commit(samples.length+' sample stops added',s=>s.appts.push(...samples),{undo:true});
+    if(samples.length)P.commit(samples.length+' sample stops added',s=>{
+      s.appts.push(...samples);
+      s.demoDispatchThrough=P.dayOffset(62);
+    },{undo:true});
   };
   W.actions.closeSelection=()=>{
     const id=selected;

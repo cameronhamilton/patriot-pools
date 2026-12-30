@@ -214,7 +214,29 @@ test('Existing demos can preview and add sample events once or undo without chan
   assert.deepEqual(saved.filter(a=>!a.sampleKey),before);
 });
 
-test('An older demo can fill Dispatch for today and tomorrow, undo, and reload without duplicates',async t=>{
+test('Opening Dispatch fills an older sample workspace automatically without resetting existing visits',async t=>{
+  const {page,appointments}=await office(t);
+  await page.evaluate(()=>Pools.commit('Pre-dispatch demo',s=>{
+    delete s.demoDispatchThrough;
+    s.appts=s.appts.filter(a=>!a.time);
+    s.appts.push({id:Pools.uid(),jobId:'',date:Pools.ymd(),time:'08:00',title:'Office only',internal:true});
+  },{quiet:true}));
+  const before=await appointments();
+  const rows=page.locator('.op-list [data-select]');
+  await page.reload();
+  assert.deepEqual(await appointments(),before);
+  await page.locator('nav [data-go="dash/dispatch"]').click();
+  assert.equal(await rows.count(),3);
+  await page.getByRole('link',{name:'Tomorrow',exact:true}).click();
+  assert.equal(await rows.count(),3);
+  const saved=await appointments();
+  assert.deepEqual(saved.filter(a=>!a.dispatchKey),before);
+  await page.reload();
+  assert.deepEqual(await appointments(),saved);
+  assert.equal(await rows.count(),3);
+});
+
+test('A demo can manually refill cleared days, undo, and reload without duplicates',async t=>{
   const {page,appointments}=await office(t,390);
   const add=page.getByRole('button',{name:'Add sample stops',exact:true});
   const rows=page.locator('.op-list [data-select]');
