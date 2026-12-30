@@ -105,6 +105,47 @@ for (const location of ['/', '/patriot-pools/', 'file']) {
   });
 }
 
+test('Walkthrough links resolve local sample IDs, select the matching view and allow later switches',async t=>{
+  const url=origin+'patriot-pools/?demo=';
+  const page=await open(t,url+'homeowner');
+  await expectPage(page,'customer','home',/Decking & finishes/);
+  assert.equal(await page.evaluate(()=>Pools.job(Pools.actor).client),'Delia Fairmont');
+  assert.equal(await page.locator('[data-session=switch]').count(),1);
+  await page.goto(url+'dashboard');
+  await expectPage(page,'admin','dash',/Active jobs/);
+  await page.goto(url+'job');
+  await expectPage(page,'admin','jobs',/740 Maple Fern Way/);
+  assert.equal(await page.locator('.job-facts').evaluate(el=>el.open),true);
+  await page.goto(url+'dispatch');
+  assert.equal(await page.locator('body').getAttribute('data-persona'),'admin');
+  assert.match(await page.locator('.op-list h2').innerText(),/Stops/);
+  await page.goto(url+'crew');
+  await expectPage(page,'worker','today',/Today/);
+  assert.match(await page.locator('main').innerText(),/Jordan Lee/);
+  assert.equal(new URL(page.url()).search,'');
+  await page.reload();
+  await expectPage(page,'worker','today',/Today/);
+  await page.locator('[data-session=switch]').click();
+  await page.getByLabel('Demo view').selectOption('admin');
+  await page.getByRole('button',{name:'Open view'}).click();
+  await page.reload();
+  await expectPage(page,'admin','dash',/Active jobs/);
+});
+
+test('Walkthrough links respect portal restrictions and leave changed sample records alone',async t=>{
+  const page=await open(t,origin+'?demo=crew',390);
+  await expectPage(page,'worker','today',/Today/);
+  await page.goto(origin+'?demo=dispatch&c=missing-project');
+  await expectPage(page,'customer',undefined,/Project unavailable/);
+  assert.equal(await page.locator('[data-session=switch]').count(),0);
+  await page.goto(origin+'?demo=dashboard');
+  await page.evaluate(()=>Pools.commit('Rename',s=>{s.jobs[0].address='Changed address'}));
+  await page.goto(origin+'?demo=homeowner');
+  await expectPage(page,'admin','dash',/Active jobs/);
+  assert.match(await page.locator('#toast').innerText(),/sample is unavailable/);
+  assert.equal(await page.evaluate(()=>Pools.state.jobs[0].address),'Changed address');
+});
+
 test('The company logo returns to the right home screen for each persona',async t=>{
   const page=await open(t,origin,390);
   for(const [name,path] of [['admin','dash'],['worker','today'],['customer','home']]){

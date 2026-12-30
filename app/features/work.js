@@ -220,7 +220,7 @@
           ${visit?link('Next visit · '+when(visit),'jobs/'+id+'/visits'):''}
         </div>
         <div class="job-summary-meter">${meter(j)}</div>
-        <details class="job-facts"><summary>Crew & dates</summary>
+        <details class="job-facts"${P.route[3]==='dates'?' open':''}><summary>Crew & dates</summary>
           <div class="wk-facts">${fact('Job lead',lead(j))}${fact('Crew',members.map(i => [P.person(i).name,j.memberRoles?.[i]].filter(Boolean).join(' · ')).join(', ') || 'Unassigned')}
           ${admin()?fact('Proposed dates',j.proposedStart||j.proposedEnd?date(j.proposedStart)+' – '+date(j.proposedEnd):'Not set'):fact('Your steps left',personal(j).length)}
           ${fact('Scheduled start',date(start(j)?.date))}</div>

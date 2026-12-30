@@ -52,6 +52,27 @@
     if(history.state?.depth>0)history.back();
     else go(fallback||home(),true);
   }
+  function openDemo() {
+    const url=new URL(location.href);
+    const screen=url.searchParams.get('demo');
+    if(portal!==null||!['homeowner','dashboard','job','dispatch','crew'].includes(screen))return false;
+    // Consume the shortcut once so reloads keep subsequent view changes.
+    url.searchParams.delete('demo');
+    history.replaceState(null,'',url);
+    if(screen==='dashboard'||screen==='dispatch'){
+      switchView('admin','',false,screen==='dispatch'?'dash/dispatch':'dash');
+    }else{
+      const {jobId,crewId}=P.sampleTour(P.state);
+      if(screen==='homeowner'&&jobId)switchView('customer',jobId);
+      else if(screen==='job'&&jobId)switchView('admin','',false,'jobs/'+jobId+'/steps/dates');
+      else if(screen==='crew'&&crewId)switchView('worker',crewId);
+      else{
+        navigate();
+        P.toast('This sample is unavailable in this browser. Use Switch view to choose a different example.');
+      }
+    }
+    return true;
+  }
   function startNavigation() {
     Object.assign(P,session());
     history.scrollRestoration='manual';
@@ -68,7 +89,7 @@
       else if(el.hasAttribute('data-back'))back(el.dataset.back);
       else go(el.dataset.go??el.getAttribute('href').slice(2));
     });
-    navigate();
+    if(!openDemo())navigate();
   }
   Object.assign(P,{views,portal,startNavigation,go,back,switchView});
 })();

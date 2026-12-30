@@ -70,7 +70,7 @@
 .board-home .card-menu{align-self:center}
 .board-home .card-menu summary{padding:7px 4px;opacity:.68}
 
-.day-schedule{display:flex;flex-direction:column;align-self:stretch}
+.day-schedule{display:flex;flex-direction:column;align-self:stretch;container:schedule / size}
 .day-schedule h2{display:flex;justify-content:space-between;align-items:center;padding:13px 15px 10px}
 .day-schedule h2 .sym{color:var(--muted)}
 .day-stops{display:flex;flex:1;flex-direction:column;overflow:auto;scrollbar-width:thin;max-height:370px}
@@ -169,6 +169,7 @@
 @container board (max-width:925px){
   .board-home .board-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .widget-slot{grid-column:span var(--tablet)}
+  .widget-slot[data-slot=active]:has(+ [data-slot=available]){--tablet-wide:1}
   .board-stats button{font-size:12px;gap:10px;padding-inline:12px}
   .board-home .date-line{margin-top:3px;padding:0;border:0;font-size:12px}
   .board-home .board-heading>div:first-child{display:block}
@@ -258,6 +259,15 @@
 .schedule-week span{color:var(--action);display:flex;gap:2px;height:4px}
 .schedule-week i{background:currentColor;width:4px;height:4px;border-radius:50%}
 .day-stops .empty{margin:auto;font-size:13px}
+/* Keep three ordinary stops visible in the shorter second row. */
+@container schedule (max-height:280px){
+  .day-schedule h2{padding:9px 13px 6px}
+  .schedule-week{margin-bottom:3px}
+  .schedule-week button{min-height:44px;padding-block:2px;gap:0}
+  .day-stops button{padding-block:3px}
+  .day-stops button:not(:last-child)::before{top:15px;bottom:-8px}
+  .day-stops small{margin-top:0}
+}
 
 /* Optional dashboard widgets reuse the office's existing reminder actions. */
 .board-inbox{padding:14px 16px}

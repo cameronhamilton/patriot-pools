@@ -4,14 +4,14 @@
   const P=globalThis.Pools, W=P.work, e=P.esc;
   const key='pp.office.widgets';
   const titles={
-    stats:'Job overview',active:'Active jobs',schedule:'Schedule',attention:'Needs attention',
-    available:'Available jobs',lobby:'Lobby display',replies:'Customer replies',
+    stats:'Job overview',active:'Active jobs',available:'Available jobs',attention:'Needs attention',
+    schedule:'Schedule',lobby:'Lobby display',replies:'Customer replies',
     materials:'Materials due',gaps:'Crew gaps',approvals:'Pending approvals'
   };
   const ids=Object.keys(titles);
   const optional=['replies','materials','gaps','approvals'];
   const widths=[[2,'1/3'],[3,'1/2'],[4,'2/3'],[6,'Full']];
-  const initial={stats:[6,1],active:[4,5],schedule:[2,5],attention:[2,4],available:[2,4],lobby:[2,4]};
+  const initial={stats:[6,1],active:[4,5],available:[2,5],attention:[2,4],schedule:[2,4],lobby:[2,4]};
   const minRows=(id,w)=>id==='stats'?(w===6?1:2):['active','schedule'].includes(id)?4:3;
   function size(id,w,h){
     const [cols,rows]=initial[id]||[3,5];
@@ -20,11 +20,25 @@
   }
   const sizes=saved=>Object.fromEntries(ids.map(id=>[id,size(id,saved?.[id]?.w,saved?.[id]?.h)]));
   const defaults=()=>({order:[...ids],hidden:[...optional],sizes:sizes()});
+  // Update saved copies of the old preset without moving customized widgets.
+  function previousDefault(value){
+    const prior=['stats','active','schedule','attention','available','lobby',...optional];
+    if(value.version||value.order.join()!==prior.join()||value.hidden.join()!==optional.join())return false;
+    if(!value.sizes)return true;
+    const height=value.sizes.active?.h;
+    if(height!==5&&height!==6)return false;
+    const old={...initial,active:[4,height],schedule:[2,height],available:[2,4]};
+    return ids.every(id=>{
+      const [w,h]=old[id]||[3,5];
+      return value.sizes[id]?.w===w&&value.sizes[id].h===h;
+    });
+  }
   function read(){
     try{
       const value=JSON.parse(localStorage.getItem(key));
       if(Array.isArray(value?.order)&&Array.isArray(value.hidden)&&
          value.order.every(id=>ids.includes(id))&&new Set(value.order).size===value.order.length){
+        if(previousDefault(value))return defaults();
         // Older layouts stored order and visibility only. Keep explicit choices.
         const missing=ids.filter(id=>!value.order.includes(id));
         if(missing.every(id=>optional.includes(id)||id==='attention')){
@@ -95,7 +109,7 @@
     return listWidget('approvals',rows.sort(byDate),'No quotes or scope changes are awaiting approval.');
   }
 
-  const span=({w,h})=>`--columns:${w};--rows:${h};--tablet:${w>3?2:1}`;
+  const span=({w,h})=>`--columns:${w};--rows:${h};--tablet:${w===4?'var(--tablet-wide,2)':w===6?2:1}`;
   function grid(views,records){
     const panels={...views,materials:()=>materials(records),gaps:()=>gaps(records),approvals:()=>approvals(records)};
     const {order,hidden,sizes}=read();
@@ -266,7 +280,7 @@
     }
     toolbar.querySelector('[data-widget-action=cancel]').onclick=finish;
     toolbar.querySelector('[data-widget-action=save]').onclick=()=>{
-      try{localStorage.setItem(key,JSON.stringify(draft))}
+      try{localStorage.setItem(key,JSON.stringify({...draft,version:2}))}
       catch{P.toast('Could not save the layout. Check available browser storage.');return}
       finish();
     };

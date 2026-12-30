@@ -443,7 +443,7 @@ function demoData(settings) {
     [garden,elena,['Test pool chemistry','Clean the filter basket','Check heat pump operation','Inspect the privacy screen']],
     [cove,ben,['Check spillway flow','Inspect the stone edge','Clear spillway debris','Check the spa return jets']]
   ];
-  return {s,rounds};
+  return {s,rounds,maple,jordan};
 }
 
 // Older demos have different random IDs. Never match by a person's name alone.
@@ -458,6 +458,12 @@ function assignment(workspace,source,name) {
   const owners=workspace.people.filter(p=>P.isCrewMember(p)&&p.name===name&&job.memberIds.includes(p.id));
   if(owners.length===1)return {jobId:job.id,crewId:owners[0].id};
 }
+
+// Resolve the sample tour against this browser's records, without resetting edits.
+P.sampleTour=workspace=>{
+  const {maple,jordan}=demoData();
+  return {jobId:matchingJob(workspace,maple)?.id,crewId:assignment(workspace,maple,jordan.name)?.crewId};
+};
 
 // Run on a copy for the Settings preview, then on the pending save after approval.
 P.fillSampleAssignments=s=>{

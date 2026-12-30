@@ -30,7 +30,7 @@ async function dashboard(t,width=1440,platform){
   await page.evaluate(()=>document.fonts.ready);
   return page;
 }
-const defaults=['stats','active','schedule','attention','available','lobby'];
+const defaults=['stats','active','available','attention','schedule','lobby'];
 const widgets=p=>p.locator('.board-home [data-widget]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
 const records=p=>p.evaluate(()=>localStorage.getItem(Pools.KEY));
 const customize=p=>p.getByRole('button',{name:'Customize dashboard',exact:true});
@@ -51,10 +51,50 @@ test('Visible dashboard panels line up across each desktop row as the job list g
     assert.equal(await p.locator('.active-job').count(),jobs);
     for(const width of [1440,1280]){
       await p.setViewportSize({width,height:900});
-      await aligned('.active-grid','.day-schedule');
-      await aligned('.pool-rail','.lobby-control');
+      await aligned('.active-grid','.pool-rail');
+      await aligned('.day-schedule','.lobby-control');
     }
   }
+});
+
+test('Drag a job from the right-hand list into the first position without scrolling',async t=>{
+  const p=await dashboard(t);
+  for(const width of [1440,1024,800]){
+    await p.setViewportSize({width,height:768});
+    const left=await p.locator('[data-slot=active]').boundingBox();
+    const right=await p.locator('[data-slot=available]').boundingBox();
+    assert.ok(right.x>=left.x+left.width && left.y===right.y && left.height===right.height,String(width));
+  }
+  await p.setViewportSize({width:1366,height:768});
+  const source=p.locator('.available-job').first();
+  const id=await source.getAttribute('data-board-id');
+  await source.dragTo(p.locator('.active-job').first(),{targetPosition:{x:40,y:12}});
+  assert.equal(await p.locator('.active-job').first().getAttribute('data-board-id'),id);
+  assert.equal(await p.evaluate(()=>scrollY),0);
+  await p.setViewportSize({width:390,height:844});
+  const active=await p.locator('[data-slot=active]').boundingBox();
+  const available=await p.locator('[data-slot=available]').boundingBox();
+  assert.ok(available.y>=active.y+active.height && available.x===active.x);
+  assert.ok(available.y<(await p.locator('[data-slot=attention]').boundingBox()).y);
+});
+
+test('Only unchanged copies of the previous dashboard preset adopt the new pairing',async t=>{
+  const p=await dashboard(t);
+  const prior=['stats','active','schedule','attention','available','lobby'];
+  const hidden=['replies','materials','gaps','approvals'];
+  const layout={order:[...prior,...hidden],hidden,sizes:Object.fromEntries(
+    [[6,1],[4,5],[2,5],[2,4],[2,4],[2,4],[3,5],[3,5],[3,5],[3,5]].map(([w,h],i)=>[[...prior,...hidden][i],{w,h}]))};
+  const open=async()=>{
+    await p.evaluate(value=>localStorage.setItem('pp.office.widgets',JSON.stringify(value)),layout);
+    await p.reload();
+    return widgets(p);
+  };
+  assert.deepEqual(await open(),defaults);
+  layout.sizes.schedule.h=7;
+  assert.deepEqual(await open(),prior);
+  layout.sizes.schedule.h=5;
+  layout.version=2;
+  assert.deepEqual(await open(),prior);
 });
 
 test('Increasing Active jobs height reveals more work without stretching the rows',async t=>{
@@ -85,11 +125,11 @@ test('Hide, add, move and reset widgets without changing job records or board pr
   await customize(p).click();
   await action(p,'options').click();
   assert.equal(await checkbox(p,'lobby').isChecked(),true);
-  await checkbox(p,'available').uncheck();
+  await checkbox(p,'schedule').uncheck();
   await checkbox(p,'replies').check();
-  await action(row(p,'schedule'),'up').click();
+  await action(row(p,'available'),'up').click();
   await action(p,'save').click();
-  const changed=['stats','schedule','active','attention','lobby','replies'];
+  const changed=['stats','available','active','attention','lobby','replies'];
   assert.deepEqual(await widgets(p),changed);
   await p.reload();
   assert.deepEqual(await widgets(p),changed);
@@ -118,23 +158,23 @@ test('Live dashboard editing resizes the actual widgets, reflows neighbors and s
   await p.mouse.move(x+original.width/2,y,{steps:7});
   const expanded=await slot('active').boundingBox();
   assert.ok(expanded.width>original.width);
-  assert.ok((await slot('schedule').boundingBox()).y>=expanded.y+expanded.height);
+  assert.ok((await slot('available').boundingBox()).y>=expanded.y+expanded.height);
   await p.mouse.move(x-original.width/4,y+68,{steps:8});
-  assert.equal(await size('schedule','w').inputValue(),'3');
+  assert.equal(await size('available','w').inputValue(),'3');
   assert.ok(await p.evaluate(()=>window.originalGrid===document.querySelector('.active-grid')));
   await p.mouse.up();
   assert.equal(await size('active','w').inputValue(),'3');
   assert.equal(await size('active','h').inputValue(),'6');
   await action(p,'options').click();
-  await size('schedule','h').selectOption('6');
+  await size('available','h').selectOption('6');
   await action(p,'options').click();
-  await slot('active').dragTo(slot('schedule'));
+  await slot('active').dragTo(slot('available'));
   await action(p,'save').click();
   await p.reload();
-  assert.deepEqual(await widgets(p),['stats','schedule','active','attention','available','lobby']);
+  assert.deepEqual(await widgets(p),['stats','available','active','attention','schedule','lobby']);
   const changed=await slot('active').boundingBox();
   assert.ok(changed.width<original.width && changed.height>original.height);
-  assert.ok(Math.abs(changed.width-(await slot('schedule').boundingBox()).width)<1);
+  assert.ok(Math.abs(changed.width-(await slot('available').boundingBox()).width)<1);
   await customize(p).click();
   await action(p,'options').click();
   await size('active','w').selectOption('6');
@@ -146,7 +186,7 @@ test('Live dashboard editing resizes the actual widgets, reflows neighbors and s
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
       [...document.querySelectorAll('[data-widget],.active-grid')].every(el=>el.scrollWidth<=el.clientWidth+1)),String(width));
   }
-  assert.ok((await slot('active').boundingBox()).y>(await slot('schedule').boundingBox()).y);
+  assert.ok((await slot('active').boundingBox()).y>(await slot('available').boundingBox()).y);
   assert.equal(await records(p),saved);
 });
 

@@ -82,7 +82,7 @@ test('Saved seven-widget layouts keep their order and opt into three new widgets
 
 test('Office widgets open the exact order, unowned step and pending scope change',async t=>{
   const p=await dashboard(t);
-  assert.deepEqual(await visible(p),['stats','active','schedule','attention','available','lobby']);
+  assert.deepEqual(await visible(p),['stats','active','available','attention','schedule','lobby']);
   await p.evaluate(()=>Pools.commit('Unassign excavation',s=>{
     const task=s.jobs.flatMap(j=>j.tasks).find(step=>step.title==='Stake out the pool and excavate');
     Object.assign(task,{ownerId:'',who:''});
