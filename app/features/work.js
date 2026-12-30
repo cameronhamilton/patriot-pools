@@ -172,7 +172,7 @@
     const headings = [archive?'Closed job':'Job',archive?'Closed':worker()?'Your next step':'Next action',
       archive?'Materials':worker()?'Your next visit':'Next visit','Progress'];
     return `<div class="wk-section job-directory">${jobs.length?`<div class="job-columns" aria-hidden="true">${headings.map(title=>`<span>${title}</span>`).join('')}</div>`:''}${jobs.map(j => jobRow(j, archive)).join('') ||
-      empty(q || listState.filter ? 'No matching jobs. Try a different search or filter.' : archive ? 'Closed jobs will appear here.' : worker() ? 'No jobs assigned to you yet.' : 'No open jobs. Create a job to begin.')}</div>`;
+      empty(q || listState.filter ? 'No matching jobs. Try a different search or filter.' : archive ? 'Closed jobs will appear here' : worker() ? 'No jobs assigned to you yet' : 'No open jobs. Create a job to begin.')}</div>`;
   }
   function jobList() {
     const archive = admin() && P.route[1] === 'history';
@@ -192,7 +192,7 @@
     const [,id,tab='steps'] = P.route;
     if (!id || id === 'history' || id==='phase') return jobList();
     const j = P.job(id);
-    if (!allowed(j)) return `<div class="work">${empty('This job is unavailable.')}${link('All jobs','jobs')}</div>`;
+    if (!allowed(j)) return `<div class="work">${empty('This job is unavailable')}${link('All jobs','jobs')}</div>`;
     const canEdit = admin() && !j.archived;
     const members = [...new Set([j.leadId,...j.memberIds].filter(id=>P.crewMember(id)))];
     const mismatched = tasks(j).filter(t => t.status !== 'done' && P.crewMember(t.ownerId) && !members.includes(t.ownerId));
@@ -378,10 +378,10 @@
       ${controls?check('Hide completed','hideDone',hide,'id="workHideDone" aria-label="Hide completed steps"'):''}
       <div class="wk-line">${office ? btn('Milestones','milestones')+addButton('step','step') : ''}</div></div>
       ${worker() ? `<div class="wk-section"><div class="wk-panel-head"><h2>Your steps</h2></div>${own.map(t => taskRow(j,t)).join('') ||
-        empty(personal(j).length ? 'No matching steps.' : 'No remaining steps assigned to you.')}</div>` : ''}
+        empty(personal(j).length ? 'No matching steps' : 'No remaining steps assigned to you')}</div>` : ''}
       ${worker() ? '<details class="wk-section wk-detail"><summary style="padding:16px">All work</summary>' : '<div class="wk-section steps-list">'}
       ${office&&rows.length?`<div class="step-columns" aria-hidden="true"><span>Step</span><span>Assigned to</span><span>Visit</span></div>`:''}
-      ${rows.map(t => taskRow(j,t)).join('') || empty(hide && tasks(j).length ? 'All steps are complete.' : 'No steps yet.')}
+      ${rows.map(t => taskRow(j,t)).join('') || empty(hide && tasks(j).length ? 'All steps are complete' : 'No steps yet')}
       ${worker() ? '</details>' : '</div>'}</section>`;
   }
   W.taskRow = taskRow;

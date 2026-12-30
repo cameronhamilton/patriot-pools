@@ -26,6 +26,7 @@ async function dashboard(t) {
 test('Urgent work from all open jobs reaches the default widget and opens the exact visit or order',async t=>{
   const {p,widget,row}=await dashboard(t);
   assert.ok(await widget.isVisible());
+  assert.match(await p.locator('.active-job').first().innerText(),/Decking & Finishes/);
   assert.match(await widget.innerText(),/Steel inspection/);
   assert.match(await widget.innerText(),/Blocked/);
   const jobId=await p.evaluate(()=>{
@@ -60,6 +61,34 @@ test('Urgent work from all open jobs reaches the default widget and opens the ex
   await all.waitFor();
   assert.match(await all.innerText(),/Routine order/);
   assert.doesNotMatch(await all.innerText(),/Archived order|Unapproved scope/);
+});
+
+test('View all keeps the widget urgency labels and red styling alongside dates and job links',async t=>{
+  const {p,widget,row}=await dashboard(t);
+  await p.evaluate(()=>Pools.commit('Add overdue material',s=>{
+    s.materials.push({id:Pools.uid(),jobId:s.jobs[0].id,name:'Overdue coping',qty:'8',unit:'boxes',
+      status:'ordered',needBy:Pools.dayOffset(-1)});
+  },{quiet:true}));
+  const labels=section=>section.locator('.widget-late').evaluateAll(items=>
+    items.map(el=>[el.closest('[data-w-job]').dataset.wJob,el.textContent,getComputedStyle(el).color]));
+  const expected=await labels(widget);
+  assert.equal(await row('Overdue coping').locator('.widget-late').innerText(),'Overdue');
+  assert.equal(await row('Overdue coping').locator('.widget-late').evaluate(el=>{
+    const color=getComputedStyle(el).color;
+    el.style.color='var(--danger-fg)';
+    return color===getComputedStyle(el).color;
+  }),true);
+  await widget.getByRole('link',{name:'View all'}).click();
+  const all=p.locator('#attention');
+  await all.waitFor();
+  assert.deepEqual(await labels(all),expected);
+  const overdue=all.locator('[data-w-job]').filter({hasText:'Overdue coping'});
+  assert.match(await overdue.locator('.sub').innerText(),/^Overdue · Needed by /);
+  assert.equal(await overdue.locator('.board-link').count(),1);
+  assert.doesNotMatch(await all.innerText(),/Blocked · Blocked|No crew · No crew|Retry needed · Retry needed/);
+  await p.locator('button[data-id=tasks]').click();
+  assert.equal(await overdue.locator('.widget-late').innerText(),'Overdue');
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
 
 test('Deadline alerts and unanswered customers clear when handled, with ordinary reminders still in View all',async t=>{

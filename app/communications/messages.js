@@ -17,13 +17,27 @@
     drafts.set(k,data);
     try { if (Object.keys(data).length) sessionStorage.setItem(k,JSON.stringify(data)); else sessionStorage.removeItem(k); } catch { /* memory fallback */ }
   }
-  function ask(j,label) {
+  function ask(j,label,topic) {
     if (P.preview) return;
-    const d = draft(j.id), prompt = `About ${label}: `;
-    if (!d.body?.includes(prompt)) d.body = [d.body,prompt].filter(Boolean).join('\n');
-    keep(j.id,d);
-    P.go('cmsg');
+    const key=j.id+'.'+topic;
+    const dialog=editor('Email the office','question',j.id,topic,
+      `<strong data-topic>${e(label)}</strong>`+area('Your question','body',draft(key).body,'required maxlength="5000"'),
+      'Simulate email');
+    const form=dialog.querySelector('form');
+    form.dataset.suggest='reply';
+    form.addEventListener('input',()=>keep(key,{body:form.elements.body.value}));
+    form.elements.body.focus();
   }
+  submits.question = (id,topic,form) => {
+    const body=form.elements.body.value.trim();
+    C.require(body,'Enter a question.');
+    const subject=form.querySelector('[data-topic]').textContent;
+    const ok=P.commit('Simulated email saved',s=>{
+      const j=getJob(s,id,['customer']);
+      s.dms.push({id:P.uid(),jobId:j.id,at:Date.now(),from:'client',kind:'email',simulated:true,subject,body});
+    },{close:true,render:false});
+    if(ok)keep(id+'.'+topic,{});
+  };
   const channels = [['sms','SMS'],['email','Email']];
   const replyMode = (j,mode) => channels.some(([id])=>id===mode) ? mode :
     !j.phone && C.validEmail(j.email) ? 'email' : 'sms';
@@ -32,15 +46,12 @@
     m.kind==='email' || m.html ? 'Email' : '';
   const sendLabel = mode => mode === 'email' ? 'Simulate email' : 'Simulate SMS';
   function reply(s,j,mode,body,subject,answerIds) {
+    C.require(P.role==='admin');
     C.require(body.trim(),'Enter a message.');
-    const at = Date.now(), client = P.role === 'customer';
+    const at = Date.now();
     C.require(channels.some(([id])=>id===mode),'Choose SMS or email.');
     C.require(mode === 'email' ? C.validEmail(j.email) : !!j.phone,'Save a valid contact first.');
-    const entry = {id:P.uid(),jobId:j.id,at,body,from:client ? 'client':'office'};
-    if(client){
-      s.dms.push({...entry,kind:mode==='sms'?'text':'email',simulated:true});
-      return;
-    }
+    const entry = {id:P.uid(),jobId:j.id,at,body,from:'office'};
     s.log.unshift({...entry,...C.notification(s,j,mode,body,mode==='email'?subject:''),replyText:body});
     for (const m of P.waiting(j,s)) if (answerIds.includes(m.id)) {
       m.handledAt = at;
@@ -48,17 +59,16 @@
     }
     return entry.id;
   }
-  function messageCard(m,j,client) {
-    const mine = client === (m.from === 'client');
+  function messageCard(m,j) {
+    const mine = m.from !== 'client';
     const label = m.from === 'client' ? (j.client || 'Homeowner') : (m.senderName || C.sender(P.state));
     const update = m.updId && C.published(P.state,j).find(u => u.id === m.updId);
     const task = update && j.tasks.find(t => t.id === update.taskId);
     const name = update ? task?.title || 'Project update' : m.subject || '';
-    const link = update ? go(client ? `cupd/${update.id}`:`cust/${j.id}/upd/${update.id}`,`View update${update.photos.length ? ' and photos':''}`) :
-      m.quoteId ? go(client ? `cquo/${m.quoteId}`:`cust/${j.id}/quo/${m.quoteId}`,'Review quote') :
-      m.milestoneId && client ? go('home/milestone/'+m.milestoneId,'View milestone') : '';
+    const link = update ? go(`cust/${j.id}/upd/${update.id}`,`View update${update.photos.length ? ' and photos':''}`) :
+      m.quoteId ? go(`cust/${j.id}/quo/${m.quoteId}`,'Review quote') : '';
     const channel=channelName(m);
-    const replay = !client && mine && channel ? b('sent',channel==='SMS'?'View SMS':'View email',m.id,'','cm-text') : '';
+    const replay = mine && channel ? b('sent',channel==='SMS'?'View SMS':'View email',m.id,'','cm-text') : '';
     return `<article class="cm-bubble cm-tight ${mine ? 'mine':''}">
       <small>${e(mine ? 'You':label)}${channel?' · '+channel+' · Simulated':''} · ${C.date(m.at,true)}</small>
       ${name ? `<strong>${e(name)}</strong>`:''}
@@ -66,22 +76,21 @@
       ${link||replay?`<div class="cm-row">${link}${replay}</div>`:''}
     </article>`;
   }
-  function conversation(j,client=false) {
+  function conversation(j) {
     const messages = C.thread(j), unanswered = P.waiting(j);
     const d = P.preview ? {} : draft(j.id), mode = replyMode(j,d.mode);
     const channelsUI = channels.map(([id,label])=>b('mode',label,j.id,id,'btn sm '+(mode === id ? 'accent':'ghost'))).join('');
     return `<section class="cm-box cm-conversation" aria-label="Messages">
-      ${client?'':`<div class="cm-row cm-between cm-thread-heading"><h2>Conversation</h2>
-      ${unanswered.length ? `<div class="cm-row">${pill(unanswered.length===1?'Needs reply':unanswered.length+' need a reply','warn')}${b('handled','Mark handled',j.id)}</div>`:''}</div>`}
-      <div class="cm-thread" role="log" aria-label="Conversation" tabindex="0">${messages.map(m=>messageCard(m,j,client)).join('') || '<p class="cm-quiet">No messages yet.</p>'}</div>
+      <div class="cm-row cm-between cm-thread-heading"><h2>Conversation</h2>
+      ${unanswered.length ? `<div class="cm-row">${pill(unanswered.length===1?'Needs reply':unanswered.length+' need a reply','warn')}${b('handled','Mark handled',j.id)}</div>`:''}</div>
+      <div class="cm-thread" role="log" aria-label="Conversation" tabindex="0">${messages.map(m=>messageCard(m,j)).join('') || '<p class="cm-quiet">No messages yet</p>'}</div>
       ${P.preview ? '<small>Read-only preview</small>' : `<form class="cm-stack" data-cm-form="reply" data-id="${e(j.id)}" data-answers="${e(JSON.stringify(unanswered.map(m=>m.id)))}">
         <div class="cm-row cm-reply-channel"><div class="cm-channels" role="group" aria-label="Reply channel">${channelsUI}</div>
           <small data-recipient aria-live="polite"></small></div>
-        ${client ? area('Message the office','body',d.body || '','required maxlength="5000"') : `
-          <div data-subject>${field('Subject','subject',d.subject ?? 'Your project at '+j.address)}</div>
-          <label class="field cm-reply"><span>Reply</span><textarea name="body" rows="3" aria-label="Reply" placeholder="Write a reply…" required maxlength="5000">${e(d.body)}</textarea></label>`}
+        <div data-subject>${field('Subject','subject',d.subject ?? 'Your project at '+j.address)}</div>
+        <label class="field cm-reply"><span>Reply</span><textarea name="body" rows="3" aria-label="Reply" placeholder="Write a reply…" required maxlength="5000">${e(d.body)}</textarea></label>
         <div class="cm-row cm-between cm-reply-actions">
-          ${client?'':'<details data-signature hidden><summary>Included signature</summary><small class="cm-copy"></small></details>'}
+          <details data-signature hidden><summary>Included signature</summary><small class="cm-copy"></small></details>
           <small>Draft saved in this tab</small><button type="submit" class="btn accent">${sendLabel(mode)}</button>
         </div>
       </form>`}
@@ -104,8 +113,7 @@
     const send = form.querySelector('[type=submit]');
     send.textContent = sendLabel(mode);
     send.disabled = !to || mode === 'email' && !C.validEmail(to);
-    form.querySelector('[data-recipient]').textContent = send.disabled ? 'Missing contact details. Choose another channel.' :
-      P.role==='customer' ? 'To the office · Simulated only' : `To ${to} · Simulated only`;
+    form.querySelector('[data-recipient]').textContent = send.disabled ? 'Missing contact details. Choose another channel.' : `To ${to} · Simulated only`;
   }
   if (typeof document !== 'undefined') document.addEventListener('input',ev => {
     const f = ev.target.closest('[data-cm-form=reply]');
@@ -145,7 +153,7 @@
     if(form && (form.contains(document.activeElement)||replyScroll.has(form)))requestAnimationFrame(()=>revealReply(form));
   });
   actions.mode = (id,mode,el) => {
-    const j = getJob(P.state,id,['admin','customer']);
+    const j = getJob(P.state,id);
     const form=el.closest('form');
     setMode(form,j,mode);
     revealReply(form);
@@ -154,12 +162,11 @@
   submits.reply = (id,v,form) => {
     const d = Object.fromEntries(new FormData(form));
     const ok = commitMessage('Message saved',s => {
-      const j = getJob(s,id,['admin','customer']);
+      const j = getJob(s,id);
       return reply(s,j,form.dataset.mode,d.body.trim(),d.subject || '',JSON.parse(form.dataset.answers));
     },{quiet:true,render:false});
     if (ok) {
       keep(id,{}); P.render();
-      if (P.role==='customer') P.toast('Simulated reply saved');
     }
   };
   actions.handled = id => P.commit('Marked handled',s=>{
@@ -182,7 +189,7 @@
       ${s.outbox.length?`<details class="cm-box"><summary>Milestone email delivery · ${s.outbox.filter(o=>o.status!=='sent').length} pending</summary>
       ${s.outbox.map(o=>`<div class="cm-row">${go('cust/'+o.jobId+'/msgs',P.job(o.jobId)?.address)} ${pill(mailLabel[o.status]||'Pending')} ${e(P.job(o.jobId)?.milestones.find(m=>m.id===o.milestoneId)?.name)}</div>`).join('')}</details>`:''}
       <div class="cm-box cm-inbox"><input type="search" data-search-conversations aria-label="Search messages" placeholder="Search messages or contacts" value="${e(searches.get(tab))}">
-      <small data-no-results hidden>No messages match this search.</small>
+      <small data-no-results hidden>No messages match this search</small>
       <div class="cm-list">${data.map(({j,last:m,count})=>{
         const title = m.crew ? 'Crew · '+m.to : j.client || 'Homeowner';
         const search = [title,j.address,m.body,m.text,m.subject].join(' ').toLowerCase();
@@ -192,7 +199,7 @@
             <small>${e(j.address)}</small><small class="cm-when">${[channelName(m),C.date(m.at,true)].filter(Boolean).join(' · ')}</small>
             <span class="cm-truncate">${e(m.subject || m.body || m.text)}</span>
           </span></button>`;
-      }).join('') || `<p class="cm-quiet">${tab==='wait'?'Everyone has a reply.':'Nothing here yet.'}</p>`}</div></div></div>`;
+      }).join('') || `<p class="cm-quiet">${tab==='wait'?'Everyone has a reply':'Nothing here yet'}</p>`}</div></div></div>`;
   }
   // Only explicit customer sends open a preview. Background deliveries stay in Sent.
   function commitMessage(label,send,options) {
@@ -238,13 +245,47 @@
     s.log.unshift({id:P.uid(),at:Date.now(),jobId:id,address:j.address,kind:'text',crew:true,simulated:true,to:recipient.name,body:form.querySelector('.cm-copy').textContent});
   },{jobId:id,close:true});
   const mailLabel = {sent:'Simulated',queued:'Queued',missing:'Missing address',paused:'Paused',held:'Check milestone',failed:'Retry needed'};
+  const linkText=text=>e(text).replace(/\bhttps?:\/\/[^\s<]+/gi,url=>
+    `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+  function emailAction(url,label) {
+    // Only turn links to this project's portal into action buttons.
+    if(typeof url!=='string'||!url.startsWith(location.href.split(/[?#]/)[0]+'?'))return '';
+    return `<a class="cm-mail-action" href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label)} ${P.icon('arrow')}</a>`;
+  }
+  function emailBody(record) {
+    const raw=String(record.body||record.text||'');
+    const closing=typeof record.emailSignature==='string'?record.emailSignature:'';
+    const signed=closing&&raw.endsWith('\n\n'+closing);
+    const sign=signed?`<span class="cm-mail-signature">${linkText(closing)}</span>`:'';
+    const r=record.report;
+    if(r && Number.isSafeInteger(r.done) && Number.isSafeInteger(r.total) && r.done>=0 &&
+      r.total>=r.done && Array.isArray(r.completed)){
+      const pct=r.total?Math.round(100*r.done/r.total):0;
+      const item=(name,value)=>value?`<div><small>${e(name)}</small><strong>${e(value)}</strong></div>`:'';
+      return `<div class="cm-copy cm-report">
+        <div class="cm-report-heading">
+          <h3>${e(record.address||'Your project')}</h3>
+          ${r.phase?`<p>${e(r.phase)} is complete</p>`:''}
+          ${r.total?`<div class="cm-row cm-between"><span>${r.done} of ${r.total} steps complete</span><strong>${pct}%</strong></div>
+            <div class="cm-report-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>`:'<p>Your plan is being prepared.</p>'}
+        </div>
+        ${r.next||r.visit?`<div class="cm-report-next">${item(r.status,r.next)}${item('Next visit',r.visit)}</div>`:''}
+        ${r.completed.length?`<div class="cm-report-done"><strong>Completed</strong><p>${e(r.completed.join(', '))}</p></div>`:''}
+        ${emailAction(r.url,r.phase?'View milestone':'View project')}
+        ${sign}
+      </div>`;
+    }
+    // Old messages retain their original text. Never render stored HTML.
+    let text=signed?raw.slice(0,-closing.length-2):raw;
+    const target=text.match(/\n(\S+[?&]c=\S+#\/(cquo|cupd)\/\S+)$/i);
+    const action=target?emailAction(target[1],target[2]==='cquo'?'Review quote':'View update'):'';
+    if(action)text=text.slice(0,target.index);
+    return `<div class="cm-copy cm-mail-note">${linkText(text)}${action}${sign?'\n\n'+sign:''}</div>`;
+  }
   function deliveryPreview(record) {
     const {toName,to,senderName,replyTo,subject,attach}=record;
     const when=record.at || record.sentAt;
     const stamp=when?`<small>${C.date(when,true)}</small>`:'';
-    const copy=e(record.body || record.text).replace(/\bhttps?:\/\/[^\s<]+/gi,url=>
-      `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
-    const body=`<p class="cm-copy">${copy}</p>`;
     const photos=Array.isArray(record.photos)?record.photos:[];
     const files=(photos.length?`<div class="cm-row">${photos.map((id,i)=>
       `<img class="cm-thumb" data-file="${e(id)}:t" alt="Shared photo ${i+1}">`).join('')}</div>`:'')+
@@ -256,7 +297,7 @@
           <span aria-hidden="true">${e(initials)||P.icon('cust')}</span>
           <strong>${e(toName||to)}</strong>${toName&&to?`<small>${e(to)}</small>`:''}
         </div>
-        <div class="cm-sms-content">${stamp}${files}${body}</div>
+        <div class="cm-sms-content">${stamp}${files}<p class="cm-copy">${linkText(record.body||record.text)}</p></div>
       </section>`;
     }
     const accent=/^#[\da-f]{6}$/i.test(record.accent)?record.accent:'var(--navy)';
@@ -269,17 +310,18 @@
         <small>To ${e([toName,to].filter(Boolean).join(' · '))}</small>
         ${replyTo?`<small>Reply to ${e(replyTo)}</small>`:''}${stamp}
       </div>
-      <div class="cm-stack cm-email-content">${body}${files}</div>
+      <div class="cm-stack cm-email-content">${emailBody(record)}${files}</div>
     </section>`;
   }
   function template(s,j,name,kind) {
+    if(name==='progress'&&kind==='email')return C.progressEmail(s,j);
     const visit=P.publicSchedule(j,s)[0];
     const first=String(j.client||'').trim().split(/\s+/)[0];
     const hi='Hi '+(first||'there')+', ';
     let subject='Project update',body,quoteId;
     if(name==='progress'){
       const {done,total,next}=P.progress(j,true,s);
-      body=kind==='email'?C.summary(s,j):[hi+done+' of '+total+' steps complete.',next&&(next.status==='blocked'?'Waiting on ':'Next · ')+next.title,visit&&C.visitLabel(visit),C.portalUrl(j,'home')].filter(Boolean).join('\n');
+      body=[hi+done+' of '+total+' steps complete.',next&&(next.status==='blocked'?'Waiting on ':'Next · ')+next.title,visit&&C.visitLabel(visit),C.portalUrl(j,'home')].filter(Boolean).join('\n');
     }
     else if(name==='onway') {
       subject='On our way';
@@ -317,6 +359,7 @@
       o.status=j.pauseEmail?'paused':C.validEmail(j.email)?'queued':'missing';
     }
   });
+  const previews=new WeakMap();
   actions.summary = (id,mode)=>{
     const j=getJob(P.state,id);
     const o=P.state.outbox.find(x=>x.jobId===id&&x.key===mode);
@@ -329,14 +372,18 @@
       options.push(['quote/'+q.id,'Quote ready · '+q.title+' · revision '+q.version]);
     const record=!o ? template(P.state,j,'progress',mode) : o.sentAt ?
       P.state.log.find(m=>m.deliveryKey===o.key) || {...o,subject:'Milestone complete'} :
-      C.notification(P.state,j,'email',C.summary(P.state,j,o.milestoneId),'Milestone complete');
+      C.progressEmail(P.state,j,o.milestoneId);
     const html=`<small>Simulated ${sms?'SMS':'email'}${ready?'':' · Save a valid recipient on this contact first.'}</small>
       ${o?'':choice('Message template','template',options,'progress')}
       <div data-delivery>${deliveryPreview(record)}</div>`;
     const dialog=o?.status==='sent'||o&&j.pauseEmail||!ready ? modal('Progress summary',html)
       : editor('Progress summary','summary',id,mode,html,o && !['queued','paused'].includes(o.status)?'Retry simulation':'Simulate send');
+    const delivery=dialog.querySelector('[data-delivery]');
+    previews.set(delivery,record);
     if(!o) dialog.querySelector('[name=template]').onchange=ev=>{
-      dialog.querySelector('[data-delivery]').innerHTML=deliveryPreview(template(P.state,j,ev.target.value,mode));
+      const next=template(P.state,j,ev.target.value,mode);
+      previews.set(delivery,next);
+      delivery.innerHTML=deliveryPreview(next);
     };
   };
   submits.summary=(id,mode,form)=>commitMessage('Progress summary simulated',s=>{
@@ -350,7 +397,8 @@
     const sms=mode==='sms';
     C.require(sms?!!j.phone:C.validEmail(j.email),'Missing recipient.');
     const record=template(s,j,form.elements.template.value,mode);
-    C.require(form.querySelector('.cm-copy').textContent===record.body,'The project changed. Reopen the preview.');
+    C.require(JSON.stringify(previews.get(form.querySelector('[data-delivery]')))===JSON.stringify(record),
+      'The project changed. Reopen the preview.');
     const messageId=P.uid();
     s.log.unshift({id:messageId,at:Date.now(),jobId:id,...record});
     return messageId;

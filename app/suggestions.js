@@ -210,9 +210,13 @@
     ev.preventDefault();
     ev.stopPropagation();
   },true);
-  // Only scrolling a container of the field can move it away from the popup.
-  // The conversation scrolls to the latest message independently of the reply.
-  document.addEventListener('scroll',ev=>{ if(active && ev.target.contains(active)) hide(); },true);
+  // A pending page scroll can fire after a fixed modal opens. Only scrolling
+  // inside that modal can move its field away from the suggestions.
+  document.addEventListener('scroll',ev=>{
+    if(!active || !ev.target.contains(active))return;
+    if(ev.target===document && active.closest('dialog[open]'))return;
+    hide();
+  },true);
   window.addEventListener('resize',position);
   window.visualViewport?.addEventListener('resize',position);
 })();

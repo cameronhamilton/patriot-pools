@@ -98,9 +98,9 @@
   function feed(j,id) {
     const posts=C.published(P.state,j).filter(u=>!id||u.id===id);
     return `<div class="cm cm-page cm-feed">
-      ${id?go('cupd','‹ All updates'):''}
+      ${go('home','‹ Back to project')}
       <h1>${id?'Project update':'Updates'}</h1>
-      ${posts.map(u=>`<div class="cm-box">${publication(j,u,true,!id)}</div>`).join('') || '<p class="cm-box">No shared updates here yet.</p>'}
+      ${posts.map(u=>`<div class="cm-box">${publication(j,u,true,!id)}</div>`).join('') || '<p class="cm-box">No shared updates here yet</p>'}
     </div>`;
   }
   function officeUpdates(j,target) {
@@ -123,7 +123,7 @@
           </div>
           ${j.archived?'':`<div class="cm-row">${pub?b('link-update','Assign to step',j.id,pub.id):b('review-update','Review for customer',j.id,u.id,'btn accent')}</div>`}
         </article>`;
-      }).join('') || '<div class="cm-box">No updates here yet.</div>'}
+      }).join('') || '<div class="cm-box">No updates here yet</div>'}
     </section>`;
   }
   actions['link-update']=(id,pid)=>{

@@ -53,7 +53,6 @@
     const s = P.state, j = P.role === 'customer' && P.job(P.actor);
     return {
       log: P.role === 'admin' ? s.jobs.filter(x => waiting(x).length).length : 0,
-      cmsg: j ? thread(j).filter(m => !m.updId && m.from !== 'client' && m.at > (j.clientSeenAt || 0)).length : 0,
       cupd: j ? published(s,j).filter(u => !u.seenAt).length : 0,
       cquo: j ? visibleQuotes(s,j).filter(q => q.status === 'sent').length : 0
     };
@@ -114,32 +113,49 @@
   function signature(s,kind) {
     const st=s.settings;
     if (kind!=='email') return sender(s);
+    if (typeof st.emailSignature==='string' && st.emailSignature.trim()) return st.emailSignature.trim();
     return [st.signoff,sender(s),P.companyName(st)!==sender(s)&&P.companyName(st),
       [st.phone,st.replyTo].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
   }
   function outgoing(s,kind,body) {
-    return {...senderFields(s,kind),body:body.trim()+'\n\n'+signature(s,kind)};
+    const closing=signature(s,kind);
+    return {...senderFields(s,kind),body:body.trim()+'\n\n'+closing,...(kind==='email'?{emailSignature:closing}:{})};
   }
   function notification(s,j,channel,body,subject='') {
     const kind=channel==='sms'?'text':channel;
     return {...outgoing(s,kind,body),kind,subject,simulated:true,
       to:kind==='email'?j.email:j.phone,toName:j.client,address:j.address};
   }
-  function summary(s,j,id='') {
+  function progressReport(s,j,id) {
     const all = publicSteps(s,j), done = all.filter(t => t.status === 'done');
     const phase = j.milestones.find(m => m.id === id);
     const finished = (phase ? milestoneSteps(s,j,id) : done).filter(t => t.status === 'done');
     const next = P.progress(j,true,s).next;
     const visit = P.publicSchedule(j,s)[0];
     const label=t=>[t.title,crewName(s,t)].filter(Boolean).join(' · ');
+    return {
+      phase:phase?.name||'',done:done.length,total:all.length,completed:finished.map(label),
+      status:next?.status==='doing'?'In progress':next?.status==='blocked'?'Waiting':'Up next',
+      next:next?label(next):'',visit:visit?C.visitLabel(visit):'',
+      url:C.portalUrl(j,phase?'home/milestone/'+id:'home')
+    };
+  }
+  function summary(s,j,id='',report=progressReport(s,j,id)) {
+    const {phase,done,total,completed,status,next,visit,url}=report;
     return [
-      phase ? `${phase.name} is complete.` : `Project update for ${j.address}`,
-      all.length ? `${done.length} of ${all.length} steps complete.` : 'Your plan is being prepared.',
-      finished.length && `Completed: ${finished.map(label).join(', ')}.`,
-      next ? `${next.status === 'doing' ? 'In progress' : next.status === 'blocked' ? 'Waiting' : 'Up next'}: ${label(next)}.` : '',
-      visit && `Next visit: ${C.visitLabel(visit)}.`,
-      `View your ${phase ? 'milestone' : 'project'}: ${C.portalUrl(j, phase ? 'home/milestone/'+id : 'home')}`
+      phase ? `${phase} is complete.` : `Project update for ${j.address}`,
+      total ? `${done} of ${total} steps complete.` : 'Your plan is being prepared.',
+      completed.length && `Completed: ${completed.join(', ')}.`,
+      next && `${status}: ${next}.`,
+      visit && `Next visit: ${visit}.`,
+      `View your ${phase ? 'milestone' : 'project'}: ${url}`
     ].filter(Boolean).join('\n');
+  }
+  // Preserve the same public details in the formatted preview and plain text,
+  // even after project steps, visits or company settings change.
+  function progressEmail(s,j,id='') {
+    const report=progressReport(s,j,id);
+    return {...notification(s,j,'email',summary(s,j,id,report),id?'Milestone complete':'Project update'),report};
   }
   function queueMilestones(s,j,t) {
     if (t.status !== 'done' || !t.milestoneId || j.archived) return;
@@ -160,7 +176,7 @@
     const steps = milestoneSteps(s,j,o.milestoneId);
     if (!steps.length || j.archived || steps.some(t => t.status !== 'done')) return o.status = 'held';
     if (!s.log.some(m => m.deliveryKey === key)) {
-      const message=notification(s,j,'email',summary(s,j,o.milestoneId),'Milestone complete');
+      const message=progressEmail(s,j,o.milestoneId);
       Object.assign(o,message);
       o.sentAt = Date.now();
       s.log.unshift({id:P.uid(),at:o.sentAt,jobId:j.id,...message,deliveryKey:key,milestoneId:o.milestoneId});
@@ -204,7 +220,7 @@
     }
   }
   Object.assign(C,{esc,publicSteps,published,visibleQuotes,baseTotal,thread,summary,milestoneSteps,sendQueued,decide,
-    crewName,sender,senderFields,signature,outgoing,notification,
+    crewName,sender,senderFields,signature,outgoing,notification,progressEmail,
     portalUrl:(j,route) => (typeof location === 'undefined' ? '' : location.href.split(/[?#]/)[0]) +
       (globalThis.PoolWorkspace?.tour?'?tour=1&c=':'?c=')+encodeURIComponent(j.id)+'#/'+route});
   Object.assign(P,{initComms,waiting,badges,queueMilestones});

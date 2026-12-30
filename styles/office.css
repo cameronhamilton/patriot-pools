@@ -273,6 +273,7 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 #prefs .job-pref input{margin:2px 0 0}
 #prefs .job-pref:first-of-type{border-top:1px solid var(--line);padding-top:14px}
 #prefs .btn{justify-self:start}
+#signature-help{font-weight:400}
 #lobby-timer .row{align-items:end}
 #lobby-timer .field{width:145px}
 /* Office roster */

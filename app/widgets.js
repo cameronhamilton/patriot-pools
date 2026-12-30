@@ -77,7 +77,7 @@
       return {j,title:m.name,detail:m.supplier||'Supplier pending',date:m.needBy,status,late,
         action:W.btn('Review','material',m.id)};
     }));
-    return listWidget('materials',rows.sort(byDate),'No orders or deliveries need attention.','dash/due');
+    return listWidget('materials',rows.sort(byDate),'No orders or deliveries need attention','dash/due');
   }
   function gaps(records){
     const rows=[];
@@ -99,7 +99,7 @@
         add(a.title,'Visit crew needed',a,W.btn('Assign','visit',a.id));
       }
     }
-    return listWidget('gaps',rows.sort(byDate),'No crew gaps on upcoming work.','dash/gaps','Dispatch');
+    return listWidget('gaps',rows.sort(byDate),'No crew gaps on upcoming work','dash/gaps','Dispatch');
   }
   function approvals(records){
     const jobs=new Map(records.map(({j})=>[j.id,j]));
@@ -110,7 +110,7 @@
           detail:[j.client,date&&'Sent '+P.date(date)].filter(Boolean).join(' · '),
           action:W.link('Review','cust/'+j.id+'/quo/'+q.id,'btn ghost sm')};
       });
-    return listWidget('approvals',rows.sort(byDate),'No quotes or scope changes are awaiting approval.');
+    return listWidget('approvals',rows.sort(byDate),'No quotes or scope changes are awaiting approval');
   }
 
   const span=({w,h})=>`--columns:${w};--rows:${h};--tablet:${w===4?'var(--tablet-wide,2)':w===6?2:1}`;

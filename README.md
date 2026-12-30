@@ -56,7 +56,7 @@ The browser processes the file locally. Import makes a one-time copy. Reimportin
 
 Choose **Office → Homeowner** and select Maple Fern. The header keeps the current phase, public progress and next confirmed visit visible while you browse. Select an illustration to explore a phase. The second track lists that phase's steps. Use the arrows, keyboard or horizontal scrolling to explore. Advancing past the final step in a phase opens the next one.
 
-Select **Concrete pad** to open the approved note and photo. Use **Jump to current step** to return to the tile drop-off and see preparation instructions. **Ask about this step** starts a message with the step name. Use **All visits** for additional appointments when available.
+The homeowner menu contains **Project** and **Quotes**. Select **Concrete pad** on the project timeline to open the approved note and photo. Use **Jump to current step** to return to the tile drop-off and see preparation instructions. **Ask about this step** opens an email question with the step name as its subject. Use **All visits** for additional appointments when available.
 
 ## Choose the display theme
 
@@ -89,8 +89,9 @@ Each card shows the phase, current or upcoming activity, latest completed public
 - **Office review.** Return to Office. Open the dashboard bell and choose **Crew updates**, review the submission, select the photos to share and edit the customer caption. For exactly two selected images, optionally enable the Before and After comparison. Preview and publish. The original submission stays private. Messages keeps customer questions open until an explicit reply or **Handled**.
 - **Homeowner.** Choose **Homeowner** and Maple Fern from the view selector. The timeline shows all shared steps grouped by phase. Unfinished steps are gray and the current phase and step pulse unless reduced motion is enabled. Choose **Concrete pad** to see an approved photo, note and the next step. Ask about the step to start a message. **Preview project** from an office contact is read-only and leaves unread counts unchanged.
 - **Quotes.** In the homeowner view, inspect the pending waterfall lights add-on. Acceptance changes the project total from $68,500 to $70,850 and releases the associated order once. Declining keeps the original total. Use the office customer's **Quotes** tab to prepare a new revision or scope change.
-- **Customer messages.** Choose SMS or email for replies, quotes and shared updates. Sending a simulated office message opens a preview with the saved recipient and message. Reopen it from the office conversation or **Messages → Sent**. The simulation stays in this browser.
+- **Customer questions.** Homeowners can ask about a step or a quote. Each question arrives as a simulated email in **Office → Messages → Needs reply**. The office can choose SMS or email for replies, quotes and shared updates. Reopen a simulated delivery preview from the office conversation or **Messages → Sent**. The simulation stays in this browser.
 - **Progress messages.** Completing the last public step in a milestone queues one simulated email. Undo cancels it. The simulation runs while the editing tab is in Office or Crew view, after a short delay. Use the customer’s **Messages** tab in Office to preview email or SMS, pause automatic summaries and review pending deliveries.
+- **Email signature.** In **Settings → Company**, enter a multiline signature or leave it blank to use the sign-off, sender and contact details. Progress emails show the project address, completion percentage, next steps and a link to the homeowner view. SMS uses the sender name only.
 
 ## Data and recovery
 

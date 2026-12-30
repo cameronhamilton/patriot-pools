@@ -66,7 +66,7 @@
     const people=P.state.people.filter(P.isCrewMember).sort((a,b)=>a.name.localeCompare(b.name));
     const rows=people.filter(p=>[p.name,p.lastCrewRole,p.email,p.phone].join(' ').toLowerCase().includes(query) ||
       (/^\d+$/.test(query)&&String(p.phone||'').replace(/\D/g,'').includes(query)));
-    if(!rows.length)return `<p class="empty">${query?'No crew members match your search.':'Add your first crew member to start assigning jobs.'}</p>`;
+    if(!rows.length)return `<p class="empty">${query?'No crew members match your search':'Add your first crew member to start assigning jobs'}</p>`;
     return rows.map(p=>{
       const count=crewJobs(p.id).length;
       const initials=p.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
@@ -242,7 +242,7 @@
           <span class="contact-flags">${count?'<span class="pill red">Needs reply</span>':''}<span class="pill">${j?j.archived?'Archived':'Open job':'Contact'}</span></span>
           ${P.icon('chevron')}</a>`;
       }).join('');
-    }).join('')||'<p class="empty">No matching customers.</p>';
+    }).join('')||'<p class="empty">No matching customers</p>';
   }
   function customersPage(){
     const [,id,tab='over']=P.route;
@@ -322,6 +322,7 @@
       <p class="sub">Assigned crew can see their jobs. Names appear on the lobby display for active jobs.</p>`,
       'Apply assignments',()=>P.commit('Sample assignments added',P.fillSampleAssignments,{close:true,undo:true}));
   }
+  const defaultSignature=settings=>P.comm.signature({settings:{...settings,emailSignature:''}},'email');
   function settingsPage(){
     const s=P.state.settings,timer=LobbyCatalog.pageTimer;
     return `<div class="stack settings-page"><div class="spread"><h1>Settings</h1>${button('Switch demo view','view')}</div>
@@ -337,6 +338,11 @@
           <label class="field">Brand color<input type="color" name="accent" value="${e(s.accent)}"></label></div>
         <div class="form-grid">${input('Office phone','phone',s.phone,'tel')}${input('Reply-to email','replyTo',s.replyTo,'email')}</div>
         <div class="form-grid">${input('Sender name','senderName',s.senderName)}${input('Sign-off','signoff',s.signoff)}</div>
+        <div class="field">
+          <label for="email-signature">Email signature</label>
+          <textarea id="email-signature" name="emailSignature" rows="4" maxlength="1200" aria-describedby="signature-help" placeholder="${e(defaultSignature(s))}">${e(s.emailSignature)}</textarea>
+          <p class="sub" id="signature-help">Leave blank to use the sign-off, sender and office contact details above.</p>
+        </div>
         <label class="job-pref"><input type="checkbox" name="autoNext" ${s.autoNext?'checked':''}> Suggest the next step after completion</label>
         <label class="job-pref"><input type="checkbox" name="showCrew" ${s.showCrew?'checked':''}> Show assigned crew names on customer steps and progress updates</label>
         <details class="job-facts"><summary>Default steps for new jobs</summary>
@@ -363,6 +369,11 @@
   }
   document.addEventListener('input',ev=>{if(ev.target.id==='contactSearch'){search=ev.target.value;document.getElementById('contactRows').innerHTML=customerRows()}});
   document.addEventListener('input',ev=>{if(ev.target.id==='crewSearch' && P.role==='admin'){crewSearch=ev.target.value;document.getElementById('crewRows').innerHTML=crewRows()}});
+  document.addEventListener('input',ev=>{
+    const form=ev.target.form;
+    if(form?.id!=='prefs'||!['company','phone','replyTo','senderName','signoff'].includes(ev.target.name))return;
+    form.elements.emailSignature.placeholder=defaultSignature(Object.fromEntries(new FormData(form)));
+  });
   document.addEventListener('submit',ev=>{
     if(ev.target.id==='lobby-timer'){
       ev.preventDefault();
@@ -375,7 +386,7 @@
     ev.preventDefault();const values=Object.fromEntries(new FormData(ev.target));
     P.commit('Settings saved',s=>{
       const previous=s.previousSettings ||= {};
-      for(const key of ['company','phone','replyTo','senderName','signoff','template']){
+      for(const key of ['company','phone','replyTo','senderName','signoff','emailSignature','template']){
         const old=s.settings[key];
         if(old && old!==values[key]) previous[key]=[...new Set([old,...(previous[key]||[])])].slice(0,5);
       }

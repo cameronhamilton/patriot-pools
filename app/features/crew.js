@@ -19,7 +19,7 @@
         <div class="wk-split"><div class="wk-line">${badge(n.kind==='req'?'Customer request':'Crew instruction','sky')}
         ${n.important ? badge('Important','warn') : ''}${muted([n.by,n.at && date(n.at)].filter(Boolean).join(' · '))}</div>
         ${edit ? btn('Edit note','note',n.id) : ''}</div><div class="wk-note">${e(n.text)}</div>
-      </div>`).join('') || empty('No site notes yet.')}</section>`;
+      </div>`).join('') || empty('No site notes yet')}</section>`;
   }
   function editNote(id,j) {
     if (!allowed(j) || j.archived) return;
@@ -96,22 +96,22 @@
       <div class="wk-field-layout">
         <div class="wk-stack">
           <h2>Today's stops · ${todayRows.length}</h2>
-          ${todayRows.map(stop).join('') || hint('No visits assigned to you today.'+(pending.length?' Check unscheduled steps below.':''))}
+          ${todayRows.map(stop).join('') || hint('No visits assigned to you today'+(pending.length?'. Check unscheduled steps below.':''))}
           <details id="crewBacklog" class="wk-section wk-detail" ${(backlog.get(P.actor)??!todayRows.length)?"open":""}><summary class="wk-panel-head">Unscheduled · ${pending.reduce((n,x)=>n+x.list.length,0)}</summary>
           ${pending.map(({j,list}) => `<section class="wk-section" data-w-job="${e(j.id)}">${jobHead(j)}
             ${instructions(j).length ? `<div class="wk-row wk-stack wk-compact">${siteHints(j)}</div>` : ''}
-            ${list.map(t => taskRow(j,t)).join('')}</section>`).join('') || hint('No unscheduled steps.')}</details>
+            ${list.map(t => taskRow(j,t)).join('')}</section>`).join('') || hint('No unscheduled steps')}</details>
           <details class="wk-section wk-detail"><summary class="wk-panel-head">Materials · ${arriving.length}</summary>
             ${arriving.map(m => `<div class="wk-row">${link(P.job(m.jobId).address,'jobs/'+m.jobId+'/materials')}
-             ${W.materialRow(m,true)}</div>`).join('') || empty('No deliveries pending.')}</details>
+             ${W.materialRow(m,true)}</div>`).join('') || empty('No deliveries pending')}</details>
           <details class="wk-section wk-detail"><summary class="wk-panel-head">Recently completed · ${done.length}</summary>
             ${done.map(({j,t}) => `<div class="wk-row wk-stack wk-compact" data-w-job="${e(j.id)}">
               <b>${e(t.title)}</b>${muted(j.address+' · '+date(t.doneAt))}
               <div class="wk-line">${btn('Post update','post',t.id)}${link('View job','jobs/'+j.id+'/steps')}</div></div>`).join('') ||
-                empty('Finished steps will appear here for photos.')}</details>
+                empty('Finished steps will appear here for photos')}</details>
         </div>
         <section class="wk-section"><div class="wk-panel-head wk-split"><h2>Later</h2>${link('Open calendar','cal')}</div>
-          ${later.slice(0,6).map(({a}) => W.visitRow(a,true,true)).join('') || empty('No later visits scheduled.')}</section>
+          ${later.slice(0,6).map(({a}) => W.visitRow(a,true,true)).join('') || empty('No later visits scheduled')}</section>
       </div></div>`;
   }
   W.myPosts=j=>{
@@ -119,7 +119,7 @@
     return '<section class="wk-section">'+(mine.map(u=>'<div class="wk-row wk-stack wk-compact">'+
       badge(u.sentAt?'Published by office':'Pending review',u.sentAt?'good':'warn')+
       muted([date(u.at),j.tasks.find(t=>t.id===u.taskId)?.title,u.photos.length+' photos'].filter(Boolean).join(' · '))+
-      e(u.text)+'</div>').join('')||empty('No updates submitted by you yet.'))+'</section>';
+      e(u.text)+'</div>').join('')||empty('No updates submitted by you yet'))+'</section>';
   };
   Object.assign(W,{siteHints,notesPanel});
   Object.assign(W.actions,{note:editNote,sendSheet,removeNote:(id,j) => {

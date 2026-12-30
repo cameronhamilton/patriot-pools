@@ -147,7 +147,7 @@ test('SMS progress previews match the saved text and reopen from Sent after a se
   assert.doesNotMatch(await sms.innerText(),/Another sender|555-0101/);
 });
 
-test('The phone inbox, contact actions and homeowner composer work in portrait and landscape',async t=>{
+test('The phone inbox, contact actions and homeowner quote questions work in portrait and landscape',async t=>{
   const {page,ids,button,go,role}=await launch(t,320,true);
   await go('log');
   const tabs=page.locator('.cm-messages .tabs button');
@@ -161,19 +161,39 @@ test('The phone inbox, contact actions and homeowner composer work in portrait a
   await button('Preview project').tap();
   await button('Return to office').tap();
   await role('customer',ids.job);
-  await go('cmsg');
-  for(const [width,height] of [[320,568],[390,844],[844,390]]){
+  assert.equal(await page.locator('nav [data-go=cmsg],nav [data-go=cupd]').count(),0);
+  await go('cquo/'+ids.lights);
+  await button('Ask a question').tap();
+  const dialog=page.locator('dialog[open]'),question=dialog.locator('textarea[name=body]');
+  assert.match(await dialog.innerText(),/Waterfall lights add-on/);
+  assert.equal(await question.inputValue(),'');
+  assert.equal(await dialog.locator('[data-cm=mode],[data-recipient]').count(),0);
+  assert.doesNotMatch(await dialog.innerText(),/To the office|SMS/);
+  await question.fill('Does this quote include installation?');
+  for(const [width,height] of [[320,568],[390,844],[844,390],[390,450]]){
     await page.setViewportSize({width,height});
-    await checkComposer(page);
+    const fits=await dialog.evaluate(el=>{
+      const send=el.querySelector('[type=submit]').getBoundingClientRect();
+      const content=el.querySelector('.dlg-main');
+      return el.scrollWidth<=el.clientWidth && content.scrollWidth<=content.clientWidth &&
+        send.height>=42 && send.bottom<=innerHeight &&
+        document.elementFromPoint(send.left+send.width/2,send.top+send.height/2)?.type==='submit';
+    });
+    assert.ok(fits,'Question composer at '+width+'×'+height);
   }
-  await page.setViewportSize({width:390,height:844});
-  await page.locator('textarea[name=body]').fill('Is the gate wide enough?');
-  await page.setViewportSize({width:390,height:450});
-  await checkComposer(page);
-  await button('Simulate SMS').tap();
-  assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).kind),'text');
-  assert.equal(await page.locator('dialog[open]').count(),0);
-  assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).body),'Is the gate wide enough?');
+  await button('Simulate email').tap();
+  await dialog.waitFor({state:'hidden'});
+  const incoming=await page.evaluate(()=>Pools.state.dms.at(-1));
+  assert.equal(incoming.jobId,ids.job);
+  assert.equal(incoming.kind,'email');
+  assert.equal(incoming.from,'client');
+  assert.equal(incoming.simulated,true);
+  assert.match(incoming.subject,/Waterfall lights add-on/);
+  assert.equal(incoming.body,'Does this quote include installation?');
+  assert.equal(new URL(page.url()).hash,'#/cquo/'+ids.lights);
+  await role('admin');
+  await go('log/wait');
+  assert.match(await page.locator('[data-search-row]').filter({hasText:'740 Maple Fern Way'}).innerText(),/Email/);
 });
 
 test('homeowner timeline, photo, Back, saved question and independent unread receipts',async t=>{
@@ -186,6 +206,7 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await button('Open photo 1').click();
   await page.waitForFunction(()=>document.querySelector('.cm-image')?.naturalWidth>0);
   await button('Return to note').click();
+  assert.equal(new URL(page.url()).hash,'#/home/'+ids.pad);
   await button('Shotcrete shell').click();
   assert.match(await body(),/Structure & utilities/i);
   await button('Concrete pad').click();
@@ -196,15 +217,21 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await page.locator(`.cm-timeline [data-id="home/${ids.delivery}"]`).click();
   await button('Ask about this step').click();
   const compose=page.locator('textarea[name=body]');
-  assert.match(await compose.inputValue(),/Drop off tile/);
+  const question=page.locator('dialog[open]');
+  assert.match(await question.innerText(),/Drop off tile/);
+  assert.equal(await question.locator('[data-cm=mode],[data-recipient]').count(),0);
   await compose.fill('Is the delivery on time?');
-  await go('cupd');
-  await go('cmsg');
+  await button('Cancel').click();
+  await page.reload();
+  await button('Ask about this step').click();
   assert.equal(await compose.inputValue(),'Is the delivery on time?');
-  await button('Email').click();
   await button('Simulate email').click();
+  await question.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).kind),'email');
   assert.equal(await page.evaluate(()=>Pools.waiting(Pools.state.jobs[0]).length),1);
+  await button('Ask about this step').click();
+  assert.equal(await compose.inputValue(),'');
+  await button('Cancel').click();
   await role('worker',ids.crew);
   await page.evaluate(({job,pad})=>Pools.openPost(job,pad),ids);
   await page.locator('textarea[name=text]').fill('Internal crew words');
@@ -227,14 +254,16 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   assert.doesNotMatch(await page.locator('dialog').innerText(),/Internal crew words/);
   await button('Close').click();
   assert.equal(await page.evaluate(()=>Pools.waiting(Pools.state.jobs[0]).length),1);
+  const seen=()=>page.evaluate(id=>!!Pools.state.publications.find(u=>u.submissionId===id).seenAt,submission);
   await role('customer',ids.job,true);
-  await go('cupd');
-  assert.equal(await page.evaluate(()=>Pools.badges().cupd),1);
+  await go('home/'+ids.pad);
+  assert.equal(await seen(),false);
+  assert.equal(await button('Ask about this step').count(),0);
   await role('customer',ids.job);
-  await go('cmsg');
-  assert.equal(await page.evaluate(()=>Pools.badges().cupd),1);
-  await go('cupd');
-  assert.equal(await page.evaluate(()=>Pools.badges().cupd),0);
+  await go('home/'+ids.delivery);
+  assert.equal(await seen(),false);
+  await go('home/'+ids.pad);
+  assert.equal(await seen(),true);
   assert.match(await body(),/The pad has cured/);
   assert.doesNotMatch(await body(),/Internal crew words/);
   await role('admin');
@@ -258,6 +287,62 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await go('log');
   await button('Sent').click();
   assert.ok(await page.locator('.cm .tabs .on').evaluate(el=>el.getBoundingClientRect().right<=window.innerWidth));
+});
+test('Progress emails preserve their signed report after the signature and job change',async t=>{
+  const {page,go,ids,button}=await launch(t,1280);
+  const signature=page.locator('textarea[name=emailSignature]');
+  const custom='Kind regards,\nAvery & <b>Sam</b>\nPool team';
+  const contact='cust/'+ids.job+'/msgs';
+  await go('settings');
+  await page.locator('#prefs [name=senderName]').fill('Avery');
+  await page.locator('#prefs [name=signoff]').fill('Thank you,');
+  await signature.fill(custom);
+  await button('Save settings').click();
+  await page.reload();
+  assert.equal(await signature.inputValue(),custom);
+
+  await go(contact);
+  await button('Preview SMS').click();
+  const sms=await page.locator('dialog .cm-sms .cm-copy').textContent();
+  assert.match(sms,/\n\nAvery$/);
+  assert.doesNotMatch(sms,/Kind regards|Pool team/);
+  await button('Cancel').click();
+
+  const url=await page.evaluate(()=>Pools.comm.portalUrl(Pools.state.jobs[0],'home'));
+  const report=page.locator('dialog .cm-email .cm-report');
+  const closing=report.locator('.cm-mail-signature');
+  async function checkReport(){
+    assert.match(await report.innerText(),/7 of 13 steps complete/);
+    assert.equal(await report.locator('.cm-report-meter i').evaluate(el=>el.style.width),'54%');
+    assert.equal(await report.getByRole('link',{name:'View project'}).getAttribute('href'),url);
+    assert.equal(await closing.innerText(),custom);
+    assert.equal(await closing.locator('b').count(),0);
+  }
+  await button('Preview email').click();
+  await checkReport();
+  await button('Simulate send').click();
+  await checkReport();
+  const record=await page.evaluate(()=>Pools.state.log[0]);
+  assert.ok(record.body.endsWith('\n\n'+custom));
+  await button('Close').click();
+
+  await go('settings');
+  await signature.fill('');
+  await button('Save settings').click();
+  const fallback=await signature.getAttribute('placeholder');
+  assert.match(fallback,/^Thank you,\nAvery\nPatriot Pools/);
+  await page.evaluate(id=>Pools.commit('Finish delivery',s=>{
+    s.jobs[0].tasks.find(step=>step.id===id).status='done';
+  }),ids.delivery);
+  await go(contact);
+  await button('Preview email').click();
+  assert.equal(await closing.innerText(),fallback);
+  assert.match(await report.innerText(),/8 of 13 steps complete/);
+  await button('Cancel').click();
+  await go('log/sent');
+  await page.reload();
+  await page.locator('[data-cm=sent][data-id="'+record.id+'"]').click();
+  await checkReport();
 });
 test('manual progress previews use saved settings and simulated notices preserve a waiting question',async t=>{
   const {page,go,ids,button}=await launch(t,1280);
@@ -297,6 +382,7 @@ test('saved revision preview, immutable approval, selected attachment and linked
   assert.match(await page.locator('dialog').innerText(),/concrete-pad\.jpg/);
   await page.locator('dialog [name=mode]').selectOption('email');
   const signed=await page.locator('dialog .cm-email .cm-copy').textContent();
+  assert.match(await page.locator('dialog .cm-email').getByRole('link',{name:'Review quote'}).getAttribute('href'),/#\/cquo\//);
   await button('Send to client').click();
   assert.equal(await page.locator('dialog .cm-email .cm-copy').textContent(),signed);
   assert.match(await page.locator('dialog .cm-attachment').innerText(),/concrete-pad\.jpg/);

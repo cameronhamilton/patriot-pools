@@ -6,7 +6,7 @@
   const views={
     admin:{dash:'Dashboard',jobs:'Jobs',cal:'Calendar',materials:'Materials',cust:'Customers',crew:'Crew members',log:'Messages',settings:'Settings'},
     worker:{today:'Today',jobs:'My jobs',cal:'Calendar'},
-    customer:{home:'Project',cupd:'Updates',cmsg:'Messages',cquo:'Quotes'}
+    customer:{home:'Project',cquo:'Quotes'}
   };
   const home=()=>Object.keys(views[P.role])[0];
   function session() {
@@ -29,6 +29,8 @@
   }
   function readRoute() {
     const route=location.hash.replace(/^#\/?/,'').split('/');
+    // Published photo links remain accessible within Project.
+    if(P.role==='customer'&&route[0]==='cupd')return route;
     if(!Object.hasOwn(views[P.role],route[0]))return [home()];
     return route;
   }

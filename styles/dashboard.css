@@ -27,7 +27,7 @@
 .board-grid>.empty{grid-column:1/-1;grid-row:span 2}
 .widget-slot .board-inbox{display:flex;flex-direction:column}
 .widget-slot .inbox-rows{min-height:0;max-height:none;overflow:auto;scrollbar-width:thin;align-content:start}
-.board-inbox .widget-late{color:var(--danger-fg);font-weight:550}
+.widget-late{color:var(--danger-fg);font-weight:550}
 .widget-slot .lobby-control{overflow:auto;scrollbar-width:thin}
 .widget-slot .day-stops,.widget-slot #available{max-height:none;min-height:0}
 .board-home .widget-slot .active-grid{overflow:auto;min-height:0;scrollbar-width:thin}
@@ -62,6 +62,7 @@
 .job-meter{flex:1;max-width:74px;background:var(--track);border-radius:5px;height:4px;overflow:hidden}
 .job-meter i{display:block;height:100%;background:var(--pool);border-radius:5px}
 .board-home .job-phase,.board-home .job-action{font-size:12.5px}
+.active-job .job-phase>span{text-transform:capitalize}
 .job-action .step-pick{color:var(--muted);margin-top:2px;display:flex;justify-content:flex-start;text-align:left;min-height:19px;max-width:100%;font-size:12px}
 .job-crew{min-width:0}
 .job-crew .crew-pick{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:2px;min-height:34px;color:var(--action);font-size:12px;font-weight:550}
@@ -426,7 +427,6 @@
 .widget-list .inbox-rows>div{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto}
 .widget-list .inbox-rows small{white-space:normal;overflow-wrap:anywhere}
 .widget-list .inbox-rows b{font-weight:610}
-.widget-list .widget-late{color:var(--danger-fg);font-weight:550}
 .widget-list .empty{padding:18px 4px;font-size:13px}
 .widget-list .btn:focus-visible{outline-offset:-2px}
 @container widget-list (max-width:470px) or (min-width:600px){

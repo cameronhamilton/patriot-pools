@@ -69,8 +69,8 @@
         return true;
       });
       const skipped=data.events.length-events.length;
-      status.textContent=[!events.length?'No new events to import.':'Times shown in '+Intl.DateTimeFormat().resolvedOptions().timeZone+'.',
-        skipped?skipped+' duplicate'+(skipped===1?'':'s')+' skipped.':''].join(' ');
+      status.textContent=[!events.length?'No new events to import':'Times shown in '+Intl.DateTimeFormat().resolvedOptions().timeZone,
+        skipped?skipped+' duplicate'+(skipped===1?'':'s')+' skipped':''].filter(Boolean).join(' · ');
       warnings.hidden=!data.warnings.length;
       warnings.textContent=data.warnings.join(' ');
       if(samples)help.textContent='Sample visits are shared with crew on matching demo jobs. Unmatched events stay office only. Homeowners won’t see these entries.';

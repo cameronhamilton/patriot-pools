@@ -77,7 +77,7 @@
         <div class="journey-line"><h2>Project timeline</h2>${populated.length>1?controls('milestone'):''}
         ${requests.length?go(requests.length===1?'cquo/'+requests[0].id:'cquo',requests.length===1?'Review pending quote':'Review '+requests.length+' quotes','journey-request'):''}
         ${next?`<button data-cm="current-step" class="journey-jump">Current step ${P.icon('down')}</button>`:''}</div>
-        ${group?`<div class="journey-phases" role="group" aria-label="Project milestones" style="--phases:${groups.length}">${phases.join('')}</div>`:'<p>Your milestones will appear here once the office adds them.</p>'}
+        ${group?`<div class="journey-phases" role="group" aria-label="Project milestones" style="--phases:${groups.length}">${phases.join('')}</div>`:'<p>Your milestones will appear here once the office adds them</p>'}
       </section>
       ${selected?detail(j,selected,steps,posts,!!target):''}</div>`;
   }
@@ -98,7 +98,7 @@
         ${t.preparation&&t.status!=='done'?`<p class="journey-prep"><b>Before the visit</b> ${e(t.preparation)}</p>`:''}
         ${P.preview?'':b('ask-step','Ask about this step',j.id,t.id,'cm-text')}
       </div>
-      ${updates.length?`<aside class="journey-posts"><h3>Photos and notes</h3>${updates.map(u=>C.publication(j,u,false)).join('')}</aside>`:
+      ${updates.length?`<aside class="journey-posts" data-step="${e(t.id)}"><h3>Photos and notes</h3>${updates.map(u=>C.publication(j,u,false)).join('')}</aside>`:
       latest?`<aside class="journey-latest"><button data-cm="go" data-id="cupd/${e(latest.id)}"><img data-file="${e(latest.photos[0])}:t" alt=""><span>Latest site photo<small>${e(C.date(latest.at))}</small></span>${P.icon('arrow')}</button></aside>`:''}
       <footer>${adjacent(prev,'Previous step')}${drilled?b('timeline','‹ Back to timeline',j.id,'','cm-text'):''}${adjacent(after,'Next in plan')}</footer>
     </section>`;
@@ -151,7 +151,7 @@
   actions['ask-step']=(id,tid)=>{
     const j=C.getJob(P.state,id,['customer']),t=P.visibleTasks(j).find(t=>t.id===tid);
     C.require(t);
-    C.ask(j,t.title);
+    C.ask(j,t.title,'step.'+t.id);
   };
   actions.go=path=>{
     const fromTimeline=P.role==='customer' && P.route[0]==='home' && (!P.route[1]||P.route[1]==='milestone') && path.startsWith('home/');
@@ -163,10 +163,9 @@
   };
   function portalPage(j) {
     const [key,id,phase]=P.route;
-    if(key==='home') return timeline(j,phase,id==='milestone'?'':id);
     if(key==='cupd') return C.feed(j,id);
     if(key==='cquo') return `<div class="cm cm-page"><h1>Quotes</h1>${C.quotes(j,true,id)}</div>`;
-    return `<div class="cm cm-page"><h1>Messages</h1>${C.conversation(j,true)}</div>`;
+    return timeline(j,phase,id==='milestone'?'':id);
   }
   function customerTab(j,tab,head) {
     const target=P.route[3];
@@ -187,12 +186,12 @@
     if(P.role==='customer') {
       const j=P.job(P.actor);
       if(!j) return;
-      if(key==='cmsg'&&P.badges().cmsg) P.commit('Messages viewed',s=>{C.getJob(s,P.actor,['customer']).clientSeenAt=Date.now();},read);
-      if(key==='cupd') {
-        const unread=C.published(P.state,j).filter(u=>(!id||u.id===id)&&!u.seenAt);
-        if(unread.length) P.commit('Updates viewed',s=>{
+      const step=key==='home'&&document.querySelector('.journey-posts')?.dataset.step;
+      if(key==='cupd'||step) {
+        const displayed=u=>step?u.taskId===step:!id||u.id===id;
+        if(C.published(P.state,j).some(u=>displayed(u)&&!u.seenAt)) P.commit('Updates viewed',s=>{
           const selected=C.getJob(s,P.actor,['customer']);
-          for(const u of C.published(s,selected)) if((!id||u.id===id)&&!u.seenAt) u.seenAt=Date.now();
+          for(const u of C.published(s,selected)) if(displayed(u)&&!u.seenAt) u.seenAt=Date.now();
         },read);
       }
     }

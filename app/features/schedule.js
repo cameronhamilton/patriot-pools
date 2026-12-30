@@ -55,7 +55,7 @@
     return `<div class="wk-stack"><section class="wk-section">
       <div class="wk-panel-head wk-split"><h2>Visits &amp; inspections</h2>
       ${!j.archived ? W.addButton('appointment','addVisit',j.id) : ''}</div>
-      ${open.map(a => visitRow(a,false)).join('') || empty('No upcoming visits.')}</section>
+      ${open.map(a => visitRow(a,false)).join('') || empty('No upcoming visits')}</section>
       ${prior.length ? `<details class="wk-section wk-detail"><summary class="wk-row" style="padding:16px">Earlier visits (${prior.length})</summary>${prior.reverse().map(a => visitRow(a,false)).join('')}</details>` : ''}</div>`;
   }
   const dayInput = a => `<div class="wk-fields">${input('Date','date',a.date,'date','required')}${input('Time','time',a.time,'time')}</div>`;
@@ -277,7 +277,7 @@
        ${events.map(v => v.a ? visitRow(v.a,true,personal) : `<div class="wk-row visit-row">
          <div class="visit-when"><b>${e(date(v.date))}</b>${badge(v.title,v.tone)}</div>
          <div class="visit-title"><span class="wk-title">${e(v.m.name)}</span>${link(P.job(v.m.jobId).address,'jobs/'+v.m.jobId+'/materials')}</div>
-         ${btn('View material','material',v.m.id)}</div>`).join('') || empty('Nothing scheduled.')}
+         ${btn('View material','material',v.m.id)}</div>`).join('') || empty('Nothing scheduled')}
       </section></div></div>`;
   }
   Object.assign(W,{confirmStart,visits,owns,visitPanel,visitRow,visibility});

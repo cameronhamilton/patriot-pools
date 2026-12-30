@@ -235,7 +235,7 @@
     }
     if(materials.length)return ['Delivery due','Confirm receipt of '+materials[0].name];
     if(!P.crewMember(visit?.crewId||t.ownerId,s))return ['Unassigned','Choose a crew member.'];
-    return ['Ready','No recorded blockers.'];
+    return ['Ready','No recorded blockers'];
   }
   Object.assign(P,{dayOffset,bySlot,upcoming,publicSchedule,crewFor,conflicts,confirmBookings,completeQty,readiness});
 })();

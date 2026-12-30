@@ -60,11 +60,11 @@ async function checkBrand(page) {
 const tabs = {
   admin:{dash:/Active jobs/i, jobs:/^Jobs$/, cal:/Calendar/, materials:/Materials/, cust:/Customers/, crew:/Crew members/, log:/Messages/, settings:/Settings/},
   worker:{today:/Today/, jobs:/My jobs/, cal:/Calendar/},
-  customer:{home:/Decking & finishes/, cupd:/Updates/, cmsg:/Messages/, cquo:/Quotes/}
+  customer:{home:/Decking & finishes/, cquo:/Quotes/}
 };
 
 for (const width of [1366,390]) {
-  test('All 15 primary screens through the office, crew and homeowner menus at ' + width + 'px', async t => {
+  test('All primary screens through the office, crew and homeowner menus at ' + width + 'px', async t => {
     const page = await open(t, origin + (width===390 ? 'patriot-pools/' : ''), width);
     for (const [persona, routes] of Object.entries(tabs)) {
       if (persona !== 'admin') {
@@ -96,7 +96,7 @@ for (const location of ['/', '/patriot-pools/', 'file']) {
     await checkBrand(page);
     assert.match(await page.locator('main').innerText(),/7 of 13 steps complete/);
     assert.equal(await page.locator('[data-session="switch"]').count(),0);
-    await page.locator('nav [data-go="cupd"]').click();
+    await page.locator('.journey-latest button').click();
     await page.locator('img[data-file]').first().evaluate(image => image.decode());
     await page.goto(url+'?c=missing-project#/dash');
     await expectPage(page,'customer',undefined,/Project unavailable/);

@@ -54,7 +54,7 @@
     return `<section class="wk-section">
       <div class="wk-panel-head wk-split"><h2>Materials · ${rows.length}</h2>
       ${admin() && !j.archived ? W.addButton('material','addMaterial',j.id) : ''}</div>
-      ${rows.map(m => materialRow(m)).join('') || empty('No materials on this job yet.')}
+      ${rows.map(m => materialRow(m)).join('') || empty('No materials on this job yet')}
       ${admin() && held.length ? `<div class="wk-row wk-split material-review">
         <span>${held.length} proposed ${held.length===1?'item is':'items are'} awaiting approval before ordering.</span>
         ${link('Review scope','cust/'+j.id+'/quo')}</div>` : ''}</section>`;
@@ -275,12 +275,12 @@
         ${closeouts(j).reverse().map(x => `<details class="wk-detail wk-rule">
           <summary>${x.archived?'Archived':x.partial?'Partial handover':'Handover'} · ${e(fullDate(x.at))} ${e(x.by)}</summary>
           ${muted([x.client,x.address].filter(Boolean).join(' · '))}${x.partial?muted('Follow up · '+(P.person(x.partial.ownerId)?.name||'Office')+' · '+date(x.partial.date)):''}${x.note ? hint(x.note) : ''}${products(snapshot(x))}</details>`).join('') ||
-          muted(j.archived ? 'Archived · '+fullDate(j.closedAt) : 'No prior handover recorded.')}
+          muted(j.archived ? 'Archived · '+fullDate(j.closedAt) : 'No prior handover recorded')}
       </section>
       <section class="wk-section"><div class="wk-panel-head"><h2>Materials &amp; warranty</h2></div>
-        ${products(materials(j)) || empty('No products recorded.')}</section>
+        ${products(materials(j)) || empty('No products recorded')}</section>
       <section class="wk-section wk-pad wk-stack"><h2>Job activity</h2><div class="wk-event-feed">
-        ${events.map(x => `<div><strong>${e(x.label)}</strong>${muted([fullDate(x.at),x.actor].filter(Boolean).join(' · '))}${x.link || ''}</div>`).join('') || muted('No activity yet.')}</div></section>
+        ${events.map(x => `<div><strong>${e(x.label)}</strong>${muted([fullDate(x.at),x.actor].filter(Boolean).join(' · '))}${x.link || ''}</div>`).join('') || muted('No activity yet')}</div></section>
     </div>`;
   }
   Object.assign(W,{materialText,materials,materialRow,materialPanel,historyPanel,searchText,quantity});

@@ -105,7 +105,7 @@
           <div><b>${e(t?.title||a?.title||'Review handover')}</b>${v&&t&&v.taskId!==t.id&&v.title!==t.title?muted('Next visit · '+v.title):''}${v?`<button data-work="visit" data-w-id="${v.id}" class="op-time">${e(W.when(v))}</button>`:muted('Unscheduled')}</div>
           <div>${t?`<select class="op-pick" data-pick="${t.id}" aria-label="Assign ${e(t.title)} at ${e(j.address)}">${W.options(W.memberOptions(t.ownerId,true),t.ownerId)}</select>`:e(P.crewMember(a&&P.crewFor(a))?.name||'—')}${muted('Lead · '+lead)}</div>
           <div class="op-state">${badge(state,state==='Awaiting update'||view==='gaps'?'warn':view==='review'?'sky':tone(status))}${j.partial?muted('Partial handover'):''}${view==='all'?muted('Finish · '+W.date(j.proposedEnd)):''}</div></div>`;
-      }).join('')||empty(filter?'No jobs need attention here.':'No stops scheduled. Add an appointment or check Week view.')}
+      }).join('')||empty(filter?'No jobs need attention here':'No stops scheduled. Add an appointment or check Week view.')}
       ${samples.some(a=>a.date===day)?`<div class="op-bottom">${muted('Fill gaps on demo jobs with '+samples.length+' crew-only visits through '+P.date(samples.at(-1).date)+'.')}${btn('Add sample stops','sampleDispatch')}</div>`:''}
       <div class="op-bottom">${btn('+ Appointment','newVisit',day)}${link('Open calendar →','cal/'+day)}</div>
     </section>${chosen?detail(chosen,records.find(r=>r.j===chosen.j),view):''}</div>`;
@@ -130,7 +130,7 @@
       <div class="row">${link('‹ Previous','cal/week/'+P.dayOffset(-7,first))}${link('This week','cal/week') }${link('Next ›','cal/week/'+P.dayOffset(7,first))}${btn('+ Appointment','newVisit',date)}</div></div>
       <div class="op-week-grid"><table><thead><tr><th scope="col">Crew</th>${days.map(d=>`<th scope="col" ${d===P.ymd()?'aria-current="date"':''}>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short'})} ${Number(d.slice(-2))}</th>`).join('')}</tr></thead>
       <tbody>${crews.filter(([id])=>scheduled.has(id)).map(([id,name])=>`<tr><th scope="row">${e(name)}</th>${days.map(d=>`<td>${visits.filter(a=>visitOwner(a)===id&&a.date===d).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      ${!visits.length?empty('No visits scheduled this week.'):''}
+      ${!visits.length?empty('No visits scheduled this week'):''}
       ${visits.length&&free.length?`<div class="op-week-free"><b>No visits this week</b> ${e(free.map(([,name])=>name).join(' · '))}</div>`:''}</div>
       <div class="op-agenda">${days.map(d=>`<h3>${P.date(d)}</h3>${visits.filter(a=>a.date===d).map(cell).join('')||muted('No visits')}`).join('')}</div></section>`;
   }
@@ -149,7 +149,7 @@
         <div>${badge(m.installedDate?'Installed':m.status==='ordered'?'Ordered':m.status==='order'?'To order':'On site',m.status==='order'?'warn':m.status==='ordered'?'sky':'good')}
         ${muted(m.qtyPending?'Confirm quantity · '+P.date(m.qtyDue):m.deliveryDate?'Delivery · '+P.date(m.deliveryDate):'Due · '+W.date(m.needBy))}</div>
         <div class="row">${btn('Edit','material',m.id)}${m.status==='order'?btn('Mark ordered','ordered',m.id):m.status==='ordered'?btn('On site','received',m.id):''}</div>
-        </div>`).join('')}`).join('')||empty('No materials here.')}
+        </div>`).join('')}`).join('')||empty('No materials here')}
       ${!due&&filter!=='received'&&held.length?`<h3>On hold · scope not approved</h3>${held.map(m=>`<p class="op-head">${e(m.name)} · ${link(P.job(m.jobId).address,'cust/'+m.jobId+'/quo/'+m.quoteId)}</p>`).join('')}`:''}</section>`;
   }
   document.addEventListener('change',ev=>{
@@ -213,7 +213,7 @@
     box.hidden=!q;
     if(!q)return;
     const rows=P.state.jobs.filter(j=>!j.archived&&W.searchText(j).includes(q));
-    box.innerHTML=rows.map(j=>link(j.address+' · '+j.client,'jobs/'+j.id+'/steps')).join('')||empty('No open jobs found.');
+    box.innerHTML=rows.map(j=>link(j.address+' · '+j.client,'jobs/'+j.id+'/steps')).join('')||empty('No open jobs found');
   });
   document.addEventListener('click',ev=>{
     const box=document.getElementById('opMatches');

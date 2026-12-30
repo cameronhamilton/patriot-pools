@@ -124,7 +124,7 @@
     let {status,reason,t}=step;
     if(!t){
       status=total?'Complete':'Planning';
-      reason=total?'All checklist steps complete.':'No steps yet.';
+      reason=total?'All checklist steps complete':'No steps yet';
     }else if(status==='Ready'&&t.status==='doing'){
       status='In progress';
       reason='Work on this step has started.';
@@ -146,7 +146,7 @@
       </div>
       ${stepSignal(j,step,total,previous)}
       <div class="job-phase">
-        ${e(phase)}
+        <span>${e(phase)}</span>
         <div class="job-progress" title="Office checklist including internal work">
           <span class="job-meter"><i style="width:${pct}%"></i></span>
           <span>${done} of ${total}</span><b>${pct}%</b>
@@ -174,8 +174,7 @@
     const due=date=>date && date<=tomorrow;
     const deadline=date=>date<today?'Overdue':date===today?'Due today':'Due tomorrow';
     const link=(label,path)=>W.link(label,path,'btn ghost sm');
-    // Keep the complete office queue for View all. Only a concrete problem or
-    // a near-term deadline gets a short urgency label on the dashboard.
+    // Both views use the same urgency label. Keep extra context for View all.
     const add=(j,title,subtitle,action,type='tasks',urgent='',date='')=>
       rows.push({j,title,subtitle,action,type,urgent,date});
     for(const j of s.jobs){
@@ -195,16 +194,16 @@
       for(const o of s.outbox.filter(o=>o.jobId===j.id&&!j.pauseEmail&&['failed','missing','held'].includes(o.status))){
         const issue={failed:'Retry needed',missing:'Missing email',held:'Check milestone'}[o.status];
         const phase=j.milestones.find(m=>m.id===o.milestoneId)?.name;
-        add(j,(phase||'Milestone')+' email',issue,link('Review',path+'msgs'),'tasks',issue);
+        add(j,(phase||'Milestone')+' email','',link('Review',path+'msgs'),'tasks',issue);
       }
       for(const q of s.quotes.filter(q=>q.jobId===j.id&&!q.supersededBy&&q.answeredAt&&(!q.ackAt||q.reviewSchedule)))
-        add(j,q.title,q.reviewSchedule?'Approved · Review dates':'Quote '+q.status,link('Review',path+'quo/'+q.id),
+        add(j,q.title,q.reviewSchedule?'Approved':q.status==='declined'?'Quote':'Quote '+q.status,link('Review',path+'quo/'+q.id),
           'quotes',q.reviewSchedule?'Review dates':q.status==='declined'?'Declined':'');
       for(const u of s.updates.filter(u=>u.jobId===j.id&&!u.sentAt))
         add(j,'Update from '+(u.by||'the office'),P.date(u.at),link('Review',path+'upd/'+u.id),'updates');
       const steps=W.tasks(j,s);
       for(const t of steps.filter(t=>t.status==='blocked'))
-        add(j,t.title,'Blocked · '+(t.reason||'Check with the crew'),link('Open job',job+'steps'),'tasks','Blocked');
+        add(j,t.title,t.reason||'Check with the crew',link('Open job',job+'steps'),'tasks','Blocked');
       const visits=W.visits(j,s).filter(a=>!a.outcome);
       for(const a of visits){
         const imminent=a.date>=today&&a.date<=tomorrow;
@@ -214,8 +213,9 @@
         const issue=unassigned?'No crew':conflict?'Crew overlap':request;
         if(!issue)continue;
         const label=unassigned?'Assign':'Review';
-        add(j,a.title,issue+' · '+W.when(a),W.btn(label,'visit',a.id),request?'visits':'tasks',
-          imminent||a.changeRequest?issue:'',a.date);
+        const urgent=imminent||a.changeRequest;
+        add(j,a.title,urgent?W.when(a):issue+' · '+W.when(a),W.btn(label,'visit',a.id),request?'visits':'tasks',
+          urgent?issue:'',a.date);
       }
       for(const m of W.materials(j,s)){
         const pending=m.status!=='delivered';
@@ -227,7 +227,7 @@
         if(!m.qtyPending&&!m.needsReview&&!needed&&!missed&&!late)continue;
         const issue=qty?'Confirm quantity':missed?'Delivery overdue':late?'Delivery late':
           pending&&due(m.needBy)?deadline(m.needBy):'';
-        const parts=[m.qtyPending&&'Confirm quantity · '+P.date(m.qtyDue),m.needsReview&&'Review date',
+        const parts=[m.qtyPending&&(qty?'By ':'Confirm quantity · ')+P.date(m.qtyDue),m.needsReview&&'Review date',
           missed&&'Expected '+P.date(m.deliveryDate),late&&'Delivery after deadline',
           pending&&m.needBy&&(order?'Order by ':'Needed by ')+P.date(m.needBy)];
         add(j,m.name,parts.filter(Boolean).join(' · '),W.btn('Review','material',m.id),'tasks',
@@ -242,10 +242,14 @@
   function summary(title,iconName,count,type){
     return `<button class="metric ${activeFilter===type?'chosen':''}" data-board="filter" data-id="${type}"><span>${icon(iconName)}${title}</span><b>${count}</b></button>`;
   }
+  function alertDetail({j,urgent,subtitle},full=false){
+    return [urgent&&`<span class="widget-late">${e(urgent)}</span>`,full&&e(subtitle),full?go(j):e(j.address)]
+      .filter(Boolean).join(' · ');
+  }
   function attentionList(alerts){
     const visible=alerts.filter(a=>!activeFilter||activeFilter===a.type||activeFilter==='tasks'&&a.type==='visits');
     return `<section class="panel" id="attention"><div class="spread"><h2>Needs attention</h2>${activeFilter?btn('','filter','Show all alerts','Show all','office-back'):'<span class="pill">'+alerts.length+'</span>'}</div>
-    <div class="office-list">${visible.map(a=>`<div data-w-job="${e(a.j.id)}"><div class="grow"><b>${e(a.title)}</b><div class="sub">${e(a.subtitle)} · ${go(a.j)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up.</p>'}</div></section>`;
+    <div class="office-list">${visible.map(a=>`<div data-w-job="${e(a.j.id)}"><div class="grow"><b>${e(a.title)}</b><div class="sub">${alertDetail(a,true)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up</p>'}</div></section>`;
   }
   function boardStats({week,due,risk}){
     const stats=[
@@ -258,7 +262,7 @@
   }
   let scheduleDate;
   function dayStops(visits){
-    if(!visits.length)return '<p class="empty">No visits scheduled for this day.</p>';
+    if(!visits.length)return '<p class="empty">No visits scheduled for this day</p>';
     const periods=[
       {label:'Morning',symbol:'sunrise',stops:[]},
       {label:'Afternoon',symbol:'sun',stops:[]},
@@ -311,10 +315,11 @@
         <h2>${title} <span>${rows.length}</span></h2>
         <a href="#/${replies?'log/wait':'dash/attention'}" ${replies?'':'data-board="all-alerts"'}>View all ${icon('arrow')}</a>
       </div>
-      <div class="inbox-rows">${rows.map(({j,title,action,urgent})=>{
-        const detail=replies?e(P.waiting(j).at(-1)?.body||j.address):`<span class="widget-late">${e(urgent)}</span> · ${e(j.address)}`;
+      <div class="inbox-rows">${rows.map(item=>{
+        const {j,title,action}=item;
+        const detail=replies?e(P.waiting(j).at(-1)?.body||j.address):alertDetail(item);
         return `<div data-w-job="${e(j.id)}"><div><b>${e(replies?j.client||j.address:title)}</b><small>${detail}</small></div>${action}</div>`;
-      }).join('')||`<p class="empty">${replies?'All caught up.':'No urgent items.'}</p>`}</div>
+      }).join('')||`<p class="empty">${replies?'All caught up':'No urgent items'}</p>`}</div>
     </section>`;
   }
   const openLobby=(label='Open lobby display')=>`<a class="btn" href="${PoolWorkspace.lobbyURL}" target="_blank" rel="noopener">${label} <span aria-hidden="true">↗</span></a>`;
@@ -392,7 +397,7 @@
             <a class="all-jobs" data-go="jobs" href="#/jobs">All jobs ${icon('arrow')}</a>
           </div>
           <div id="available">${list.map(available).join('')}</div>
-          <p class="empty" id="no-matches" hidden>${list.length?'No matching jobs.':'All open jobs are on the board.'}</p>
+          <p class="empty" id="no-matches" hidden>${list.length?'No matching jobs':'All open jobs are on the board'}</p>
         </section>`,
         lobby:()=>`<section class="lobby-control" data-widget="lobby">
           <div class="spread"><h2>${icon('tv')} Lobby display</h2><span id="lobbyAck"></span></div>

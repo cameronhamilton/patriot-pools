@@ -16,7 +16,7 @@
       ${q.baseId?`<small>Original agreement · ${e(s.quotes.find(x=>x.id===q.baseId&&x.jobId===q.jobId)?.title||'Review required')}</small>`:''}
       <div class="cm-facts">${q.baseId ? fact('Before this change',money(prior))+fact('Price difference',money(q.cents))+
         fact('Revised total',money(q.cents==null?null:prior+q.cents)):fact('Quote amount',money(q.cents))}</div>
-      <div class="cm-tight"><strong>Schedule impact</strong><p class="cm-copy">${e(q.impact||'No change specified.')}</p></div>
+      <div class="cm-tight"><strong>Schedule impact</strong><p class="cm-copy">${e(q.impact||'No change specified')}</p></div>
       ${q.fileId?b('quote-file','Open '+(q.fileName||'attachment'),q.jobId,q.id):''}`;
   }
   function quoteMessage(q) {
@@ -171,7 +171,7 @@
   actions['quote-question']=(id,qid)=>{
     const j=getJob(P.state,id,['customer']),q=allowed(j,qid);
     C.require(q);
-    C.ask(j,q.title+' (revision '+q.version+')');
+    C.ask(j,q.title+' (revision '+q.version+')','quote.'+q.id);
   };
   actions['quote-decision']=(qid,answer)=>{
     const j=getJob(P.state,P.actor,['customer']),q=allowed(j,qid);
@@ -236,7 +236,7 @@
         <div class="cm-row">${pill(q.reviewLink?'Review link':status[q.status],q.status==='accepted'?'success':q.status==='sent'?'warn':'')}${!client&&q.answeredAt&&!q.ackAt?pill('New','active'):''}</div>
         <strong>${money(q.cents)}</strong>
         ${go((client?'cquo':route(j))+'/'+q.id,client&&q.status==='sent'?(q.baseId?'Review changes':'Review quote'):'View revision',client&&q.status==='sent'?'btn accent sm':'btn ghost sm')}
-      </div>`).join('') || '<p>No quotes yet.</p>'}</div>
+      </div>`).join('') || '<p>No quotes yet</p>'}</div>
     </section>`;
   }
   Object.assign(C,{saveRevision,quoteMessage,quotes});

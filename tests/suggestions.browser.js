@@ -130,30 +130,34 @@ test('Roster names are separate from material names even though both inputs use 
   assert.equal(await name.inputValue(),'Glass waterline');
 });
 
-test('A homeowner only receives suggestions from their own sent replies',async t=>{
+test('A homeowner only receives suggestions from their own emailed questions',async t=>{
   const {page,click,list,option}=await workspace(t);
-  const conversation=index=>page.evaluate(i=>{
-    Pools.switchView('customer',Pools.state.jobs[i].id,false,'cmsg');
-  },index);
-  const body=page.locator('textarea[name=body]');
+  const ask=async index=>{
+    await page.evaluate(i=>Pools.switchView('customer',Pools.state.jobs[i].id),index);
+    await click('Ask about this step');
+  };
+  const body=page.locator('dialog[open] textarea[name=body]');
   for(const [index,text] of ['Fern delivery is Monday','Fern delivery is Friday'].entries()){
-    await conversation(index);
+    await ask(index);
     await body.fill(text);
-    await click('Simulate SMS');
-    assert.equal(await body.inputValue(),'');
+    await click('Simulate email');
+    await body.waitFor({state:'hidden'});
   }
+  await ask(1);
+  assert.equal(await body.inputValue(),'');
   await body.fill('Fern delivery');
   await option('Fern delivery is Friday').waitFor();
+  await page.evaluate(()=>document.dispatchEvent(new Event('scroll')));
+  assert.ok(await option('Fern delivery is Friday').isVisible());
   assert.equal(await list.getByRole('option').count(),1);
-  await conversation(0);
+  await body.press('Escape');
+  await click('Cancel');
+  await ask(0);
   await body.fill('Fern delivery');
   await option('Fern delivery is Monday').waitFor();
-  await page.locator('.cm-thread').evaluate(async thread=>{
-    thread.scrollTop=0;
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-  });
-  assert.ok(await option('Fern delivery is Monday').isVisible());
   assert.equal(await list.getByRole('option').count(),1);
+  await option('Fern delivery is Monday').click();
+  assert.equal(await body.inputValue(),'Fern delivery is Monday');
 });
 
 test('Native date, time and number fields can recall saved appointment values by keyboard',async t=>{

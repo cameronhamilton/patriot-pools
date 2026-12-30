@@ -39,7 +39,7 @@
     check:'M4 13l5 5L20 6',pin:'M4 10a8 8 0 1116 0q0 4-8 12Q4 14 4 10M15 10a3 3 0 11-6 0 3 3 0 016 0',
     clock:'M21 12a9 9 0 11-18 0 9 9 0 0118 0M12 7v5l4 2'
   };
-  icons.cmsg=icons.log;icons.today=icons.clock;
+  icons.today=icons.clock;
   function icon(name) {
     return `<svg class="sym" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="${icons[name]||icons.check}"/></svg>`;
   }
@@ -179,7 +179,7 @@
     function update(){
       const q=field.value.trim().toLowerCase();
       const matches=P.state.jobs.filter(j=>!j.archived&&(!q||P.work.searchText(j).includes(q)));
-      results.innerHTML=matches.map(j=>`<a href="#/jobs/${e(j.id)}/steps"><span class="grow"><b>${e(j.address)}</b><br><small class="sub">${e(j.client)} · #${e(j.number)}</small></span>${icon('chevron')}</a>`).join('')||'<p class="empty">No matching open jobs.</p>';
+      results.innerHTML=matches.map(j=>`<a href="#/jobs/${e(j.id)}/steps"><span class="grow"><b>${e(j.address)}</b><br><small class="sub">${e(j.client)} · #${e(j.number)}</small></span>${icon('chevron')}</a>`).join('')||'<p class="empty">No matching open jobs</p>';
     }
     field.oninput=update;
     field.onkeydown=ev=>{
@@ -228,7 +228,7 @@
       </button>`;
     const office=P.role==='admin';
     const mobile=office&&phone.matches;
-    const active=office?officeSection():current;
+    const active=office?officeSection():current==='cupd'?'home':current;
     const more=mobile?`<button type="button" data-more aria-haspopup="dialog" aria-controls="dialog" aria-expanded="${dialog.classList.contains('office-more-sheet')}"
       ${moreLinks.includes(active)?'aria-current="page"':''}>${icon('dots')}<span>More</span></button>`:'';
     const menu=`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>{
