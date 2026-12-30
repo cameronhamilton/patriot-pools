@@ -118,8 +118,7 @@ test('Materials from a brand-new job are immediately suggested on another job an
 
 test('Roster names are separate from material names even though both inputs use name',async t=>{
   const {page,click,field,list,option}=await workspace(t);
-  await page.locator('nav [data-go=settings]').click();
-  await page.locator('.people-panel summary').click();
+  await page.locator('nav [data-go=crew]').click();
   await click('+ Add crew member');
   const name=field('name');
   await name.press('Alt+ArrowDown');
@@ -149,6 +148,11 @@ test('A homeowner only receives suggestions from their own sent replies',async t
   await conversation(0);
   await body.fill('Fern delivery');
   await option('Fern delivery is Monday').waitFor();
+  await page.locator('.cm-thread').evaluate(async thread=>{
+    thread.scrollTop=0;
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+  });
+  assert.ok(await option('Fern delivery is Monday').isVisible());
   assert.equal(await list.getByRole('option').count(),1);
 });
 

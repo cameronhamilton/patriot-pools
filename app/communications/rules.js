@@ -108,7 +108,7 @@
   // cannot change a previous message's sender or reply address.
   function senderFields(s,kind) {
     const st=s.settings, mail=kind==='email';
-    return {senderName:sender(s),replyTo:mail ? st.replyTo || '' : '',
+    return {senderName:sender(s),company:mail ? P.companyName(st) : '',replyTo:mail ? st.replyTo || '' : '',
       accent:mail && /^#[\da-f]{6}$/i.test(st.accent) ? st.accent : ''};
   }
   function signature(s,kind) {
@@ -119,6 +119,11 @@
   }
   function outgoing(s,kind,body) {
     return {...senderFields(s,kind),body:body.trim()+'\n\n'+signature(s,kind)};
+  }
+  function notification(s,j,channel,body,subject='') {
+    const kind=channel==='sms'?'text':channel;
+    return {...outgoing(s,kind,body),kind,subject,simulated:true,
+      to:kind==='email'?j.email:j.phone,toName:j.client,address:j.address};
   }
   function summary(s,j,id='') {
     const all = publicSteps(s,j), done = all.filter(t => t.status === 'done');
@@ -155,11 +160,10 @@
     const steps = milestoneSteps(s,j,o.milestoneId);
     if (!steps.length || j.archived || steps.some(t => t.status !== 'done')) return o.status = 'held';
     if (!s.log.some(m => m.deliveryKey === key)) {
-      Object.assign(o,outgoing(s,'email',summary(s,j,o.milestoneId)));
+      const message=notification(s,j,'email',summary(s,j,o.milestoneId),'Milestone complete');
+      Object.assign(o,message);
       o.sentAt = Date.now();
-      o.to = j.email;
-      s.log.unshift({id:P.uid(),at:o.sentAt,jobId:j.id,kind:'email',to:o.to,toName:j.client,address:j.address,subject:'Milestone complete',
-        ...senderFields(s,'email'),body:o.body,deliveryKey:key,milestoneId:o.milestoneId,simulated:true});
+      s.log.unshift({id:P.uid(),at:o.sentAt,jobId:j.id,...message,deliveryKey:key,milestoneId:o.milestoneId});
     }
     o.status = 'sent';
   }
@@ -200,7 +204,7 @@
     }
   }
   Object.assign(C,{esc,publicSteps,published,visibleQuotes,baseTotal,thread,summary,milestoneSteps,sendQueued,decide,
-    crewName,sender,senderFields,signature,outgoing,
+    crewName,sender,senderFields,signature,outgoing,notification,
     portalUrl:(j,route) => (typeof location === 'undefined' ? '' : location.href.split(/[?#]/)[0]) + '?c='+encodeURIComponent(j.id)+'#/'+route});
   Object.assign(P,{initComms,waiting,badges,queueMilestones});
 })();

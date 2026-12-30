@@ -105,7 +105,8 @@ test('Office theme follows mobile persona switches while the TV and preview stay
     await theme(office,'dark');
     assert.ok(await office.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),role+' overflows on mobile');
   }
-  await office.locator('nav [data-go=settings]').click();
+  await office.locator('[data-more]').click();
+  await office.locator('dialog [data-go=settings]').click();
   await toggle(office).press('Space');
   await checkSaved(office,'light');
   await checkTV(tv);

@@ -24,6 +24,27 @@ async function open(t){
   const ids=await p.evaluate(()=>Pools.state.jobs.map(j=>j.id));
   return {p,go,role,click,field,ids};
 }
+test('Single-purpose headers use compact actions while Dashboard keeps the plus and New job',async t=>{
+  const {p,go,ids}=await open(t);
+  const create=p.getByRole('button',{name:'New job',exact:true});
+  for(const width of [1366,390,320]){
+    await p.setViewportSize({width,height:844});
+    assert.equal((await create.innerText()).trim(),'New job');
+    assert.ok(await create.locator('.sym').isVisible());
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+  }
+  const job='jobs/'+ids[0]+'/';
+  for(const [route,item] of [['crew','crew member'],['cust','customer'],['jobs','job'],['materials','material'],
+    [job+'steps','step'],[job+'materials','material'],[job+'visits','appointment'],[job+'notes','note']]){
+    await go(route);
+    const action=p.getByRole('button',{name:'+ Add '+item,exact:true});
+    assert.equal(await action.innerText(),'+ Add',route);
+  }
+  await go('log');
+  await p.getByRole('button',{name:'Compose'}).click();
+  assert.ok(await p.locator('dialog[open]').isVisible());
+});
+
 test('Job assignment stages individual names, reuses matches and saves the roster with the job',async t=>{
   const {p,click,field}=await open(t);
   await p.setViewportSize({width:390,height:844});
@@ -32,40 +53,62 @@ test('Job assignment stages individual names, reuses matches and saves the roste
   const initial=await roster();
   assert.ok(await p.evaluate(()=>Pools.state.people.every(Pools.isCrewMember)));
   await crew.click();
-  assert.equal(await field('members').count(),initial.length);
+  assert.equal(await p.locator('dialog [name=members],dialog [name=lead],dialog [name=owner]').count(),0);
+  assert.equal(await field('role').inputValue(),'');
+  await click('Show crew members');
+  assert.equal(await p.getByRole('option').filter({hasText:'Jordan Lee'}).count(),1);
+  await field('memberName').press('Escape');
   await field('memberName').fill('  Alex   Porter ');
+  await field('role').selectOption('Electrician');
   await field('memberName').press('Enter');
-  assert.ok(await p.getByLabel('Alex Porter',{exact:true}).isChecked());
+  assert.match(await p.locator('.crew-roster').innerText(),/Alex Porter/);
   await click('Cancel');
   assert.deepEqual(await roster(),initial);
   await crew.click();
   await field('memberName').fill('Alex Porter');
+  await field('role').selectOption('Plumber');
   await click('+ Add');
-  await field('lead').selectOption({label:'Alex Porter'});
-  await field('owner').selectOption({label:'Alex Porter'});
   await field('memberName').fill('alex  PORTER');
-  await click('+ Add');
-  assert.equal(await field('members').count(),initial.length+1);
+  assert.equal(await field('role').inputValue(),'Plumber');
+  await click('Update');
+  assert.equal(await p.locator('.crew-assignment').filter({hasText:'Alex Porter'}).count(),1);
   await field('memberName').fill('Sam Riley');
+  assert.equal(await field('role').inputValue(),'');
   await click('Save assignment');
   assert.deepEqual((await roster()).sort(),[...initial,'Alex Porter','Sam Riley'].sort());
   await p.reload();
-  assert.match(await crew.innerText(),/Alex Porter/);
+  assert.match(await crew.getAttribute('aria-label'),/Alex Porter/);
   assert.ok(await p.evaluate(()=>{
     const j=Pools.job(Pools.state.board.jobIds[0]);
-    const lead=Pools.crewMember(j.leadId);
-    return lead.name==='Alex Porter' && Pools.progress(j).next.ownerId===lead.id &&
-      j.memberIds.includes(lead.id) && j.memberIds.some(id=>Pools.crewMember(id)?.name==='Sam Riley');
+    const alex=Pools.state.people.find(x=>x.name==='Alex Porter');
+    return j.memberRoles[alex.id]==='Plumber' && alex.lastCrewRole==='Plumber' &&
+      j.memberIds.includes(alex.id) && j.memberIds.some(id=>Pools.crewMember(id)?.name==='Sam Riley');
   }));
   await p.locator('[data-board=assign]').nth(1).click();
-  assert.equal(await p.getByLabel('Alex Porter',{exact:true}).count(),1);
   await field('memberName').fill('Alex');
   await p.getByRole('listbox',{name:'Previous entries'}).getByRole('option',{name:'Alex Porter',exact:true}).waitFor();
   await field('memberName').press('ArrowDown');
   await field('memberName').press('Enter');
   assert.equal(await field('memberName').inputValue(),'Alex Porter');
-  await click('+ Add');
-  assert.ok(await p.getByLabel('Alex Porter',{exact:true}).isChecked());
+  assert.equal(await field('role').inputValue(),'Plumber');
+  await field('role').selectOption('Electrician');
+  await click('Save assignment');
+  await crew.click();
+  await click('Edit role for Alex Porter');
+  assert.equal(await field('role').inputValue(),'Plumber');
+  await click('Cancel');
+  await p.locator('[data-board=assign]').nth(2).click();
+  await field('memberName').fill('Alex Porter');
+  assert.equal(await field('role').inputValue(),'Electrician');
+  await field('memberName').fill('Sam Riley');
+  assert.equal(await field('role').inputValue(),'');
+  await field('memberName').fill('Alex Porter');
+  await field('role').selectOption('');
+  await click('Save assignment');
+  const lastRole=()=>p.evaluate(()=>Pools.state.people.find(p=>p.name==='Alex Porter').lastCrewRole);
+  assert.equal(await lastRole(),'');
+  await p.locator('#toast button').click();
+  assert.equal(await lastRole(),'Electrician');
 });
 
 test('Dispatch can add a step owner, update linked visits and undo both changes',async t=>{
@@ -127,9 +170,9 @@ test('Old group links survive an unrelated save and stay out of individual choic
   const crew=p.locator('[data-board=assign]').first();
   await crew.click();
   assert.doesNotMatch(await p.locator('dialog').innerText(),/Former team/);
-  assert.ok(!(await field('members').evaluateAll(boxes=>boxes.map(b=>b.value))).includes(old));
-  assert.equal(await field('lead').inputValue(),old);
-  await p.getByLabel('Jordan Lee',{exact:true}).check();
+  await click('Show crew members');
+  assert.equal(await p.getByRole('option',{name:'Former team'}).count(),0);
+  await p.getByRole('option',{name:'Jordan Lee',exact:true}).click();
   await click('Save assignment');
   assert.deepEqual(await p.evaluate(()=>{
     const j=Pools.job(Pools.state.board.jobIds[0]);
@@ -137,10 +180,9 @@ test('Old group links survive an unrelated save and stay out of individual choic
   }),[old,old,['Jordan Lee']]);
   await crew.click();
   await field('removeGroups').check();
-  await field('lead').selectOption({label:'Jordan Lee'});
-  await field('owner').selectOption({label:'Jordan Lee'});
   await click('Save assignment');
   assert.equal(await p.evaluate(id=>Pools.job(Pools.state.board.jobIds[0]).memberIds.includes(id),old),false);
+  assert.equal(await p.evaluate(()=>Pools.crewMember(Pools.job(Pools.state.board.jobIds[0]).leadId).name),'Jordan Lee');
   await p.evaluate(()=>Pools.go('cal/week'));
   await p.locator('.op-week-grid [data-w-id="old-visit"]').click();
   await field('notes').fill('Updated site note');
@@ -151,7 +193,7 @@ test('Old group links survive an unrelated save and stay out of individual choic
   }),[old,'Updated site note',false]);
 });
 
-test('A first assignment works with an empty roster and Settings prevents duplicate names',async t=>{
+test('A first assignment works with an empty roster and Crew members prevents duplicate names',async t=>{
   const {p,click,go,field}=await open(t);
   await p.evaluate(()=>Pools.commit('Start empty',s=>{
     Object.assign(s,Pools.migrate({jobs:[]}));
@@ -162,10 +204,10 @@ test('A first assignment works with an empty roster and Settings prevents duplic
   await p.locator('[data-board=assign]').first().click();
   await field('memberName').fill('Robin Lewis');
   await click('+ Add');
-  await field('lead').selectOption({label:'Robin Lewis'});
   await click('Save assignment');
   await go('settings');
-  await p.locator('.people-panel summary').click();
+  assert.equal(await p.locator('[data-office=person]').count(),0);
+  await p.locator('nav [data-go=crew]').click();
   await click('+ Add crew member');
   assert.equal(await field('type').count(),0);
   await field('name').fill('Robin  LEWIS');
@@ -176,14 +218,59 @@ test('A first assignment works with an empty roster and Settings prevents duplic
   assert.deepEqual(await p.evaluate(()=>Pools.state.people.map(p=>p.name)),['Robin Lewis','Mia Chen']);
 });
 
+test('Office can find and edit a crew member, open assigned jobs, and undo private contact changes',async t=>{
+  const {p,go,role,field,click}=await open(t);
+  await p.setViewportSize({width:320,height:640});
+  await p.locator('[data-more]').click();
+  await p.locator('dialog [data-go=crew]').click();
+  const search=p.getByRole('searchbox',{name:'Search crew members'});
+  await search.fill('Jordan Lee');
+  const rows=p.locator('.roster-row');
+  assert.equal(await rows.count(),1);
+  await rows.locator('button.roster-jobs').click();
+  await p.locator('dialog a').filter({hasText:'740 Maple Fern Way'}).click();
+  assert.match(await p.locator('main h1').innerText(),/740 Maple Fern Way/);
+  await go('crew');
+  await click('Edit Jordan Lee');
+  await field('phone').fill('abc');
+  await click('Save');
+  assert.match(await field('phone').evaluate(el=>el.validationMessage),/phone/);
+  await field('phone').fill('(919) 555-0198');
+  await field('email').fill('jordan-private@example.com');
+  await field('role').selectOption('Mason');
+  await click('Save');
+  await p.reload();
+  for(const query of ['9195550198','jordan-private','Mason']){
+    await search.fill(query);
+    assert.match(await rows.innerText(),/Jordan Lee/);
+  }
+  assert.equal(await p.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
+  assert.doesNotMatch(await p.evaluate(()=>localStorage.getItem(Pools.displayKey)),/jordan-private|555-0198/);
+  await click('Edit Jordan Lee');
+  await field('phone').fill('');
+  await field('email').fill('');
+  await field('role').selectOption('');
+  await click('Save');
+  await search.fill('Jordan Lee');
+  assert.doesNotMatch(await rows.innerText(),/Mason|jordan-private|555-0198/);
+  await p.locator('#toast button').click();
+  assert.match(await rows.innerText(),/jordan-private/);
+  for(const persona of ['customer','worker']){
+    await role(persona);
+    await go('crew');
+    assert.equal(await p.locator('[data-go=crew],#crewRows').count(),0);
+    assert.doesNotMatch(await p.locator('body').innerText(),/jordan-private|555-0198/);
+  }
+});
+
 test('dispatch fits three rows, moves linked crew and leaves board priority intact across all views',async t=>{
   const {p,go}=await open(t);
   assert.equal(await p.locator('.active-job').count(),4);
   assert.equal(await p.locator('.op-counts').count(),0);
   await p.locator('a[href="#/dash/dispatch"]').click();
-  assert.equal(await p.locator('[data-select]').count(),3);
-  assert.ok(await p.locator('[data-select]').last().evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
-  const row=p.locator('[data-select]').filter({hasText:'Larkspur'});
+  assert.ok(await p.locator('[data-select]').count()>=3);
+  assert.ok(await p.locator('[data-select]').nth(2).evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
+  const row=p.locator('[data-select]').filter({hasText:'Backfill trenches'});
   assert.match(await row.innerText(),/Lead · Marcus Hill/);
   const pick=row.locator('select');
   await pick.selectOption({label:'Ben Walker'});
@@ -206,6 +293,10 @@ test('dispatch fits three rows, moves linked crew and leaves board priority inta
       assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
     }
   }
+  await p.evaluate(()=>Pools.commit('Unassign excavation',s=>{
+    const task=s.jobs.flatMap(j=>j.tasks).find(step=>step.title==='Stake out the pool and excavate');
+    Object.assign(task,{ownerId:'',who:''});
+  },{quiet:true}));
   await go('dash/gaps');
   assert.match(await p.locator('.op-list').innerText(),/White Oak Bend/);
   assert.deepEqual(await p.evaluate(()=>Pools.state.board.jobIds),order);
@@ -314,28 +405,39 @@ test('a two-photo comparison appears only after office preview and publication',
   assert.doesNotMatch(await p.locator('#page').innerText(),/Crew notes/);
 });
 
-test('the horizontal tracks navigate every shared step, retain deep links and never expose private tasks',async t=>{
+test('the full timeline keeps every shared step visible while navigating phases, photos and deep links',async t=>{
   const {p,role,go}=await open(t);
   await role('customer');
   const shared=await p.evaluate(()=>Pools.visibleTasks(Pools.job(Pools.actor)).map(t=>t.id));
   const phase=p.locator('.journey-phases .journey-point');
-  const points=p.locator('.journey-events .journey-point');
+  const points=p.locator('.journey-events .journey-step');
   assert.equal(await phase.count(),5);
+  assert.equal(await points.count(),shared.length);
+  assert.equal(await p.locator('.journey-step.finished').count(),7);
+  assert.equal(await p.locator('.journey-step:not(.finished)').count(),6);
+  assert.equal(await p.locator('.journey-point.current,.journey-step.current').count(),2);
+  const pulse=()=>p.locator('.journey-step.current .journey-node').evaluate(node=>getComputedStyle(node,'::after').animationName);
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  assert.equal(await pulse(),'journey-pulse');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await pulse(),'none');
   assert.equal(await p.locator('.cm-timeline details').count(),0);
   for(const width of [1366,390,320]){
     await p.setViewportSize({width,height:800});
-    const seen=[];
     for(let i=0;i<await phase.count();i++){
       await phase.nth(i).click();
       assert.equal(await phase.nth(i).getAttribute('aria-pressed'),'true');
       const ids=await points.evaluateAll(nodes=>nodes.map(n=>n.dataset.id.slice(5)));
-      seen.push(...ids);
+      assert.deepEqual(ids,shared);
+      assert.equal(await p.locator('.journey-step.current b').innerText(),'Drop off tile');
+      assert.ok(await points.evaluateAll(nodes=>nodes.every(n=>n.clientWidth>0 && n.scrollWidth<=n.clientWidth)));
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
     }
-    assert.deepEqual(seen.sort(),shared.sort());
   }
   await go('home');
   await p.setViewportSize({width:390,height:844});
+  await p.getByRole('button',{name:'Current step',exact:true}).click();
+  assert.ok(await p.locator('.journey-step.current').evaluate(el=>document.activeElement===el&&el.getBoundingClientRect().bottom<innerHeight));
   await p.locator('.journey-events [aria-pressed=true]').press('ArrowLeft');
   assert.equal(await p.locator('.journey-copy h2').innerText(),'Concrete pad');
   await p.reload();
@@ -348,7 +450,7 @@ test('the horizontal tracks navigate every shared step, retain deep links and ne
   await advance.click();
   assert.equal(await p.locator('.journey-copy h2').innerText(),'Drop off tile');
   await p.getByRole('button',{name:'Previous milestone'}).click();
-  assert.equal(await p.locator('.journey-phases [aria-pressed=true]').getAttribute('data-phase'),'structure');
+  assert.equal(await p.locator('.journey-point[aria-pressed=true]').getAttribute('data-phase'),'structure');
   await p.getByRole('button',{name:'Jump to current step'}).click();
   assert.equal(await p.locator('.journey-copy h2').innerText(),'Drop off tile');
   await p.getByRole('button',{name:/All visits/}).click();
@@ -376,7 +478,7 @@ test('dispatch, job controls and received stock stay out of the primary workflow
 });
 
 test('Step controls keep assignment, scheduling, reordering and status available on narrow screens',async t=>{
-  const {p,go,ids}=await open(t);
+  const {p,go,ids,field}=await open(t);
   await go('jobs/'+ids[0]+'/steps');
   const rows=p.locator('.task-brief');
   const first=rows.first(), menu=first.locator('summary');
@@ -392,7 +494,8 @@ test('Step controls keep assignment, scheduling, reordering and status available
   await p.keyboard.press('Escape');
   assert.ok(await menu.evaluate(el=>el===document.activeElement&&!el.parentElement.open));
   await first.locator('[data-work=assign]').click();
-  assert.match(await p.locator('dialog').innerText(),/Step owner · Drop off tile/);
+  assert.match(await p.locator('dialog').innerText(),/Drop off tile/);
+  assert.ok(await field('owner').isVisible());
   await p.keyboard.press('Escape');
   await first.locator('[data-work=visit]').click();
   assert.equal(await p.locator('dialog [name=title]').inputValue(),'Tile drop-off');

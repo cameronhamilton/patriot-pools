@@ -34,7 +34,7 @@ async function open(t, url, width = 1366) {
 async function expectPage(page, persona, route, heading) {
   const current = await page.evaluate(() => ({
     persona:document.body.dataset.persona,
-    route:document.querySelector('nav [aria-current="page"]')?.dataset.go,
+    route:document.querySelector('nav [data-more][aria-current="page"]')?'more':document.querySelector('nav [aria-current="page"]')?.dataset.go,
     heading:document.querySelector('main h1')?.textContent,
     width:document.documentElement.clientWidth,
     scrollWidth:Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
@@ -58,13 +58,13 @@ async function checkBrand(page) {
 }
 
 const tabs = {
-  admin:{dash:/Active jobs/i, jobs:/^Jobs$/, cal:/Calendar/, materials:/Materials/, cust:/Customers/, log:/Messages/, settings:/Settings/},
+  admin:{dash:/Active jobs/i, jobs:/^Jobs$/, cal:/Calendar/, materials:/Materials/, cust:/Customers/, crew:/Crew members/, log:/Messages/, settings:/Settings/},
   worker:{today:/Today/, jobs:/My jobs/, cal:/Calendar/},
   customer:{home:/Decking & finishes/, cupd:/Updates/, cmsg:/Messages/, cquo:/Quotes/}
 };
 
 for (const width of [1366,390]) {
-  test('All 14 primary screens through the office, crew and homeowner menus at ' + width + 'px', async t => {
+  test('All 15 primary screens through the office, crew and homeowner menus at ' + width + 'px', async t => {
     const page = await open(t, origin + (width===390 ? 'patriot-pools/' : ''), width);
     for (const [persona, routes] of Object.entries(tabs)) {
       if (persona !== 'admin') {
@@ -73,10 +73,12 @@ for (const width of [1366,390]) {
         await page.getByRole('button',{name:'Open view'}).click();
       }
       await checkBrand(page);
-      assert.deepEqual(await page.locator('nav a').evaluateAll(links => links.map(a => a.dataset.go)), Object.keys(routes));
+      const extra=persona==='admin'&&width===390?['materials','cust','crew','settings']:[];
+      assert.deepEqual(await page.locator('nav a').evaluateAll(links => links.map(a => a.dataset.go)), Object.keys(routes).filter(route=>!extra.includes(route)));
       for (const [route,heading] of Object.entries(routes)) {
+        if(extra.includes(route))await page.locator('[data-more]').click();
         await page.locator('nav [data-go="'+route+'"]').click();
-        await expectPage(page,persona,route,heading);
+        await expectPage(page,persona,extra.includes(route)?'more':route,heading);
       }
     }
   });

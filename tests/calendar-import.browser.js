@@ -188,8 +188,10 @@ test('Existing demos can preview and add sample events once or undo without chan
   await page.reload();
   const before=await appointments();
   await samples();
-  assert.ok((await checks.count())>40);
+  assert.equal(await checks.count(),82);
   assert.match(await dialog.innerText(),/Maple Fern Way · Jordan Lee/);
+  assert.match(await dialog.innerText(),/Match glass tile to the approved sample/);
+  assert.match(await dialog.innerText(),/Check spa jet flow and water balance/);
   assert.deepEqual(await appointments(),before);
   await dialog.getByRole('button',{name:'Clear',exact:true}).click();
   await checks.first().check();
@@ -205,5 +207,46 @@ test('Existing demos can preview and add sample events once or undo without chan
   await samples();
   assert.equal(await checks.count(),0);
   assert.ok(await submit.isDisabled());
-  assert.deepEqual((await appointments()).filter(a=>!a.sampleKey),before);
+  const saved=await appointments();
+  assert.equal(saved.filter(a=>a.sampleKey).length,82);
+  assert.equal(saved.find(a=>a.title==='Match glass tile to the approved sample').date,'2027-01-04');
+  assert.equal(saved.find(a=>a.title==='Check spa jet flow and water balance').date,'2027-02-26');
+  assert.deepEqual(saved.filter(a=>!a.sampleKey),before);
+});
+
+test('An older demo can fill Dispatch for today and tomorrow, undo, and reload without duplicates',async t=>{
+  const {page,appointments}=await office(t,390);
+  const add=page.getByRole('button',{name:'Add sample stops',exact:true});
+  const rows=page.locator('.op-list [data-select]');
+  await page.evaluate(()=>{
+    Pools.commit('Older demo',s=>{
+      s.appts=s.appts.filter(a=>!a.time);
+      s.appts.push({id:Pools.uid(),jobId:'',date:Pools.ymd(),time:'08:00',title:'Office only',internal:true});
+    },{quiet:true});
+    Pools.go('dash/dispatch');
+  });
+  await page.reload();
+  const before=await appointments();
+  assert.equal(await rows.count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await add.tap();
+  assert.equal(await rows.count(),3);
+  assert.equal(await add.count(),0);
+  await page.getByRole('button',{name:'Undo',exact:true}).tap();
+  assert.deepEqual(await appointments(),before);
+  await add.tap();
+  await page.getByRole('link',{name:'Tomorrow',exact:true}).tap();
+  assert.equal(await rows.count(),3);
+  const saved=await appointments();
+  assert.deepEqual(saved.filter(a=>!a.dispatchKey),before);
+  await page.reload();
+  assert.equal(await rows.count(),3);
+  assert.equal(await add.count(),0);
+  assert.deepEqual(await appointments(),saved);
+  await page.evaluate(()=>Pools.commit('Unrelated jobs',s=>{
+    s.appts=s.appts.filter(a=>!a.dispatchKey);
+    for(const j of s.jobs)j.client='Different customer';
+  },{quiet:true}));
+  assert.equal(await rows.count(),0);
+  assert.equal(await add.count(),0);
 });

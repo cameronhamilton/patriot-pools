@@ -35,7 +35,7 @@ test('new demo, blank portal and existing empty database remain distinct', () =>
   assert.equal(fresh.settings.company, 'Patriot Pools');
   assert.equal(fresh.revision,1);
   assert.deepEqual(fresh.board.jobIds,[0,2,3,1].map(i=>fresh.jobs[i].id));
-  assert.equal(fresh.appts.filter(a => a.date===P.ymd()).length,3);
+  assert.equal(fresh.appts.filter(a => !a.sampleKey && a.date===P.ymd()).length,3);
   assert.equal(fresh.appts.find(a => a.title==='Tile drop-off').taskId,fresh.jobs[0].tasks.find(t => t.title==='Drop off tile').id);
   assert.equal(P.progress(fresh.jobs[0],true,fresh).total,13);
   assert.deepEqual(P.load({storage}),fresh);
@@ -44,13 +44,25 @@ test('new demo, blank portal and existing empty database remain distinct', () =>
   assert.equal(P.load({storage:existing}).jobs.length,0);
 });
 
-test('The sample calendar fills eight working weeks without overlapping crews or changing homeowner dates', t=>{
-  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,30,9).getTime()});
+test('The sample calendar fills eight rolling work weeks plus January and February 2027', t=>{
+  // The rolling schedule ends in December, so the 2027 dates stand on their own.
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,1,9).getTime()});
   const s=P.resetData();
   const visits=s.appts.filter(a=>a.sampleKey);
   assert.equal(new Set(visits.map(a=>a.sampleKey)).size,visits.length);
   assert.equal(new Set(visits.map(a=>a.jobId)).size,7);
-  assert.equal(new Set(visits.map(a=>a.date)).size,40);
+  const rolling=visits.filter(a=>a.date<'2027-01-01');
+  assert.equal(rolling.length,46);
+  assert.equal(new Set(rolling.map(a=>a.date)).size,40);
+  const winter=visits.filter(a=>a.date>='2027-01-01');
+  assert.equal(winter.length,36);
+  for(let week=0;week<8;week++){
+    const monday=P.dayOffset(7*week,'2027-01-04');
+    const friday=P.dayOffset(4,monday);
+    const stops=winter.filter(a=>a.date>=monday&&a.date<=friday);
+    assert.equal(stops.length,week<4?4:5,monday);
+    assert.ok(new Set(stops.map(a=>a.date)).size>=4,monday);
+  }
   assert.equal(s.appts.filter(a=>a.date===P.ymd()).length,3);
   for(const a of visits){
     const job=s.jobs.find(j=>j.id===a.jobId);
@@ -61,6 +73,22 @@ test('The sample calendar fills eight working weeks without overlapping crews or
     assert.equal(a.outcome==='Visited',a.date<P.ymd());
     assert.deepEqual(P.conflicts(a,s),[]);
     assert.ok(!P.publicVisits(job,s).includes(a));
+  }
+});
+
+test('Fixed appointments keep their dates as rolling visits move through winter', t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,1,9).getTime()});
+  const fixed=P.resetData().appts.filter(a=>a.sampleKey&&a.date>='2027-01-01');
+  for(const day of ['2026-12-30','2027-01-04','2027-02-16','2027-03-31']){
+    t.mock.timers.setTime(new Date(day+'T09:00').getTime());
+    const s=P.resetData();
+    const samples=new Map(s.appts.filter(a=>a.sampleKey).map(a=>[a.sampleKey,a]));
+    for(const expected of fixed){
+      const a=samples.get(expected.sampleKey);
+      assert.equal(a.date,expected.date);
+      assert.equal(a.outcome==='Visited',a.date<day);
+      assert.deepEqual(P.conflicts(a,s),[],a.title);
+    }
   }
 });
 

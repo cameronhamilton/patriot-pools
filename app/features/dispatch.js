@@ -87,6 +87,8 @@
     if(view==='all')rows=records.map(r=>r.next);
     else if(filter)rows=records.filter(r=>r[view]).map(r=>view==='review'?r.next:r[view]);
     else rows=stops(records,day);
+    const samples=!filter&&view!=='all'&&W.admin()&&!P.preview&&!P.readOnly&&
+      rows.filter(r=>r.a.time).length<3 ? P.sampleDispatch(P.state) : [];
     const chosen=rows.find(r=>r.id===selected);
     const heading=view==='all'?'All open jobs':filter?filter[1]:'Stops · '+P.date(day);
     const controls=view==='all'?link('By phase & search','jobs/phase'):filter?link('Clear filter','dash/dispatch'):
@@ -104,6 +106,7 @@
           <div>${t?`<select class="op-pick" data-pick="${t.id}" aria-label="Assign ${e(t.title)} at ${e(j.address)}">${W.options(W.memberOptions(t.ownerId,true),t.ownerId)}</select>`:e(P.crewMember(a&&P.crewFor(a))?.name||'—')}${muted('Lead · '+lead)}</div>
           <div class="op-state">${badge(state,state==='Awaiting update'||view==='gaps'?'warn':view==='review'?'sky':tone(status))}${j.partial?muted('Partial handover'):''}${view==='all'?muted('Finish · '+W.date(j.proposedEnd)):''}</div></div>`;
       }).join('')||empty(filter?'No jobs need attention here.':'No stops scheduled. Add an appointment or check Crew week.')}
+      ${samples.some(a=>a.date===day)?`<div class="op-bottom">${muted('Fill gaps on demo jobs with '+samples.length+' crew-only visits through '+P.date(samples.at(-1).date)+'.')}${btn('Add sample stops','sampleDispatch')}</div>`:''}
       <div class="op-bottom">${btn('+ Appointment','newVisit',day)}${link('Open calendar →','cal/'+day)}</div>
     </section>${chosen?detail(chosen,records.find(r=>r.j===chosen.j),view):''}</div>`;
   }
@@ -158,7 +161,7 @@
     const assigned=input.value;
     if(assigned===W.newMember){
       input.value=t.ownerId;
-      P.assign(id,t.id)?.elements.memberName.focus();
+      P.assign(id,t.id,true);
       return;
     }
     const ok=P.commit('Step assignment saved',s=>{
@@ -169,6 +172,11 @@
     },{jobId:id,undo:true,detail:t.title+' · '+(P.person(assigned)?.name||'Unassigned')});
     if(!ok)input.value=t.ownerId;
   });
+  W.actions.sampleDispatch=()=>{
+    if(!W.admin()||P.preview||P.readOnly)return;
+    const samples=P.sampleDispatch(P.state);
+    if(samples.length)P.commit(samples.length+' sample stops added',s=>s.appts.push(...samples),{undo:true});
+  };
   W.actions.closeSelection=()=>{
     const id=selected;
     selected='';
@@ -208,9 +216,10 @@
     const view=P.route[0]==='materials'?'orders':P.route[1];
     const records=recordsFor(alerts);
     if(view==='week')return `<div class="board-page"><div class="spread"><h1>Calendar</h1>${link('Month view','cal')}</div>${week(records)}</div>`;
-    if(view==='orders')return `<div class="board-page"><div class="spread"><h1>Materials</h1>
+    if(view==='orders')return `<div class="board-page"><div class="row op-materials"><h1 class="grow">Materials</h1>
       <div class="order-switch">${[['','Open'],['received','Received'],['all','All']].map(([key,text])=>
-        link(text,'materials'+(key?'/'+key:''),(P.route[1]||'')===key?'selected':'')).join('')}</div></div>${orders(records,false)}</div>`;
+        link(text,'materials'+(key?'/'+key:''),(P.route[1]||'')===key?'selected':'')).join('')}</div>
+      ${W.addButton('material','addMaterial','','accent')}</div>${orders(records,false)}</div>`;
     return `<div class="board-page">${toolbar(records,view)}${view==='due'?orders(records,true):dispatch(records,view)}</div>`;
   };
 })();

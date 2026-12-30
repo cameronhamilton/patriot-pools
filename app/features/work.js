@@ -44,6 +44,8 @@
   const attrs = (act, id) => `data-work="${act}" data-w-id="${e(id)}"`;
   const btn = (text, act, id = '', css = 'ghost sm', extra = '') =>
     `<button type="button" class="btn ${css}" ${attrs(act,id)} ${extra}>${e(text)}</button>`;
+  const addButton = (item, act, id = '', css = 'accent sm') =>
+    btn('+ Add',act,id,css,`aria-label="+ Add ${e(item)}"`);
   const link = (text, route, cls = 'wk-link') => `<a class="${cls}" href="#/${e(route)}" ${attrs('go',route)}>${e(text)}</a>`;
   const badge = (text, tone = '') => `<span class="wk-badge ${tone ? 'wk-' + tone : ''}">${e(text)}</span>`;
   const empty = text => `<div class="wk-empty">${e(text)}</div>`;
@@ -95,7 +97,7 @@
   const visibleNotes = j => (j.notesList || []).filter(n => P.committed(n));
   const instructions = j => visibleNotes(j).filter(n => n.important || n.kind === 'crew');
   Object.assign(W, {admin, worker, allowed, current, ensure, tasks, mine, owner, lead, people, date, when, byWhen,
-    start, e, btn, link, badge, empty, muted, hint, field, input, area, select, options, check, req, dialog,
+    start, e, btn, addButton, link, badge, empty, muted, hint, field, input, area, select, options, check, req, dialog,
     statusBadge, nextTask, visibleNotes, instructions, memberOptions, memberSelect, memberId, newMember, syncMemberEntry});
 
   const listState = {openQuery:'', historyQuery:'', filter:'', hideDone:true, actor:'',
@@ -178,7 +180,7 @@
     return `<div class="work wk-stack job-list">
       <div class="wk-split"><div><h1>${worker() ? 'My jobs' : archive ? 'Job history' : 'Jobs'}</h1>
       ${archive?muted('Find completed work and look up products for warranty service.'):''}</div>
-      ${admin() ? btn('+ New job','job','','accent') : ''}</div>
+      ${admin() ? (archive ? btn('+ New job','job','','accent') : addButton('job','job','','accent')) : ''}</div>
       <div class="wk-line job-filters">
         ${admin() ? `<div class="wk-switch">${btn('Open jobs','go','jobs','',`aria-pressed="${!archive}"`)}${btn('History','go','jobs/history','',`aria-pressed="${archive}"`)}</div>` : ''}
         ${admin()&&!archive?btn(P.route[1]==='phase'?'List view':'By phase','go',P.route[1]==='phase'?'jobs':'jobs/phase'):''}<div class="wk-fill"><input class="wk-input" type="search" id="workSearch" aria-label="Search jobs" placeholder="${archive ? 'Address, product or serial…' : 'Search jobs…'}" title="Search by address, customer, step, crew or product" value="${e(listState.query)}"></div>
@@ -219,7 +221,7 @@
         </div>
         <div class="job-summary-meter">${meter(j)}</div>
         <details class="job-facts"><summary>Crew & dates</summary>
-          <div class="wk-facts">${fact('Job lead',lead(j))}${fact('Crew',members.map(i => P.person(i)?.name).filter(Boolean).join(', ') || 'Unassigned')}
+          <div class="wk-facts">${fact('Job lead',lead(j))}${fact('Crew',members.map(i => [P.person(i).name,j.memberRoles?.[i]].filter(Boolean).join(' · ')).join(', ') || 'Unassigned')}
           ${admin()?fact('Proposed dates',j.proposedStart||j.proposedEnd?date(j.proposedStart)+' – '+date(j.proposedEnd):'Not set'):fact('Your steps left',personal(j).length)}
           ${fact('Scheduled start',date(start(j)?.date))}</div>
         </details>
@@ -374,7 +376,7 @@
     const controls=!j.archived&&!allDone(j)&&tasks(j).some(t=>t.status==='done');
     return `<section class="wk-stack steps-panel"><div class="wk-split step-bar">
       ${controls?check('Hide completed','hideDone',hide,'id="workHideDone" aria-label="Hide completed steps"'):''}
-      <div class="wk-line">${office ? btn('Milestones','milestones')+btn('+ Add step','step','','accent sm') : ''}</div></div>
+      <div class="wk-line">${office ? btn('Milestones','milestones')+addButton('step','step') : ''}</div></div>
       ${worker() ? `<div class="wk-section"><div class="wk-panel-head"><h2>Your steps</h2></div>${own.map(t => taskRow(j,t)).join('') ||
         empty(personal(j).length ? 'No matching steps.' : 'No remaining steps assigned to you.')}</div>` : ''}
       ${worker() ? '<details class="wk-section wk-detail"><summary style="padding:16px">All work</summary>' : '<div class="wk-section steps-list">'}

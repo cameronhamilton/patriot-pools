@@ -13,7 +13,7 @@
     return `<section class="wk-section">
       <div class="wk-panel-head wk-split"><h2>Site notes</h2><div class="wk-line">
         ${edit ? btn('Send to crew','sendSheet',j.id) : ''}
-        ${j.archived ? '' : btn(admin()?'+ Add note':'+ Crew note','note','','accent sm')}</div></div>
+        ${j.archived ? '' : W.addButton(admin()?'note':'crew note','note')}</div></div>
       ${admin() && j.notes ? `<div class="wk-row">${badge('Office only')}<div class="wk-note">${e(j.notes)}</div></div>` : ''}
       ${notes.map(n => `<div class="wk-row wk-stack wk-compact">
         <div class="wk-split"><div class="wk-line">${badge(n.kind==='req'?'Customer request':'Crew instruction','sky')}

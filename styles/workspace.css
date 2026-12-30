@@ -105,9 +105,8 @@
 @media(max-width:360px){#page,.shell{padding-inline:10px}.shell nav a{font-size:8.5px}}
 
 
-.job-facts>summary,.people-panel>summary{font-weight:600;cursor:pointer;color:var(--action);font-size:14px;width:fit-content}
-.people-panel>summary{font-size:18px;color:var(--ink)}
-.job-facts[open]>:last-child,.people-panel[open]>.row{margin-top:12px}
+.job-facts>summary{font-weight:600;cursor:pointer;color:var(--action);font-size:14px;width:fit-content}
+.job-facts[open]>:last-child{margin-top:12px}
 .order-switch{display:flex;gap:4px;background:var(--track);padding:4px;border-radius:12px}
 .order-switch a{padding:7px 13px;color:var(--muted);font-weight:600;text-decoration:none;font-size:14px}
 .order-switch .selected{color:var(--ink);background:var(--panel);box-shadow:var(--shadow);border-radius:9px}

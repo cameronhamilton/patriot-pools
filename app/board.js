@@ -156,29 +156,74 @@
     </article>`;
   }
   function reminders(s){
-    const rows=[],today=P.ymd(),soon=new Date();
-    soon.setDate(soon.getDate()+14);
-    const add=(j,title,subtitle,action,type='tasks')=>rows.push({j,title,subtitle,action,type});
+    const W=P.work,rows=[],today=P.ymd(),tomorrow=P.dayOffset(1,today),soon=P.dayOffset(14,today);
+    const due=date=>date && date<=tomorrow;
+    const deadline=date=>date<today?'Overdue':date===today?'Due today':'Due tomorrow';
+    const link=(label,path)=>W.link(label,path,'btn ghost sm');
+    // Keep the complete office queue for View all. Only a concrete problem or
+    // a near-term deadline gets a short urgency label on the dashboard.
+    const add=(j,title,subtitle,action,type='tasks',urgent='',date='')=>
+      rows.push({j,title,subtitle,action,type,urgent,date});
     for(const j of s.jobs){
-      const path='cust/'+j.id+'/';
-      if(j.partial)add(j,'Partial handover',(P.crewMember(j.partial.ownerId)?.name||'Unassigned')+' · '+P.date(j.partial.date),P.work.link('Follow up','jobs/'+j.id+'/history'),'visits');
-      for(const m of s.materials.filter(m=>m.jobId===j.id&&m.qtyPending&&P.committed(m)))add(j,m.name,'Confirm amount · '+P.date(m.qtyDue),P.work.btn('Review','material',m.id));
-      if(P.waiting(j).length)add(j,'Reply to '+(j.client||j.address),'Customer message',`<a class="btn sm ghost" data-go="${path}msgs" href="#/${path}msgs">Reply</a>`,'replies');
-      for(const q of s.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&(!q.ackAt||q.reviewSchedule)))
-        add(j,q.title,q.reviewSchedule?'Approved · Review dates':'Quote '+q.status,`<a class="btn sm ghost" href="#/${path}quo/${q.id}">Review</a>`,'quotes');
-      for(const u of s.updates.filter(u=>u.jobId===j.id&&!u.sentAt))
-        add(j,'Update from '+(u.by||'the office'),P.date(u.at),`<a class="btn sm ghost" href="#/${path}upd/${u.id}">Review</a>`,'updates');
       if(j.archived)continue;
-      for(const a of s.appts.filter(a=>a.jobId===j.id&&(a.changeRequest||a.needsReview||a.shareRequested)))
-        add(j,a.title,a.changeRequest?'Reschedule request':a.shareRequested?'Sharing requested':'Check appointment',btn(a.id,'visit','Review visit','Review','btn ghost sm'),'visits');
-      for(const t of j.tasks.filter(t=>P.committed(t)&&t.status==='blocked'))
-        add(j,t.title,'Blocked · '+(t.reason||'Check with the crew'),`<a class="btn ghost sm" href="#/jobs/${j.id}/steps">Open job</a>`);
-      for(const m of s.materials.filter(m=>m.jobId===j.id&&P.committed(m)&&(m.needsReview || m.needBy && (m.status==='order'&&m.needBy<=P.ymd(soon)||m.status==='ordered'&&m.needBy<=today))))
-        add(j,m.name,(m.needsReview?'Review date':m.status==='order'?'To order':'Check delivery')+(m.needBy?' · Needed '+P.date(m.needBy):''),btn(m.id,'material','Review '+m.name,'Review','btn ghost sm'));
-      const pr=P.progress(j);
-      if(!j.partial&&(!pr.total||!pr.next||pr.next.status==='todo'))add(j,!pr.total?'No steps yet':!pr.next?'Review handover':'Choose the next step',j.client,`<a class="btn ghost sm" href="#/jobs/${j.id}/steps">Open job</a>`);
+      const path='cust/'+j.id+'/',job='jobs/'+j.id+'/';
+      if(j.partial){
+        const {ownerId,date}=j.partial;
+        add(j,'Partial handover',(P.crewMember(ownerId,s)?.name||'Unassigned')+' · '+P.date(date),
+          link('Follow up',job+'history'),'visits',due(date)&&deadline(date),date);
+      }
+      const waiting=P.waiting(j,s);
+      if(waiting.length){
+        const date=P.ymd(new Date(Math.min(...waiting.map(m=>m.at))));
+        add(j,'Reply to '+(j.client||j.address),'Waiting since '+P.date(date),link('Reply',path+'msgs'),
+          'replies',date<today&&'Reply overdue',date);
+      }
+      for(const o of s.outbox.filter(o=>o.jobId===j.id&&!j.pauseEmail&&['failed','missing','held'].includes(o.status))){
+        const issue={failed:'Retry needed',missing:'Missing email',held:'Check milestone'}[o.status];
+        const phase=j.milestones.find(m=>m.id===o.milestoneId)?.name;
+        add(j,(phase||'Milestone')+' email',issue,link('Review',path+'msgs'),'tasks',issue);
+      }
+      for(const q of s.quotes.filter(q=>q.jobId===j.id&&!q.supersededBy&&q.answeredAt&&(!q.ackAt||q.reviewSchedule)))
+        add(j,q.title,q.reviewSchedule?'Approved · Review dates':'Quote '+q.status,link('Review',path+'quo/'+q.id),
+          'quotes',q.reviewSchedule?'Review dates':q.status==='declined'?'Declined':'');
+      for(const u of s.updates.filter(u=>u.jobId===j.id&&!u.sentAt))
+        add(j,'Update from '+(u.by||'the office'),P.date(u.at),link('Review',path+'upd/'+u.id),'updates');
+      const steps=W.tasks(j,s);
+      for(const t of steps.filter(t=>t.status==='blocked'))
+        add(j,t.title,'Blocked · '+(t.reason||'Check with the crew'),link('Open job',job+'steps'),'tasks','Blocked');
+      const visits=W.visits(j,s).filter(a=>!a.outcome);
+      for(const a of visits){
+        const imminent=a.date>=today&&a.date<=tomorrow;
+        const request=a.changeRequest?'Reschedule request':a.shareRequested?'Sharing requested':a.needsReview?'Review date':'';
+        const unassigned=imminent&&!P.crewMember(P.crewFor(a,s),s);
+        const conflict=imminent&&!unassigned&&P.conflicts(a,s).length;
+        const issue=unassigned?'No crew':conflict?'Crew overlap':request;
+        if(!issue)continue;
+        const label=unassigned?'Assign':'Review';
+        add(j,a.title,issue+' · '+W.when(a),W.btn(label,'visit',a.id),request?'visits':'tasks',
+          imminent||a.changeRequest?issue:'',a.date);
+      }
+      for(const m of W.materials(j,s)){
+        const pending=m.status!=='delivered';
+        const missed=pending&&m.deliveryDate&&m.deliveryDate<today;
+        const late=pending&&m.deliveryDate&&m.needBy&&m.deliveryDate>m.needBy;
+        const order=m.status==='order';
+        const needed=pending&&m.needBy&&m.needBy<=(order?soon:today);
+        const qty=m.qtyPending&&due(m.qtyDue);
+        if(!m.qtyPending&&!m.needsReview&&!needed&&!missed&&!late)continue;
+        const issue=qty?'Confirm quantity':missed?'Delivery overdue':late?'Delivery late':
+          pending&&due(m.needBy)?deadline(m.needBy):'';
+        const parts=[m.qtyPending&&'Confirm quantity · '+P.date(m.qtyDue),m.needsReview&&'Review date',
+          missed&&'Expected '+P.date(m.deliveryDate),late&&'Delivery after deadline',
+          pending&&m.needBy&&(order?'Order by ':'Needed by ')+P.date(m.needBy)];
+        add(j,m.name,parts.filter(Boolean).join(' · '),W.btn('Review','material',m.id),'tasks',
+          issue,qty?m.qtyDue:missed?m.deliveryDate:m.needBy);
+      }
+      const pr=P.progress(j,false,s);
+      if(!j.partial&&(!pr.total||!pr.next||pr.next.status==='todo'))
+        add(j,!pr.total?'No steps yet':!pr.next?'Review handover':'Choose the next step',j.client,link('Open job',job+'steps'));
     }
-    return rows;
+    return rows.sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||(a.urgent?a.date.localeCompare(b.date):0));
   }
   function summary(title,iconName,count,type){
     return `<button class="metric ${activeFilter===type?'chosen':''}" data-board="filter" data-id="${type}"><span>${icon(iconName)}${title}</span><b>${count}</b></button>`;
@@ -186,7 +231,7 @@
   function attentionList(alerts){
     const visible=alerts.filter(a=>!activeFilter||activeFilter===a.type||activeFilter==='tasks'&&a.type==='visits');
     return `<section class="panel" id="attention"><div class="spread"><h2>Needs attention</h2>${activeFilter?btn('','filter','Show all alerts','Show all','office-back'):'<span class="pill">'+alerts.length+'</span>'}</div>
-    <div class="office-list">${visible.map(a=>`<div><div class="grow"><b>${e(a.title)}</b><div class="sub">${e(a.subtitle)} · ${go(a.j)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up.</p>'}</div></section>`;
+    <div class="office-list">${visible.map(a=>`<div data-w-job="${e(a.j.id)}"><div class="grow"><b>${e(a.title)}</b><div class="sub">${e(a.subtitle)} · ${go(a.j)}</div></div>${a.action}</div>`).join('')||'<p class="empty">All caught up.</p>'}</div></section>`;
   }
   function boardStats(open,{week,due,risk}){
     const stats=[
@@ -224,16 +269,17 @@
     </section>`;
   }
   function inboxWidget(alerts,replies){
-    const rows=alerts.filter(item=>(item.type==='replies')===replies);
-    return `<section class="board-inbox" data-widget="${replies?'replies':'attention'}">
+    const rows=alerts.filter(item=>replies?item.type==='replies':item.urgent);
+    const title=replies?'Customer replies':'Needs attention';
+    return `<section class="board-inbox" data-widget="${replies?'replies':'attention'}" aria-label="${title}">
       <div class="spread">
-        <h2>${replies?'Customer replies':'Needs attention'} <span>${rows.length}</span></h2>
-        <a href="#/${replies?'log/wait':'dash/attention'}">View all ${icon('arrow')}</a>
+        <h2>${title} <span>${rows.length}</span></h2>
+        <a href="#/${replies?'log/wait':'dash/attention'}" ${replies?'':'data-board="all-alerts"'}>View all ${icon('arrow')}</a>
       </div>
-      <div class="inbox-rows">${rows.slice(0,4).map(({j,title,action})=>{
-        const text=replies?P.waiting(j).at(-1)?.body:j.address;
-        return `<div><div><b>${e(replies?j.client||j.address:title)}</b><small>${e(text||j.address)}</small></div>${action}</div>`;
-      }).join('')||'<p class="empty">All caught up.</p>'}</div>
+      <div class="inbox-rows">${rows.map(({j,title,action,urgent})=>{
+        const detail=replies?e(P.waiting(j).at(-1)?.body||j.address):`<span class="widget-late">${e(urgent)}</span> · ${e(j.address)}`;
+        return `<div data-w-job="${e(j.id)}"><div><b>${e(replies?j.client||j.address:title)}</b><small>${detail}</small></div>${action}</div>`;
+      }).join('')||`<p class="empty">${replies?'All caught up.':'No urgent items.'}</p>`}</div>
     </section>`;
   }
   const openLobby=(label='Open lobby display')=>`<a class="btn" href="lobby.html" target="_blank" rel="noopener">${label} <span aria-hidden="true">↗</span></a>`;
@@ -262,7 +308,7 @@
       ${attentionList(alerts)}</div>`;
     if(mode&&mode!=='board')return P.operations(alerts);
     const dispatch=P.dispatchSummary(alerts);
-    // Compare only rows visible before the refresh. Initial loads never pulse.
+    // Detect transitions separately from the steady in-progress indicator.
     const previous=new Map(Array.from(document.querySelectorAll('.active-job .step-signal'),
       el=>[el.dataset.id,el.dataset.status]));
     return `<div class="board-page board-home">
@@ -377,6 +423,7 @@
         dlg.addEventListener('close',()=>fit.disconnect(),{once:true});
         break;
       }
+      case 'all-alerts':activeFilter='';return;
       case 'filter':
         activeFilter=activeFilter===id?'':id;
         P.render();

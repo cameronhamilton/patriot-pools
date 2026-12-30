@@ -46,21 +46,33 @@ test('Drag, assign, prioritize and undo while the lobby shows assigned crew and 
   const row=p.locator('.available-job:visible');
   await p.locator('#job-search').fill('maple');
   assert.equal(await p.locator('.available-job:visible').count(),1);
+  // The TV button is in the last grid row. Bring both ends of the drag
+  // into view before pressing the mouse so Chrome starts a native drag.
+  await p.locator('.board-empty').scrollIntoViewIfNeeded();
   await row.dragTo(p.locator('.board-empty'));
   await tv.getByText(maple,{exact:true}).waitFor({timeout:2000});
   await tv.getByText('Unassigned',{exact:true}).waitFor();
   assert.match(await p.locator('.active-job').innerText(),/10 of 16/);
   assert.match(await tv.locator('article').innerText(),/54%/);
   await click('[data-board=assign]');
-  for(const person of [lead,owner])await p.getByLabel(person.name,{exact:true}).check();
-  await p.selectOption('select[name=lead]',lead.id);
+  const member=p.locator('dialog input[name=memberName]');
+  assert.equal(await p.locator('dialog select[name=lead],dialog select[name=owner]').count(),0);
+  await member.fill(lead.name);
+  await click('#addCrew');
+  await member.fill(owner.name);
+  await p.locator('dialog select[name=role]').selectOption({label:'Plumber'});
+  await click('[form=off-form]');
+  assert.equal(await p.evaluate(()=>Pools.progress(Pools.state.jobs[0]).next.ownerId),'');
+  await click('[data-board=owner]');
   await p.selectOption('select[name=owner]',owner.id);
   await click('[form=off-form]');
   const roster=tv.locator('.roster span');
   await tv.getByText(lead.name,{exact:true}).waitFor({timeout:2000});
   assert.deepEqual(await roster.allTextContents(),[lead.name,owner.name]);
   await click('[data-board=assign]');
-  await p.selectOption('select[name=lead]',owner.id);
+  await p.getByRole('button',{name:'Remove '+lead.name,exact:true}).click();
+  await member.fill(lead.name);
+  await click('#addCrew');
   await click('[form=off-form]');
   await roster.first().filter({hasText:owner.name}).waitFor({timeout:2000});
   assert.deepEqual(await roster.allTextContents(),[owner.name,lead.name]);
@@ -105,7 +117,7 @@ test('Drag, assign, prioritize and undo while the lobby shows assigned crew and 
   assert.equal(await logo.getAttribute('src'),'assets/patriot-pools-logo.webp');
   await logo.evaluate(el=>el.decode());
   const publicData=await tv.locator('body').innerText()+JSON.stringify(snapshot);
-  assert.doesNotMatch(publicData,/Bramblewood|Delia|Maple|Brightline|tile|rowan|@/i);
+  assert.doesNotMatch(publicData,/Bramblewood|Delia|Maple|Brightline|tile|rowan|Plumber|@/i);
   for(const person of [lead,owner]){
     assert.ok(publicData.includes(person.name));
     assert.ok(!publicData.includes(person.alias));
@@ -186,9 +198,8 @@ test('The lobby follows crew edits, cycles long rosters, and ignores aliases and
   assert.equal(await roster.evaluate(el=>el.scrollTop),0);
   await tv.clock.fastForward(6100);
   assert.ok(await roster.evaluate(el=>el.scrollTop>0));
-  await p.locator('nav [data-go=settings]').click();
-  await p.locator('.people-panel summary').click();
-  await p.locator('.people-panel .office-list [data-office=person]').first().click();
+  await p.locator('nav [data-go=crew]').click();
+  await p.getByRole('button',{name:'Edit '+names[0],exact:true}).click();
   await p.fill('#off-form [name=name]','Taylor Reed');
   await p.click('[form=off-form]');
   await roster.getByText('Taylor Reed',{exact:true}).waitFor();
@@ -361,7 +372,8 @@ test('Older tabs recognize the version marker and reload after the user chooses 
 test('Mobile contact creation and explicit merge keep jobs distinct and preserve their records',async t=>{
   const {p,click}=await workspace(t);
   await p.setViewportSize({width:390,height:844});
-  await click('nav [data-go=cust]');
+  await click('[data-more]');
+  await click('dialog [data-go=cust]');
   await click('[data-office=contact]');
   await p.fill('#off-form [name=client]','Sample contact');
   await click('[form=off-form]');

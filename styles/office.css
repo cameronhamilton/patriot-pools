@@ -116,39 +116,65 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 }
 @media(max-width:900px){
   .office-rail{display:contents}
-  .office-rail .view-as{order:1;flex-shrink:0}
+  [data-persona=admin] .office-rail .view-as{order:1;flex-shrink:0;margin-right:0;min-height:44px}
   .office-rail .view-as .user-dot{display:grid}
-  .office-rail nav .dispatch-link,.office-path,.bar-tool[data-sidebar],.office-search :is(span,kbd){display:none}
+  .office-path,.bar-tool[data-sidebar],.office-search :is(span,kbd){display:none}
   .office-bar{gap:4px;justify-content:flex-end}
-  .office-search{background:none;border:0;color:var(--ink);padding:0;justify-content:center;width:36px}
+  .office-search{background:none;border:0;color:var(--ink);padding:0;justify-content:center}
+  .office-bar :is(.bar-tool,.office-search){width:44px;height:44px}
   #chrome .office-rail nav{background:var(--rail-bg)}
-  #chrome .office-rail nav a[aria-current]{color:var(--action)}
-  #chrome .office-rail nav a[aria-current]:after{background:var(--pool)}
+  #chrome .office-rail nav :is(a,button){
+    display:flex;position:relative;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:8px 0;min-height:56px;font-size:clamp(10px,2.8vw,12px);font-weight:570;color:var(--muted)
+  }
+  #chrome .office-rail nav .sym{width:21px;height:21px}
+  #chrome .office-rail nav [data-more] .sym{stroke-width:3.5}
+  #chrome .office-rail nav b{min-width:17px;line-height:17px;text-align:center;font-size:10px;box-shadow:0 0 0 2px var(--rail-bg)}
+  #chrome .office-rail nav [aria-current]{color:var(--action);font-weight:680}
+  #chrome .office-rail nav [aria-current]:after{
+    content:"";position:absolute;inset:-1px auto auto;align-self:center;width:65%;max-width:68px;height:3px;
+    border-radius:0 0 4px 4px;background:var(--pool)
+  }
   .office-rail .wordmark{min-width:0;max-width:40%}
   .office-rail .brand-logo{width:41px}
   .office-rail .custom-name{max-width:100%}
+  dialog.office-more-sheet{
+    margin:auto auto 0;width:min(100%,560px);max-width:100%;max-height:94dvh;
+    border:0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)
+  }
+  .office-more-sheet .dlg-top{padding:9px 12px 9px 22px}
+  .office-more-sheet .dlg-top button{width:44px;height:44px}
+  .office-more-sheet .dlg-main{padding:8px 10px 14px}
+  .office-more-sheet nav{display:grid;gap:2px}
+  .office-more-sheet nav a{display:flex;align-items:center;min-height:52px;padding:10px 12px;gap:14px;color:var(--ink);border-radius:10px;font-weight:560}
+  .office-more-sheet nav a:hover{background:var(--hover);text-decoration:none}
+  .office-more-sheet nav a[aria-current]{background:var(--wash);color:var(--action)}
+  .office-more-sheet a .sym:first-child{width:21px;height:21px;color:var(--action)}
+  .office-more-sheet a .sym:last-child{margin-left:auto;color:var(--muted);width:16px}
+}
+@media(max-width:900px) and (max-height:420px){
+  .office-more-sheet .dlg-top{padding-block:4px}
+  .office-more-sheet .dlg-main{padding-block:4px}
+  .office-more-sheet nav a{min-height:44px}
 }
 @media(max-width:550px){
   [data-persona=admin] #chrome{min-height:62px;gap:4px;padding-inline:12px}
   .office-rail .wordmark{font-size:15px;gap:7px}
-  .office-rail .view-as{padding:4px;margin-right:37px}
+  .office-rail .view-as{padding:4px;min-width:44px;justify-content:center}
   .office-rail .view-as .sym,.office-rail .view-as span:nth-child(2){
     position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
   }
   .office-bar{gap:0}
-  .office-bar :is(.bar-tool,.office-search){width:35px}
-  .office-rail nav a[data-go=settings]{min-width:38px}
 }
 @media(max-width:370px){
   .office-rail .brand-name{display:none}
   .office-rail .wordmark{max-width:25%}
-  .office-rail .view-as{margin-right:34px}
 }
 
 /* Customer directory and the header shared by the four customer tabs. */
 .contact-filter{position:relative;max-width:480px}
 .contact-filter .sym{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-#contactSearch{padding-left:38px;font-size:14px}
+#contactSearch,#crewSearch{padding-left:38px;font-size:14px}
 #contactRows{padding:0}
 #contactRows>a{
   display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.2fr) minmax(106px,.8fr) 166px auto;
@@ -214,7 +240,6 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 }
 @media(min-width:650px) and (max-width:900px) and (max-height:520px){
   [data-page=cust]:has(.contact-chat) #chrome{min-height:48px}
-  [data-page=cust]:has(.contact-chat) .shell nav a[data-go=settings]{top:2px}
   [data-page=cust] #page:has(.contact-chat){padding-top:4px}
   .contact-chat .contact-head{grid-template-columns:auto minmax(0,1fr) auto auto;border-bottom:1px solid var(--line)}
   .contact-chat .contact-head .office-tabs{grid-area:1/4;border:0;gap:0}
@@ -227,7 +252,7 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 
 /* Settings and assignment controls. */
 .settings-page .panel{padding:16px;gap:12px}
-.settings-page :is(h2,.people-panel summary){font-size:17px}
+.settings-page h2{font-size:17px}
 .settings-page .field{font-size:13px}
 .settings-page .field :is(input,select,textarea){font-size:14px}
 .settings-page .row:has(#dt-export){align-items:flex-end}
@@ -236,9 +261,6 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 .settings-page summary{font-size:14px;font-weight:580;cursor:pointer}
 .settings-page details[open]>:is(p,label){margin-top:9px}
 .settings-page details>p{font-size:13px;color:var(--muted);margin-bottom:8px}
-.settings-page .people-panel summary{width:100%}
-.people-panel .office-list>div{padding-block:9px;font-size:14px}
-.people-panel b{overflow-wrap:anywhere}
 .company-name{display:grid;grid-template-columns:1fr auto;gap:15px}
 .company-name input[type=color]{width:100%;height:42px;background:var(--field);border:1px solid var(--line-strong);border-radius:8px;padding:4px 6px;cursor:pointer}
 .company-name input::-webkit-color-swatch{border:none;border-radius:4px}
@@ -246,17 +268,66 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 #prefs .job-pref input{margin:2px 0 0}
 #prefs .job-pref:first-of-type{border-top:1px solid var(--line);padding-top:14px}
 #prefs .btn{justify-self:start}
-.crew-roster{display:grid;gap:7px;font-size:14px;grid-template-columns:minmax(0,1fr)}
-#off-form .crew-choices{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));max-height:215px;overflow:auto}
-#off-form .crew-choices label{min-height:39px;font-size:13px;padding:7px 10px;gap:4px;cursor:pointer;border:1px solid transparent}
-#off-form .crew-choices label:has(:checked){border-color:var(--line-strong);font-weight:550}
-#off-form .crew-choices label:hover{border-color:var(--pool)}
-.crew-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
-.crew-entry .btn{height:42px;font-size:14px}
+/* Office roster */
+#crewRows{padding:0}
+.roster-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.25fr) 120px auto;gap:12px;align-items:center;padding:12px 16px;font-size:14px}
+.roster-row+.roster-row{border-top:1px solid var(--line)}
+.roster-row .office-avatar{width:34px;height:34px;font-size:12px}
+.roster-name,.roster-contact{display:grid;gap:2px}
+.roster-name strong{font-weight:620}
+.roster-contact a{color:var(--muted);font-size:13px;font-weight:450;justify-self:start}
+.roster-contact a:hover{color:var(--action)}
+.roster-jobs{font-size:13px}
+button.roster-jobs{display:flex;align-items:center;gap:5px;color:var(--action);font-weight:580;min-height:38px}
+button.roster-jobs:hover{text-decoration:underline}
+.roster-jobs .sym{width:14px}
+.roster-row .icon-btn{width:38px;height:38px;color:var(--muted)}
+.roster-row .icon-btn:hover{color:var(--action)}
+@media(max-width:680px){
+  .roster-row{grid-template-columns:auto minmax(0,1fr) auto 42px;gap:0 8px;padding:10px 12px}
+  .roster-row .office-avatar{grid-area:1/1;align-self:start}
+  .roster-name{grid-column:2/4}
+  .roster-row .icon-btn{grid-area:1/4;min-width:42px}
+  .roster-contact{display:contents}
+  .roster-contact a[href^="tel:"]{grid-area:2/2;min-height:30px;align-content:center}
+  .roster-contact a[href^="mailto:"]{grid-area:3/2/4/-1;min-height:24px;align-content:center}
+  .roster-jobs{grid-area:2/3/3/-1;justify-self:end}
+  button.roster-jobs{min-height:32px}
+  .crew-directory .spread .btn{padding-inline:10px}
+}
+@media(max-width:390px){
+  .crew-directory h1{font-size:21px}
+  .crew-directory .spread{gap:6px}
+  .crew-directory .spread .btn{font-size:13px;padding-inline:8px}
+}
+.crew-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 84px;align-items:end;gap:10px}
+.crew-entry :is(.btn,select,input){height:44px}
+.crew-entry .sub{font-weight:400}
+.crew-combo{position:relative}
+.crew-combo #crew-name{padding-right:38px}
+.crew-combo button{position:absolute;right:0;top:0;width:38px;height:100%;color:var(--muted)}
+.crew-roster{font-size:14px;border-top:1px solid var(--line)}
+.crew-assignment{display:flex;gap:6px;padding-top:6px;align-items:center}
+.crew-assignment+.crew-assignment{margin-top:6px;border-top:1px solid var(--line)}
+.crew-assignment button{display:flex;align-items:center;justify-content:center;min-height:42px;min-width:42px;border-radius:8px;color:var(--muted)}
+.crew-assignment [data-edit-member]{flex:1;gap:10px;text-align:left;padding:5px}
+.crew-assignment .grow{font-weight:550;color:var(--ink)}
+.crew-assignment .pill{max-width:42%;background:var(--wash);color:var(--action-dark)}
+.crew-assignment [data-edit-member]:hover{background:var(--hover);color:var(--action)}
+.crew-assignment [data-remove-member]:hover{background:var(--danger-bg);color:var(--danger-fg)}
+.crew-initials{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--chip);color:var(--chip-ink);font-size:12px;font-weight:650}
+.crew-assignment [data-edit-member] svg{width:15px}
 .member-picker{display:grid;gap:10px;align-content:start;grid-template-columns:minmax(0,1fr)}
-@media(min-width:661px){
-  #off-form:has(.crew-roster){grid-template-columns:repeat(2,minmax(0,1fr))}
-  #off-form:has(.crew-roster)>:not(.field),#off-form:has(.crew-roster)>.field:only-of-type{grid-column:1/-1}
+@media(max-width:575px){
+  .crew-entry{grid-template-columns:minmax(0,1fr) 84px}
+  .crew-entry>.field:first-child{grid-column:1/-1}
+  .crew-assignment [data-edit-member]{gap:7px;padding-inline:0}
+}
+@media(max-width:420px){
+  .crew-assignment [data-edit-member]:has(.pill){display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:2px}
+  .crew-assignment :is(.crew-initials,svg){grid-row:1/3}
+  .crew-assignment svg{grid-column:-2}
+  .crew-assignment .pill{max-width:100%;justify-self:start;padding:0;background:none;color:var(--muted);font-weight:500}
 }
 @media(max-width:990px){
   .settings-page .office-columns{grid-template-columns:minmax(0,1fr)}
@@ -271,8 +342,11 @@ html [data-persona=admin] .app-header{background:var(--bg);box-shadow:none}
 }
 @media(max-width:370px){
   .settings-page .row:has(#dt-export){display:grid;grid-template-columns:1fr}
-  #off-form .crew-choices label{padding-inline:6px;gap:2px}
-  #off-form .crew-choices input{margin-right:3px}
+  .crew-entry{grid-template-columns:minmax(0,1fr) 66px;gap:8px}
+  .crew-entry .btn{padding-inline:6px}
+  .crew-entry select{padding-inline:8px 2px}
+  .crew-assignment [data-edit-member]:has(.pill){grid-template-columns:minmax(0,1fr) auto}
+  .crew-initials{display:none}
 }
 
 /* Crew Today. Keep directions and the visit action close to the address. */

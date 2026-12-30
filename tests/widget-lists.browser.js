@@ -27,6 +27,7 @@ async function dashboard(t,width=1366){
 }
 async function enable(p){
   await p.locator('[data-board=customize]').click();
+  await p.locator('[data-widget-action=options]').click();
   for(const id of lists)await p.locator('[data-widget-row="'+id+'"] input').check();
   await p.locator('[data-widget-action=save]').click();
 }
@@ -53,7 +54,11 @@ test('Saved seven-widget layouts keep their order and opt into three new widgets
 
 test('Office widgets open the exact order, unowned step and pending scope change',async t=>{
   const p=await dashboard(t);
-  assert.deepEqual(await visible(p),['stats','active','schedule','available','lobby']);
+  assert.deepEqual(await visible(p),['stats','active','schedule','attention','available','lobby']);
+  await p.evaluate(()=>Pools.commit('Unassign excavation',s=>{
+    const task=s.jobs.flatMap(j=>j.tasks).find(step=>step.title==='Stake out the pool and excavate');
+    Object.assign(task,{ownerId:'',who:''});
+  },{quiet:true}));
   await enable(p);
   const materials=panel(p,'materials'),crew=panel(p,'gaps'),approvals=panel(p,'approvals');
   const tile=materials.locator('[data-w-job]').filter({hasText:'Glass waterline tile'});
@@ -108,7 +113,8 @@ test('A missing lead, unstaffed visit and pending base quote are actionable inde
   await enable(p);
   const saved=await p.evaluate(()=>Pools.commit('New visit',s=>{
     const job=s.jobs.find(j=>j.address==='3509 White Oak Bend');
-    const task=job.tasks.find(step=>!step.ownerId);
+    const task=job.tasks.find(step=>step.title==='Stake out the pool and excavate');
+    Object.assign(task,{ownerId:'',who:''});
     job.leadId='';
     const visit={id:Pools.uid(),title:'Check access',date:Pools.dayOffset(1),time:'08:30',jobId:job.id,crewId:'',internal:true};
     s.appts.push(visit,{...visit,id:Pools.uid(),title:'Linked visit',taskId:task.id,time:'09:00'});

@@ -42,6 +42,22 @@ test('timeline, SMS and email use the same public steps, appointments and totals
   P.actor=complete.id;
   assert.match(P.portalPage(complete),/Handover pending/);
 });
+test('A partial plan keeps the standard phase outline and shows only shared, approved steps',()=>{
+  const {j,q}=sample();
+  j.tasks=j.tasks.filter(t=>['Shotcrete shell','Concrete pad','Drop off tile','Tile and coping install'].includes(t.title));
+  j.tasks.push({...j.tasks[0],id:'private',title:'Private plan',milestoneId:'planning',internal:true},
+    {...j.tasks[0],id:'proposal',title:'Pending addition',milestoneId:'startup',quoteId:q.id});
+  j.milestones.push({id:'internal-phase',name:'Internal phase name'});
+  const html=P.portalPage(j);
+  assert.match(html,/2 of 4 steps complete/);
+  assert.equal(html.match(/data-phase=/g).length,5);
+  assert.equal(html.match(/No steps shared/g).length,3);
+  assert.equal(html.match(/class="journey-step /g).length,4);
+  assert.doesNotMatch(html,/Private plan|Pending addition|Internal phase name/);
+  for(const t of P.visibleTasks(j))assert.ok(html.includes('id="step-'+t.id+'"'));
+  for(const t of j.tasks)t.status='done';
+  assert.doesNotMatch(P.portalPage(j),/aria-current="step"/);
+});
 test('published versions keep the internal submission private and broadcasts leave pending questions alone',()=>{
   const {s,j}=sample(),t=j.tasks.find(t=>t.title==='Drop off tile'),u={id:'new',jobId:j.id,taskId:t.id,at:123,text:'Leave this gate code private',photos:['one','private']};
   s.updates.push(u);
@@ -101,6 +117,22 @@ test('customer step links skip private work and suppress internal reasons in eve
   for(const content of [html,P.portalPage(j),email.body,C.template(s,j,'progress','sms').body,C.template(s,j,'remind','sms').body]){
     assert.doesNotMatch(content,/Internal planning|private dispatch notes|Private scheduling detail|Gate code/);
   }
+});
+test('Email previews use the saved brand, escape content and ignore stored email markup',()=>{
+  const {s,j}=sample();
+  Object.assign(s.settings,{company:'Lake & Garden',senderName:'Avery',accent:'#124578'});
+  const message=C.notification(s,j,'email','Hi <Delia>','Pool <schedule>');
+  s.settings.company='Different company';
+  s.settings.accent='#abcdef';
+  const html=C.deliveryPreview(message);
+  assert.match(html,/Lake &amp; Garden/);
+  assert.match(html,/#124578/);
+  assert.match(html,/Hi &lt;Delia&gt;/);
+  assert.match(html,/Pool &lt;schedule&gt;/);
+  assert.doesNotMatch(html,/Different company|#abcdef/);
+  const legacy=C.deliveryPreview({html:'<b>Old markup</b>',text:'Your original note',subject:'Welcome',to:j.email});
+  assert.match(legacy,/Your original note/);
+  assert.doesNotMatch(legacy,/Old markup/);
 });
 test('accepting the linked lights releases one order and increases the total exactly once',()=>{
   const {s,j,q}=sample();

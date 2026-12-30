@@ -23,20 +23,22 @@
     const visit=appts.find(a=>a.taskId===t.id);
     return visit ? [C.date(visit.date),C.time(visit.time)].filter(Boolean).join(' · '):'Date to be confirmed';
   };
-  const control=(direction,kind)=>`<button class="journey-arrow" data-shift="${direction}" aria-label="${direction<0?'Previous':'Next'} ${kind}">${P.icon('arrow')}</button>`;
-  function track(items,label,kind,style,before,after){
-    return `<div class="journey-track ${style}" role="group" aria-label="${label}" data-before="${e(before||'')}" data-after="${e(after||'')}">
-      ${control(-1,kind)}<div class="journey-scroll">${items.join('')}</div>${control(1,kind)}
-    </div>`;
-  }
+  const controls=kind=>`<div class="journey-nav" data-navigate="${kind}">
+    <button class="journey-arrow" data-shift="-1" aria-label="Previous ${kind}">${P.icon('arrow')}</button>
+    <button class="journey-arrow" data-shift="1" aria-label="Next ${kind}">${P.icon('arrow')}</button>
+  </div>`;
   function timeline(j,phase,id) {
     const steps=P.visibleTasks(j),{done,total,pct,next}=P.progress(j,true);
     const appts=visits(j), posts=C.published(P.state,j), visit=appts[0];
-    const groups=j.milestones.map(m=>({...m,steps:steps.filter(t=>t.milestoneId===m.id)})).filter(m=>m.steps.length);
-    const active=groups.find(m=>m.id===next?.milestoneId)||groups.at(-1);
+    // Keep the standard build sequence visible even on older, partial plans.
+    // Only show custom milestone names when they have shared steps.
+    const groups=j.milestones.map(m=>({...m,steps:steps.filter(t=>t.milestoneId===m.id)}))
+      .filter(m=>m.steps.length || (m.id!=='other' && P.MILESTONES.some(p=>p.id===m.id && p.name===m.name)));
+    const populated=groups.filter(m=>m.steps.length);
+    const active=populated.find(m=>m.id===next?.milestoneId)||populated.at(-1);
     const target=steps.find(t=>t.id===id);
     if(id&&!target)return `<div class="cm cm-page">${go('home','‹ Back to timeline')}<h1>Step unavailable</h1></div>`;
-    const group=groups.find(m=>m.id===(target?.milestoneId||phase))||active;
+    const group=populated.find(m=>m.id===(target?.milestoneId||phase))||active;
     const selected=target||(group===active&&next)||group?.steps.find(t=>t.status!=='done')||group?.steps.at(-1);
     const requests=C.visibleQuotes(P.state,j).filter(q=>q.status==='sent');
     const headline=j.partial?'Partial handover':j.handoverAt?'Handed over':!total?'Your project':!next?'Handover pending':active?.name||'Your project';
@@ -47,30 +49,35 @@
       ${visit?`<b>${e(visit.title)}</b>${e([C.date(visit.date),C.time(visit.time)].filter(Boolean).join(' · '))}`:'Date to be confirmed'}
       ${appts.length>1?b('visits','All visits ('+appts.length+')',j.id,'','cm-text'):''}</div>
     </header>`;
-    const phases=groups.map((m,i)=>{
-      const finished=m.steps.filter(t=>t.status==='done').length,complete=finished===m.steps.length;
-      return `<button data-cm="phase" data-id="${e(m.id)}" data-phase="${e(m.id)}" aria-pressed="${group===m}" class="journey-point ${complete?'finished':active===m?'current':''}">
-        ${P.stageArt(m.id)}<span class="journey-node">${complete?P.icon('check'):i+1}</span>
-        <b>${e(m.name)}</b><small>${complete?'Complete':active===m?'Current phase':finished?finished+' of '+m.steps.length+' steps':'Upcoming'}</small></button>`;
-    });
-    const position=groups.indexOf(group);
-    const before=groups[position-1]?.steps.at(-1),after=groups[position+1]?.steps[0];
-    const events=(group?.steps||[]).map(t=>{
+    const event=t=>{
       const shared=posts.some(u=>u.taskId===t.id&&u.photos.length);
-      const date=t.status==='done'?t.doneAt:appts.find(a=>a.taskId===t.id)?.date;
-      return `<button data-cm="go" data-id="${e(stepPath(t))}" aria-label="${e(t.title+' · '+status[t.status]+(shared?' · Photos available':''))}" id="step-${e(t.id)}" aria-pressed="${t===selected}" class="journey-point ${t.status==='done'?'finished':next===t?'current':''}">
-        <span class="journey-node">${t.status==='done'?P.icon('check'):''}</span>
-        <b>${e(t.title)}</b><small>${date?e(P.date(date)):status[t.status]} ${shared?P.icon('cupd'):''}</small>
+      const complete=t.status==='done', current=t===next;
+      const date=complete?t.doneAt:appts.find(a=>a.taskId===t.id)?.date;
+      const label=current && t.status==='todo'?'Up next':status[t.status];
+      const caption=[(!date || current || t.status==='blocked') && label,date && P.date(date)].filter(Boolean).join(' · ');
+      return `<button data-cm="go" data-id="${e(stepPath(t))}" aria-label="${e(t.title+' · '+label+(date?' · '+P.date(date):'')+(shared?' · Photos available':''))}" id="step-${e(t.id)}" aria-pressed="${t===selected}" class="journey-step ${complete?'finished':current?'current':''}" ${current?'aria-current="step"':''}>
+        <span class="journey-node">${complete?P.icon('check'):''}</span>
+        <b>${e(t.title)}</b><small>${e(caption)} ${shared?P.icon('cupd'):''}</small>
       </button>`;
+    };
+    const phases=groups.map((m,i)=>{
+      const count=m.steps.length, finished=m.steps.filter(t=>t.status==='done').length;
+      const complete=count && finished===count,current=next && active===m;
+      const state=!count?'No steps shared':complete?'Complete':current?'Current phase':finished?finished+' of '+count+' steps':'Upcoming';
+      return `<div class="journey-group">
+        <button data-cm="phase" data-id="${e(m.id)}" data-phase="${e(m.id)}" aria-pressed="${group===m}" class="journey-point ${complete?'finished':current?'current':''}" ${current?'aria-current="step"':''} ${count?'':'disabled'}>
+          ${P.stageArt(m.id)}<span class="journey-node">${complete?P.icon('check'):i+1}</span>
+          <b>${e(m.name)}</b><small>${state}</small>
+        </button>
+        ${count?`<div class="journey-events" role="group" aria-label="${e(m.name)}">${m.steps.map(event).join('')}</div>`:''}
+      </div>`;
     });
-    const reset=selected!==next&&next?go(stepPath(next),'Jump to current step'):'';
     return `<div class="cm cm-page journey">${summary}
       <section class="journey-body cm-timeline">
-        <div class="journey-line"><h2>Project timeline</h2>
-        ${requests.length?go(requests.length===1?'cquo/'+requests[0].id:'cquo',requests.length===1?'Review pending quote':'Review '+requests.length+' quotes','journey-request'):''}</div>
-        ${group?`${track(phases,'Project milestones','milestone','journey-phases')}
-          <div class="journey-line journey-subhead"><h3>${e(group.name)}</h3>${reset}</div>
-          ${track(events,'Steps in selected milestone','step','journey-events',before?.id,after?.id)}`:'<p>Your milestones will appear here once the office adds them.</p>'}
+        <div class="journey-line"><h2>Project timeline</h2>${populated.length>1?controls('milestone'):''}
+        ${requests.length?go(requests.length===1?'cquo/'+requests[0].id:'cquo',requests.length===1?'Review pending quote':'Review '+requests.length+' quotes','journey-request'):''}
+        ${next?`<button data-cm="current-step" class="journey-jump">Current step ${P.icon('down')}</button>`:''}</div>
+        ${group?`<div class="journey-phases" role="group" aria-label="Project milestones" style="--phases:${groups.length}">${phases.join('')}</div>`:'<p>Your milestones will appear here once the office adds them.</p>'}
       </section>
       ${selected?detail(j,selected,steps,posts,!!target):''}</div>`;
   }
@@ -78,9 +85,12 @@
     const ordered=j.milestones.flatMap(m=>steps.filter(x=>x.milestoneId===m.id));
     const pos=ordered.indexOf(t),prev=ordered[pos-1],after=ordered[pos+1];
     const updates=posts.filter(u=>u.taskId===t.id);
-    const latest=t===P.progress(j,true).next&&posts.find(u=>u.photos.length);
+    const next=P.progress(j,true).next;
+    const latest=t===next&&posts.find(u=>u.photos.length);
     const adjacent=(step,label)=>step?`<div><small>${label}</small>${go(stepPath(step),step.title)}</div>`:'';
-    return `<section class="journey-selection" aria-label="Selected step" aria-live="polite">
+    return `<section class="journey-selection" aria-label="Selected step" aria-live="polite" tabindex="-1">
+      <div class="journey-selected-head"><b>${e(P.milestone(j,t).name)}</b>
+        ${next&&next!==t?go(stepPath(next),'Jump to current step'):''}${ordered.length>1?controls('step'):''}</div>
       <div class="journey-copy">
         <div class="cm-row">${statusPill(t)}<small>${e(stepDate(t,visits(j)))}</small>${crew(t)}</div>
         <h2>${e(t.title)}</h2>${changes(j,t,true)}${delay(t)}
@@ -100,55 +110,38 @@
       return P.visibleTasks(j).some(t=>t.id===a.taskId)?go('home/'+a.taskId,'View step'):'';
     }
   };
-  function showTrack(selector){
-    const track=document.querySelector(selector);
-    if(!track)return;
-    if(matchMedia('(max-width: 760px)').matches)track.scrollIntoView({block:'start'});
-    else if(selector==='.journey-subhead'){
-      const info=document.querySelector('.journey-selection');
-      if(info&&info.getBoundingClientRect().bottom>innerHeight)window.scrollTo(0,Math.max(0,document.querySelector('.journey-body').getBoundingClientRect().top-105));
-    }
+  function showSelection(){
+    const detail=document.querySelector('.journey-selection');
+    if(!detail)return;
+    detail.focus({preventScroll:true});
+    detail.scrollIntoView({block:'nearest'});
   }
   actions.phase=id=>{
     P.go('home/milestone/'+id,P.route[1]==='milestone');
-    showTrack('.journey-phases');
+    document.querySelector('.journey-point[aria-pressed=true]')?.closest('.journey-group').scrollIntoView({block:'nearest'});
   };
-  let centers;
+  actions['current-step']=()=>{
+    const step=document.querySelector('.journey-step.current');
+    step?.focus({preventScroll:true});
+    step?.scrollIntoView({block:'center'});
+  };
   function bindTimeline(){
-    centers??=new ResizeObserver(entries=>{
-      for(const {target:box} of entries){
-        const item=box.querySelector('[aria-pressed=true]');
-        if(item)box.scrollLeft=item.offsetLeft-(box.clientWidth-item.offsetWidth)/2;
-      }
-    });
-    centers.disconnect();
-    const tracks=document.querySelectorAll('.journey-track');
-    for(const track of tracks){
-      const items=[...track.querySelectorAll('.journey-point')];
+    for(const nav of document.querySelectorAll('.journey-nav')){
+      const selector=nav.dataset.navigate==='milestone'?'.journey-point:enabled':'.journey-step';
+      const items=[...document.querySelectorAll(selector)];
       const index=items.findIndex(item=>item.getAttribute('aria-pressed')==='true');
-      const item=items[index],box=track.querySelector('.journey-scroll');
-      if(!item)continue;
-      centers.observe(box);
-      const adjacent=dir=>dir<0?track.dataset.before:track.dataset.after;
-      const move=(dir,from=index)=>{
-        const point=items[from+dir];
-        if(point)point.click();
-        else if(adjacent(dir))actions.go('home/'+adjacent(dir));
-        else return;
-        const selector=track.classList.contains('journey-phases')?'.journey-phases':'.journey-events';
-        document.querySelector(selector+' [aria-pressed=true]')?.focus({preventScroll:true});
-      };
-      for(const arrow of track.querySelectorAll('[data-shift]')){
+      for(const arrow of nav.querySelectorAll('[data-shift]')){
         const delta=Number(arrow.dataset.shift);
-        arrow.disabled=!items[index+delta]&&!adjacent(delta);
-        arrow.onclick=()=>move(delta);
+        arrow.disabled=!items[index+delta];
+        arrow.onclick=()=>items[index+delta]?.click();
       }
-      box.onkeydown=ev=>{
-        const delta={ArrowRight:1,ArrowLeft:-1}[ev.key];
-        if(!delta)return;
+      items.forEach((item,i)=>item.onkeydown=ev=>{
+        const delta={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[ev.key];
+        if(!delta || !items[i+delta])return;
         ev.preventDefault();
-        move(delta,items.indexOf(ev.target));
-      };
+        items[i+delta].click();
+        document.querySelector(selector+'[aria-pressed=true]')?.focus();
+      });
     }
   }
   actions.timeline=()=>{
@@ -165,7 +158,7 @@
     const adjacent=P.role==='customer' && P.route[0]==='home' && !fromTimeline && path.startsWith('home/');
     const returnToTimeline=fromTimeline || adjacent&&history.state?.fromTimeline;
     P.go(path,adjacent);
-    if(fromTimeline||adjacent)showTrack('.journey-subhead');
+    if(fromTimeline||adjacent)showSelection();
     if(returnToTimeline) history.replaceState({...history.state,fromTimeline:true},'');
   };
   function portalPage(j) {
@@ -188,7 +181,7 @@
   function afterComms() {
     C.afterMessages();
     const [key,id,tab,target]=P.route;
-    if(key==='home')bindTimeline();else centers?.disconnect();
+    if(key==='home')bindTimeline();
     if(P.readOnly||P.preview) return;
     const read={quiet:true,render:false};
     if(P.role==='customer') {

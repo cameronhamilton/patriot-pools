@@ -54,7 +54,7 @@
     const open = all.filter(a => !prior.includes(a));
     return `<div class="wk-stack"><section class="wk-section">
       <div class="wk-panel-head wk-split"><h2>Visits &amp; inspections</h2>
-      ${!j.archived ? btn('+ Add appointment','addVisit',j.id,'accent sm') : ''}</div>
+      ${!j.archived ? W.addButton('appointment','addVisit',j.id) : ''}</div>
       ${open.map(a => visitRow(a,false)).join('') || empty('No upcoming visits.')}</section>
       ${prior.length ? `<details class="wk-section wk-detail"><summary class="wk-row" style="padding:16px">Earlier visits (${prior.length})</summary>${prior.reverse().map(a => visitRow(a,false)).join('')}</details>` : ''}</div>`;
   }

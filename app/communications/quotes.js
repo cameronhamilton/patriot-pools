@@ -126,6 +126,9 @@
       preview(id,newId);
     }
   };
+  function quoteNotification(s,j,q,kind) {
+    return {...C.notification(s,j,kind,quoteMessage(q)+'\n'+C.portalUrl(j,'cquo/'+q.id),'Quote · '+q.title),attach:q.fileName};
+  }
   function preview(id,qid) {
     const j=getJob(P.state,id),q=byId(P.state,j,qid);
     C.require(q && q.status==='draft'&&!q.supersededBy&&!q.reviewLink&&!j.archived);
@@ -134,12 +137,11 @@
       `<small>Simulated delivery · The exact revision above will appear under Quotes.</small><div data-notification></div>`,'Send to client');
     dialog.querySelector('[name=mode]').onchange=event=>{
       const kind=event.target.value;
-      dialog.querySelector('[data-notification]').innerHTML=kind==='app'?'':C.deliveryPreview(
-        C.outgoing(P.state,kind,quoteMessage(q)+'\n'+C.portalUrl(j,'cquo/'+q.id)));
+      dialog.querySelector('[data-notification]').innerHTML=kind==='app'?'':C.deliveryPreview(quoteNotification(P.state,j,q,kind));
     };
   }
   actions['preview-quote']=preview;
-  submits['send-quote']=(id,qid,form)=>P.commit('Quote shared · Simulated',s=>{
+  submits['send-quote']=(id,qid,form)=>C.commitMessage('Quote shared · Simulated',s=>{
     const j=getJob(s,id),q=byId(s,j,qid),mode=form.elements.mode.value;
     C.require(q?.status==='draft'&&!q.supersededBy&&!q.reviewLink&&!j.archived);
     C.require(!q.baseId||C.baseTotal(s,q)===q.previousCents,'The accepted total changed. Revise the quote first.');
@@ -149,8 +151,8 @@
     if(mode==='app') s.dms.push(msg);
     else {
       C.require(mode==='email'?C.validEmail(j.email):mode==='text'&&j.phone);
-      s.log.unshift({...msg,to:mode==='text'?j.phone:j.email,toName:j.client,address:j.address,kind:mode,
-        subject:'Quote · '+q.title,attach:q.fileName,...C.outgoing(s,mode,msg.body+'\n'+C.portalUrl(j,'cquo/'+q.id)),simulated:true});
+      s.log.unshift({...msg,...quoteNotification(s,j,q,mode)});
+      return msg.id;
     }
   },{jobId:id,close:true,detail:qid});
   actions['quote-file']=async (id,qid)=>{

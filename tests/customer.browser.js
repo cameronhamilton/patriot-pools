@@ -78,6 +78,44 @@ test('Mobile office replies keep the latest message and Send visible across chan
   await page.locator('[data-signature] summary').tap();
   await button('Simulate email').tap();
   assert.equal(await page.evaluate(()=>Pools.state.log[0].replyText),'The tile is ready.');
+  const email=page.locator('dialog .cm-email');
+  assert.match(await email.innerText(),/Your project at 740 Maple Fern Way/);
+  assert.match(await email.innerText(),/delia.fairmont@example.com/);
+  assert.equal(await email.locator('.cm-copy').textContent(),await page.evaluate(()=>Pools.state.log[0].body));
+  await button('Close').tap();
+  await checkComposer(page);
+  assert.equal(await reply.inputValue(),'');
+  await button('View email').last().tap();
+  assert.match(await email.innerText(),/The tile is ready\./);
+});
+
+test('SMS progress previews match the saved text and reopen from Sent after a settings change',async t=>{
+  const {page,button,go,ids}=await launch(t,320,true);
+  await go('cust/'+ids.job+'/msgs');
+  await button('Preview SMS').tap();
+  const sms=page.locator('dialog .cm-sms');
+  const body=await sms.locator('.cm-copy').textContent();
+  assert.equal(await sms.locator('.cm-copy a').getAttribute('href'),await page.evaluate(()=>Pools.comm.portalUrl(Pools.state.jobs[0],'home')));
+  assert.match(body,/^Hi Delia, 7 of 13 steps complete\./);
+  assert.doesNotMatch(body,/Completed:|Thank you for building/);
+  await button('Simulate send').tap();
+  const record=await page.evaluate(()=>Pools.state.log[0]);
+  assert.equal(record.body,body);
+  assert.equal(record.kind,'text');
+  assert.equal(await sms.locator('.cm-copy').textContent(),body);
+  assert.match(await page.locator('dialog').innerText(),/Simulation only/);
+  assert.ok(await page.locator('dialog .dlg-main').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await button('Close').tap();
+  await page.evaluate(()=>Pools.commit('Change defaults',s=>{
+    s.settings.senderName='Another sender';
+    s.jobs[0].phone='555-0101';
+  },{quiet:true}));
+  await go('log/sent');
+  await page.reload();
+  await page.locator(`[data-cm=sent][data-id="${record.id}"]`).tap();
+  assert.equal(await sms.locator('.cm-copy').textContent(),body);
+  assert.ok((await sms.innerText()).includes(record.to));
+  assert.doesNotMatch(await sms.innerText(),/Another sender|555-0101/);
 });
 
 test('The phone inbox, contact actions and homeowner composer work in portrait and landscape',async t=>{
@@ -104,6 +142,7 @@ test('The phone inbox, contact actions and homeowner composer work in portrait a
   await page.setViewportSize({width:390,height:450});
   await checkComposer(page);
   await button('Send message').tap();
+  assert.equal(await page.locator('dialog[open]').count(),0);
   assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).body),'Is the gate wide enough?');
 });
 
@@ -123,7 +162,7 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await button('‹ Back to timeline').click();
   await page.waitForSelector('.cm-timeline');
   assert.equal(await page.locator('.cm-timeline details').count(),0);
-  assert.equal(await page.locator('.journey-phases [aria-pressed=true]').getAttribute('data-phase'),'finishes');
+  assert.equal(await page.locator('.journey-point[aria-pressed=true]').getAttribute('data-phase'),'finishes');
   await page.locator(`.cm-timeline [data-id="home/${ids.delivery}"]`).click();
   await button('Ask about this step').click();
   const compose=page.locator('textarea[name=body]');
@@ -146,9 +185,14 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await button('Review for customer').click();
   await page.locator('textarea[name=text]').fill('The pad has cured.');
   await page.locator('input[name=photo]').last().uncheck();
+  await page.locator('select[name=channel]').selectOption('text');
   await button('Preview').click();
   assert.equal(await page.locator('[data-preview] img').count(),1);
   await button('Publish').click();
+  await page.waitForFunction(()=>document.querySelector('dialog .cm-sms img')?.naturalWidth>0);
+  assert.equal(await page.locator('dialog .cm-sms img').count(),1);
+  assert.doesNotMatch(await page.locator('dialog').innerText(),/Internal crew words/);
+  await button('Close').click();
   assert.equal(await page.evaluate(()=>Pools.waiting(Pools.state.jobs[0]).length),1);
   await role('customer',ids.job,true);
   await go('cupd');
@@ -174,6 +218,9 @@ test('homeowner timeline, photo, Back, saved question and independent unread rec
   await go(`cust/${ids.job}/msgs`);
   assert.equal(await compose.inputValue(),'We have confirmed delivery.');
   await button('Simulate SMS').click();
+  assert.match(await page.locator('dialog .cm-sms-contact').innerText(),/Delia Fairmont/);
+  assert.match(await page.locator('dialog .cm-sms .cm-copy').innerText(),/We have confirmed delivery\./);
+  await button('Close').click();
   assert.equal(await page.evaluate(()=>Pools.waiting(Pools.state.jobs[0]).length),0);
   await go('log');
   await button('Sent').click();
@@ -198,6 +245,9 @@ test('manual progress previews use saved settings and simulated notices preserve
   assert.match(preview,/Tile drop-off/);
   await button('Simulate send').click();
   assert.equal(await page.evaluate(()=>Pools.state.log[0].body),preview);
+  assert.equal(await page.locator('dialog .cm-email .cm-copy').textContent(),preview);
+  assert.match(await page.locator('dialog .cm-email').innerText(),/Appointment reminder/);
+  assert.match(await page.locator('dialog .cm-email').innerText(),/Reply to office@example.com/);
   assert.equal(await page.evaluate(()=>Pools.waiting(Pools.state.jobs[0]).length),1);
 });
 test('saved revision preview, immutable approval, selected attachment and linked order',async t=>{
@@ -210,7 +260,12 @@ test('saved revision preview, immutable approval, selected attachment and linked
   await button('Send to client').waitFor();
   assert.match(await page.locator('dialog').innerText(),/\$3,456\.78/);
   assert.match(await page.locator('dialog').innerText(),/concrete-pad\.jpg/);
+  await page.locator('dialog [name=mode]').selectOption('email');
+  const signed=await page.locator('dialog .cm-email .cm-copy').textContent();
   await button('Send to client').click();
+  assert.equal(await page.locator('dialog .cm-email .cm-copy').textContent(),signed);
+  assert.match(await page.locator('dialog .cm-attachment').innerText(),/concrete-pad\.jpg/);
+  await button('Close').click();
   await role('customer',ids.job,true);
   await go('cquo');
   await button('Review changes').click();
@@ -254,6 +309,10 @@ test('Undo cancels queued mail and one simulated delivery survives reload and re
   await page.reload();
   await page.clock.fastForward(12000);
   assert.equal(await count(),1);
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await button('Preview').click();
+  assert.match(await page.locator('dialog .cm-email').innerText(),/Milestone complete/);
+  await button('Close').click();
   await setStatus(last,'todo');
   await complete();
   await page.reload();

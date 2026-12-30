@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const P=globalThis.Pools,e=P.esc;
-  const button=(label,action,id='',css='ghost sm')=>`<button type="button" data-office="${action}" data-ref="${id}" class="btn ${css}">${e(label)}</button>`;
+  const button=(label,action,id='',css='ghost sm',name='')=>`<button type="button" data-office="${action}" data-ref="${id}" class="btn ${css}"${name?` aria-label="${e(name)}"`:''}>${e(label)}</button>`;
   const input=(label,key,value='',type='text',attrs='')=>`<label class="field">${e(label)}<input name="${key}" type="${type}" value="${e(value)}" ${attrs}></label>`;
   function form(title,html,submit,onSave){
     const d=P.modal(title,`<form id="off-form" class="stack">${html}</form>`,`<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn accent" form="off-form">${submit}</button>`);
@@ -23,101 +23,203 @@
     f.onchange();
   }
   function editPerson(id=''){
-    const f=form(id?'Edit crew member':'Add crew member',`${input('Name','name',P.crewMember(id)?.name,'text','required maxlength="80"')}<p class="sub">Assigned names appear on the lobby TV. Leave out contact details.</p>`,'Save',v=>{
+    const member=id?P.crewMember(id):{};
+    if(!member || P.role!=='admin')return;
+    const roles=new Set([...crewRoles,member.lastCrewRole].filter(Boolean));
+    const f=form(id?'Edit crew member':'Add crew member',`
+      ${input('Name','name',member.name,'text','required maxlength="80"')}
+      <label class="field">Default role<select name="role">${opt('','No role',member.lastCrewRole)}${[...roles].map(r=>opt(r,r,member.lastCrewRole)).join('')}</select></label>
+      <div class="form-grid">${input('Phone','phone',member.phone,'tel','maxlength="30"')}${input('Email','email',member.email,'email','maxlength="254"')}</div>
+      <p class="sub">Only the name is required. Contact details stay in the office. The default role applies to new assignments.</p>`,'Save',v=>{
       const name=P.cleanMemberName(v.name);
+      const phone=v.phone.trim(),email=v.email.trim();
       const duplicate=P.state.people.some(p=>p.id!==id && P.isCrewMember(p) && P.cleanMemberName(p.name).toLowerCase()===name.toLowerCase());
       const field=f.elements.namedItem('name');
       field.setCustomValidity(P.memberNameError(name)||(duplicate?'That name is already in the roster.':''));
-      if(!field.reportValidity())return;
-      P.commit('Roster saved',s=>{
-        if(!id)return P.addMember(s.people,name);
-        P.crewMember(id,s).name=name;
-        for(const j of s.jobs)for(const t of j.tasks)if(t.ownerId===id)t.who=name;
-      },{close:true});
+      f.elements.phone.setCustomValidity(phone && (!/^\+?[\d().\s-]+$/.test(phone)||!/^\d{7,15}$/.test(phone.replace(/\D/g,'')))?'Enter a phone number with 7 to 15 digits.':'');
+      f.elements.email.setCustomValidity(email && !P.comm.validEmail(email)?'Enter a valid email address.':'');
+      if(!f.reportValidity())return;
+      P.commit(id?'Crew member updated':'Crew member added',s=>{
+        const p=id?P.crewMember(id,s):P.addMember(s.people,name);
+        Object.assign(p,{name,phone,email,lastCrewRole:v.role});
+        if(id)for(const j of s.jobs)for(const t of j.tasks)if(t.ownerId===id)t.who=name;
+      },{close:true,undo:true});
     });
-    f.elements.namedItem('name').oninput=ev=>ev.target.setCustomValidity('');
+    f.oninput=ev=>ev.target.setCustomValidity('');
   }
-  function assign(id,taskId=''){
+
+  let crewSearch='';
+  function crewJobs(id){
+    return P.state.jobs.filter(j=>!j.archived && (j.leadId===id || j.memberIds.includes(id) ||
+      j.tasks.some(t=>t.ownerId===id && P.committed(t))));
+  }
+  function showCrewJobs(id){
+    const p=P.crewMember(id);
+    if(!p)return;
+    P.modal(p.name+' · Open jobs',`<div class="office-list">${crewJobs(id).map(j=>
+      `<a href="#/jobs/${e(j.id)}/steps"><span class="grow"><b>${e(j.address)}</b>
+        <br><span class="sub">${e([j.client,j.memberRoles?.[id]].filter(Boolean).join(' · '))}</span></span>${P.icon('chevron')}</a>`
+    ).join('')}</div>`);
+  }
+  function crewRows(){
+    const query=crewSearch.trim().toLowerCase();
+    const people=P.state.people.filter(P.isCrewMember).sort((a,b)=>a.name.localeCompare(b.name));
+    const rows=people.filter(p=>[p.name,p.lastCrewRole,p.email,p.phone].join(' ').toLowerCase().includes(query) ||
+      (/^\d+$/.test(query)&&String(p.phone||'').replace(/\D/g,'').includes(query)));
+    if(!rows.length)return `<p class="empty">${query?'No crew members match your search.':'Add your first crew member to start assigning jobs.'}</p>`;
+    return rows.map(p=>{
+      const count=crewJobs(p.id).length;
+      const initials=p.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
+      return `<article class="roster-row">
+        <span class="office-avatar" aria-hidden="true">${e(initials)}</span>
+        <div class="roster-name"><strong>${e(p.name)}</strong>${p.lastCrewRole?`<span class="sub">${e(p.lastCrewRole)}</span>`:''}</div>
+        <div class="roster-contact">
+          ${p.phone?`<a href="tel:${e(String(p.phone).replace(/[^\d+]/g,''))}">${e(p.phone)}</a>`:''}
+          ${p.email?`<a href="mailto:${e(p.email)}">${e(p.email)}</a>`:''}
+        </div>
+        ${count?`<button type="button" data-office="crewJobs" data-ref="${e(p.id)}" class="roster-jobs">${count} open job${count===1?'':'s'}${P.icon('chevron')}</button>`:'<span class="roster-jobs sub">No open jobs</span>'}
+        <button type="button" class="icon-btn" data-office="person" data-ref="${e(p.id)}" aria-label="Edit ${e(p.name)}" title="Edit crew member">${P.icon('edit')}</button>
+      </article>`;
+    }).join('');
+  }
+  function crewPage(){
+    if(P.role!=='admin')return '';
+    return `<div class="stack crew-directory">
+      <div class="spread"><h1>Crew members</h1>${button('+ Add','person','','accent','+ Add crew member')}</div>
+      <div class="contact-filter">${P.icon('search')}<input type="search" id="crewSearch" aria-label="Search crew members" placeholder="Search name, role or contact" value="${e(crewSearch)}"></div>
+      <section class="panel" aria-label="Crew members" id="crewRows">${crewRows()}</section>
+    </div>`;
+  }
+  // Step assignments are independent of the project's crew and roles.
+  function assignStep(j,t,adding) {
+    const W=P.work;
+    const f=form('Assign step',`<div><h3>${e(t.title)}</h3><p class="sub">${e(j.address)}</p></div>
+      <div class="work">${W.memberSelect('Crew member','owner',adding?W.newMember:t.ownerId)}</div>
+      <p class="sub">Linked visits follow this crew member unless separately assigned.</p>`,'Save assignment',data=>{
+      P.commit('Assignment updated',s=>{
+        const item=W.current(s,j.id,true).tasks.find(x=>x.id===t.id);
+        const owner=W.memberId(s,data.owner,data);
+        for(const a of s.appts)if(a.jobId===j.id&&a.taskId===t.id&&!a.outcome&&(!a.crewId||a.crewId===item.ownerId))a.crewId=owner;
+        item.ownerId=owner;
+        item.who=P.crewMember(owner,s)?.name||'';
+      },{jobId:j.id,close:true,undo:true,detail:t.title});
+    });
+    f.elements.owner.onchange=()=>W.syncMemberEntry(f);
+    W.syncMemberEntry(f);
+    return f;
+  }
+  const crewRoles=['Foreman','Project manager','Equipment operator','Laborer','Plumber','Electrician','Steel installer',
+    'Shotcrete installer','Mason','Tile installer','Concrete finisher','Plasterer','Equipment installer','Service technician'];
+  function assign(id,taskId='',adding=false){
     const j=P.job(id);
     if(!j||j.archived||P.role!=='admin')return;
-    const task=taskId?j.tasks.find(t=>t.id===taskId):P.progress(j).next;
-    if(taskId&&!task)return;
-    const list=P.state.people.filter(P.isCrewMember).sort((a,b)=>a.name.localeCompare(b.name));
-    const selected=new Set([...j.memberIds,j.leadId].filter(Boolean));
-    const previous=j.memberIds.filter(id=>!P.crewMember(id));
-    const choice=p=>`<label><input type="checkbox" name="members" value="${e(p.id)}" ${selected.has(p.id)?'checked':''}><span>${e(p.name)}</span></label>`;
-    const choices=value=>P.work.options(P.work.memberOptions(value),value);
-    const f=form(taskId?'Assign step':'Assign crew',`<div><h3>${e(j.address)}</h3><p class="sub">${e(j.client)}</p></div>
-      ${taskId?'':`<div class="crew-roster"><div class="spread"><strong>Crew members</strong><span class="sub" id="crew-count" aria-live="polite"></span></div>
-        <div class="form-grid crew-choices">${list.map(choice).join('')}</div>
-        ${previous.length?'<label class="sub"><input type="checkbox" name="removeGroups">Remove previous group assignments from this job</label>':''}</div>`}
-      ${taskId?'':`<label class="field">Job lead<select name="lead">${choices(j.leadId)}</select></label>`}
-      ${task?`<label class="field">Step owner · ${e(task.title)}<select name="owner">${choices(task.ownerId)}</select></label>`:''}
-      <div class="crew-entry">${input('Add a crew member','memberName','','text','maxlength="80" placeholder="Enter a name"')}<button type="button" id="addCrew" class="btn ghost" disabled>+ Add</button></div>
-      <p class="sub">${taskId?'Linked visits follow the step owner unless separately assigned.':'The lobby TV lists names with the lead first.'}</p>`,'Save assignment',save);
-    const {lead,owner,memberName,removeGroups}=f.elements;
-    const addButton=f.querySelector('#addCrew');
-    const grid=f.querySelector('.crew-choices');
-    const boxes=()=>[...f.querySelectorAll('[name=members]')];
-    const count=()=>{if(grid)f.querySelector('#crew-count').textContent=boxes().filter(cb=>cb.checked).length+' selected'};
-    if(lead){
-      grid.onchange=ev=>{
-        if(!ev.target.checked && ev.target.value===lead.value)lead.value='';
-        count();
-      };
-      lead.onchange=()=>{
-        const box=boxes().find(cb=>cb.value===lead.value);
-        if(box)box.checked=true;
-        if(removeGroups && previous.includes(lead.value))removeGroups.checked=false;
-        count();
-      };
-      if(removeGroups)removeGroups.onchange=()=>{if(removeGroups.checked && previous.includes(lead.value))lead.value=''};
-      count();
+    if(taskId){
+      const t=j.tasks.find(t=>t.id===taskId);
+      return t && assignStep(j,t,adding);
+    }
+    const list=P.state.people.filter(P.isCrewMember);
+    const person=key=>list.find(p=>p.id===key);
+    const ids=[...new Set([j.leadId,...j.memberIds].filter(Boolean))];
+    const previous=ids.filter(key=>!person(key));
+    const members=new Map(ids.filter(person).map(key=>[key,j.memberRoles?.[key]]));
+    const touched=new Set();
+    const roles=new Set([...crewRoles,...list.map(p=>p.lastCrewRole),...members.values()].filter(Boolean));
+    const f=form('Assign crew',`<div><h3>${e(j.address)}</h3><p class="sub">${e(j.client)}</p></div>
+      <div class="crew-entry">
+        <div class="field"><label for="crew-name">Crew member</label>
+          <div class="crew-combo"><input id="crew-name" name="memberName" maxlength="80" placeholder="Find or add a name" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off">
+          <button type="button" aria-label="Show crew members" tabindex="-1" data-show-members>${P.icon('down')}</button></div>
+        </div>
+        <label class="field"><span>Role <span class="sub">(optional)</span></span>
+          <select name="role"><option value="">No role</option>${[...roles].map(r=>opt(r,r)).join('')}</select>
+        </label>
+        <button type="button" id="addCrew" class="btn ghost" disabled>+ Add</button>
+      </div>
+      <div class="crew-roster" aria-live="polite"></div>
+      ${previous.length?'<label class="sub"><input type="checkbox" name="removeGroups">Remove previous group assignments from this job</label>':''}`,'Save assignment',save);
+    const {memberName,role,removeGroups}=f.elements;
+    const addButton=f.querySelector('#addCrew'),roster=f.querySelector('.crew-roster');
+    P.bindCrewPicker(memberName,list,f.querySelector('[data-show-members]'));
+    function render(){
+      roster.hidden=!members.size;
+      roster.innerHTML=[...members].map(([key,value])=>{
+        const name=person(key).name;
+        const initials=name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
+        return `<div class="crew-assignment">
+          <button type="button" data-edit-member="${e(key)}" aria-label="Edit role for ${e(name)}">
+            <span class="crew-initials" aria-hidden="true">${e(initials)}</span>
+            <span class="grow">${e(name)}</span>${value?`<span class="pill">${e(value)}</span>`:''}${P.icon('edit')}
+          </button>
+          <button type="button" data-remove-member="${e(key)}" aria-label="Remove ${e(name)}">${P.icon('close')}</button>
+        </div>`;
+      }).join('');
+    }
+    function selected(){
+      const name=P.cleanMemberName(memberName.value).toLowerCase();
+      return person(memberName.dataset.memberId) || list.find(p=>P.cleanMemberName(p.name).toLowerCase()===name);
+    }
+    function sync(){
+      memberName.setCustomValidity('');
+      const p=selected();
+      role.value=members.get(p?.id) ?? p?.lastCrewRole ?? '';
+      role.disabled=addButton.disabled=!memberName.value.trim();
+      addButton.textContent=members.has(p?.id)?'Update':'+ Add';
+    }
+    function reset(){
+      memberName.value='';
+      delete memberName.dataset.memberId;
+      P.hideSuggestions();
+      sync();
+      render();
     }
     function add(){
-      let person;
-      try{person=P.addMember(list,memberName.value)}
+      let p=person(memberName.dataset.memberId);
+      try{p ||= P.addMember(list,memberName.value)}
       catch(err){memberName.setCustomValidity(err.message);memberName.reportValidity();return false}
-      for(const field of [lead,owner]){
-        if(field && ![...field.options].some(o=>o.value===person.id))field.add(new Option(person.name,person.id));
-      }
-      if(taskId)owner.value=person.id;
-      else{
-        if(!boxes().some(cb=>cb.value===person.id))grid.insertAdjacentHTML('afterbegin',choice(person));
-        const box=boxes().find(cb=>cb.value===person.id);
-        box.checked=true;
-        grid.scrollTop=box.closest('label').offsetTop-grid.offsetTop;
-        count();
-      }
-      memberName.value='';
-      addButton.disabled=true;
+      members.set(p.id,role.value);
+      touched.add(p.id);
+      reset();
       memberName.focus();
       return true;
     }
-    addButton.onclick=add;
-    memberName.oninput=()=>{
-      memberName.setCustomValidity('');
-      addButton.disabled=!memberName.value.trim();
+    roster.onclick=ev=>{
+      const btn=ev.target.closest('button');
+      if(!btn)return;
+      const {editMember,removeMember}=btn.dataset;
+      if(removeMember){
+        if(selected()?.id===removeMember)reset();
+        members.delete(removeMember);
+        render();
+      }else{
+        memberName.value=person(editMember).name;
+        memberName.dataset.memberId=editMember;
+        sync();
+        role.focus();
+      }
     };
+    memberName.oninput=sync;
     memberName.onkeydown=ev=>{
       if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();if(!addButton.disabled)add()}
     };
+    addButton.onclick=add;
+    reset();
     function save(){
       if(memberName.value.trim() && !add())return;
-      const ids=new Set(new FormData(f).getAll('members'));
-      if(!taskId && !removeGroups?.checked)for(const key of previous)ids.add(key);
-      if(lead?.value)ids.add(lead.value);
-      const assigned=list.filter(p=>ids.has(p.id)||p.id===owner?.value);
+      const names=[...members].map(([key,value])=>[person(key).name,value].filter(Boolean).join(' · '));
       P.commit('Assignment updated',s=>{
-        for(const p of assigned)if(!P.person(p.id))s.people.push(p);
-        const job=s.jobs.find(x=>x.id===id);
-        if(!taskId){job.memberIds=[...ids];job.leadId=lead.value}
-        if(task){
-          const t=job.tasks.find(t=>t.id===task.id);
-          t.ownerId=owner.value;t.who=s.people.find(x=>x.id===owner.value)?.name||'';
-          for(const a of s.appts)if(a.jobId===id&&a.taskId===task.id&&!a.outcome&&(!a.crewId||a.crewId===task.ownerId))a.crewId=t.ownerId;
+        const job=P.work.current(s,id,true);
+        for(const key of touched){
+          if(!members.has(key))continue;
+          const p=P.crewMember(key,s) || {...person(key)};
+          p.lastCrewRole=members.get(key);
+          if(!s.people.includes(p))s.people.push(p);
         }
-      },{jobId:id,close:true,undo:true,detail:taskId?task.title:assigned.filter(p=>ids.has(p.id)).map(p=>p.name).join(', ')});
+        const kept=removeGroups?.checked?[]:previous;
+        job.memberIds=[...members.keys(),...kept];
+        job.memberRoles=Object.fromEntries([...members].filter(([,value])=>value!==undefined));
+        // Preserve older group links. New jobs use the first person for scheduling.
+        if(!kept.includes(job.leadId))job.leadId=members.keys().next().value || '';
+      },{jobId:id,close:true,undo:true,detail:names.join(', ')});
     }
     return f;
   }
@@ -144,7 +246,7 @@
   }
   function customersPage(){
     const [,id,tab='over']=P.route;
-    if(!id)return `<div class="stack"><div class="spread"><h1>Customers</h1>${button('+ New customer','contact','','accent')}</div>
+    if(!id)return `<div class="stack"><div class="spread"><h1>Customers</h1>${button('+ Add','contact','','accent','+ Add customer')}</div>
       <div class="contact-filter">${P.icon('search')}<input id="contactSearch" type="search" aria-label="Search customers" placeholder="Name, address, email or phone" value="${e(search)}"></div>
       <div class="panel office-list" id="contactRows">${customerRows()}</div></div>`;
     const j=P.job(id), c=P.contact(j?.customerId||tab);
@@ -208,9 +310,20 @@
     });
     f.onchange=()=>{f.querySelector('#mergeList').textContent=related({id:f.elements.from.value}).map(j=>j.address).join(' · ')||'No jobs'};
   }
+  function sampleAssignments(){
+    if(P.role!=='admin'||P.preview||P.readOnly)return [];
+    return P.fillSampleAssignments(structuredClone(P.state));
+  }
+  function reviewAssignments(){
+    const changes=sampleAssignments();
+    if(!changes.length)return;
+    form('Fill sample assignments?',`<p>Complete missing crew, roles and step owners on these sample jobs. Existing assignments and roles stay in place.</p>
+      <div class="office-list">${changes.map(c=>`<div><div><b>${e(c.address)}</b><p class="sub">${e(c.names.join(' · '))}</p></div></div>`).join('')}</div>
+      <p class="sub">Assigned crew can see their jobs. Names appear on the lobby display for active jobs.</p>`,
+      'Apply assignments',()=>P.commit('Sample assignments added',P.fillSampleAssignments,{close:true,undo:true}));
+  }
   function settingsPage(){
     const s=P.state.settings;
-    const roster=P.state.people.filter(P.isCrewMember);
     return `<div class="stack settings-page"><div class="spread"><h1>Settings</h1>${button('Switch demo view','view')}</div>
       <section class="panel appearance" aria-labelledby="theme-name">
         <span class="appearance-icon">${P.icon('moon')}</span>
@@ -233,12 +346,13 @@
         <button class="btn accent">Save settings</button>
       </form>
       <div class="stack">
-      <details class="panel people-panel"><summary>Crew members · ${roster.length}</summary><div class="row">${button('+ Add crew member','person')}</div><div class="office-list">${roster.map(p=>`<div><b class="grow">${e(p.name)}</b>${button('Edit','person',p.id)}</div>`).join('')}</div></details>
+        ${sampleAssignments().length?`<section class="panel spread"><p class="sub">Complete the crew details on existing demo jobs.</p>${button('Fill sample assignments','sampleAssignments')}</section>`:''}
         ${P.dataPanel()}
         <div class="panel spread"><span class="sub">Version ${VERSION}</span>${button('Check for updates','version')}</div>
       </div></div></div>`;
   }
   document.addEventListener('input',ev=>{if(ev.target.id==='contactSearch'){search=ev.target.value;document.getElementById('contactRows').innerHTML=customerRows()}});
+  document.addEventListener('input',ev=>{if(ev.target.id==='crewSearch' && P.role==='admin'){crewSearch=ev.target.value;document.getElementById('crewRows').innerHTML=crewRows()}});
   document.addEventListener('submit',ev=>{
     if(ev.target.id!=='prefs'||P.role!=='admin')return;
     ev.preventDefault();const values=Object.fromEntries(new FormData(ev.target));
@@ -260,9 +374,9 @@
     const el=ev.target.closest('[data-office]');
     if(!el||P.role!=='admin')return;
     const id=el.dataset.ref;
-    const actions={view:chooseView,version:()=>P.checkUpdate(true),person:()=>editPerson(id),contact:()=>editContact(id),merge:()=>merge(id),
+    const actions={view:chooseView,sampleAssignments:reviewAssignments,version:()=>P.checkUpdate(true),person:()=>editPerson(id),crewJobs:()=>showCrewJobs(id),contact:()=>editContact(id),merge:()=>merge(id),
       start:()=>P.editJob('',id),preview:()=>P.switchView('customer',id,true),message:()=>P.go('cust/'+id+'/msgs')};
     actions[el.dataset.office]?.();
   });
-  Object.assign(P,{assign,customersPage,settingsPage,chooseView});
+  Object.assign(P,{assign,customersPage,crewPage,settingsPage,chooseView});
 })();

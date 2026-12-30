@@ -155,8 +155,8 @@
     if(channel==='app') s.dms.push(notice);
     else {
       C.require(channel==='text'?!!j.phone:channel==='email'&&C.validEmail(j.email),'Choose a valid recipient.');
-      s.log.unshift({...notice,kind:channel,subject:'Project update',address:j.address,toName:j.client,
-        to:channel==='text'?j.phone:j.email,simulated:true,photos:[...photos],...C.outgoing(s,channel,text+'\n'+C.portalUrl(j,'cupd/'+pub.id))});
+      s.log.unshift({...notice,photos:[...photos],...C.notification(s,j,channel,text+'\n'+C.portalUrl(j,'cupd/'+pub.id),'Project update')});
+      return notice.id;
     }
   }
   submits.publish=(id,uid,form)=>{
@@ -179,7 +179,7 @@
       form.closest('dialog').querySelector('[form="cm-form"]').textContent='Publish';
       return;
     }
-    P.commit('Update published',s=>publish(s,getJob(s,id),uid,tid,text,indices,channel,comparison),{jobId:id,detail:text,close:true});
+    C.commitMessage('Update published',s=>publish(s,getJob(s,id),uid,tid,text,indices,channel,comparison),{jobId:id,detail:text,close:true});
   };
   Object.assign(C,{publication,feed,officeUpdates,publish});
   P.openPost=openPost;

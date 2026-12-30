@@ -53,7 +53,7 @@
     const held = P.state.materials.filter(m => m.jobId === j.id && !rows.includes(m) && P.state.quotes.find(q => q.id === m.quoteId)?.status !== 'declined');
     return `<section class="wk-section">
       <div class="wk-panel-head wk-split"><h2>Materials · ${rows.length}</h2>
-      ${admin() && !j.archived ? btn('+ Add material','addMaterial',j.id,'accent sm') : ''}</div>
+      ${admin() && !j.archived ? W.addButton('material','addMaterial',j.id) : ''}</div>
       ${rows.map(m => materialRow(m)).join('') || empty('No materials on this job yet.')}
       ${admin() && held.length ? `<div class="wk-row wk-split material-review">
         <span>${held.length} proposed ${held.length===1?'item is':'items are'} awaiting approval before ordering.</span>
@@ -90,27 +90,36 @@
   function editMaterial(id='',jobId='') {
     const m = P.state.materials.find(x => x.id===id);
     const j = P.job(m?.jobId || jobId);
-    if (!allowed(j) || (id && (!m || !materials(j).includes(m)))) return;
-    if (worker() || j.archived) {
+    const pickJob = !id && !jobId && admin();
+    if (!pickJob && (!allowed(j) || (id && (!m || !materials(j).includes(m))))) return;
+    if (worker() || j?.archived) {
       if (!m) return;
       return P.modal('Material details',`<div class="work"><b>${e(j.address)}</b>${materialRow(m)}
         <div class="wk-line">${link('Open materials','jobs/'+j.id+'/materials')}
         <a class="wk-link" href="https://maps.google.com/?q=${encodeURIComponent(j.address)}" target="_blank" rel="noopener">Directions</a></div></div>`);
     }
-    const f = dialog('material', m ? 'Edit material':'Add material', muted(j.address) +
+    const jobs = pickJob ? P.state.jobs.filter(job=>!job.archived) : [];
+    if (pickJob && !jobs.length) {
+      return P.modal('Add material','<p>Create an open job first so its materials and orders stay together.</p>',
+        '<button type="button" class="btn ghost" data-close>Cancel</button>'+btn('+ New job','job','','accent'));
+    }
+    const jobField = pickJob ? select('Job','jobId',[['','Choose an open job'],
+      ...jobs.map(job=>[job.id,[job.address,job.client].filter(Boolean).join(' · ')])],'',false,'required') : muted(j.address);
+    const steps = job => [['','No step'],...(job ? tasks(job).map(t => [t.id,t.title]) : [])];
+    const f = dialog('material', m ? 'Edit material':'Add material', jobField +
       (m?.needsReview ? hint('Check the needed-by and delivery dates after the schedule change. Save to clear this reminder.','warn') : '') +
       input('Item name','name',m?.name,'text',req) +
       `<div class="wk-fields">
+        ${select(m ? 'Order status · corrections':'Order status','status',statuses,m?.status || 'order')}
+        ${select('For step','taskId',steps(j),m?.taskId,false,pickJob?'disabled':'')}
         ${input('Quantity','qty',m?.qty,'text','placeholder="e.g. 12"')}
         ${input('Unit','unit',m?.unit,'text','placeholder="boxes, ft, sets…"')}
         ${input('Supplier','supplier',m?.supplier)}${input('Order reference','orderRef',m?.orderRef)}
-        ${select('For step','taskId',[['','No step'],...tasks(j).map(t => [t.id,t.title])],m?.taskId,true)}
         ${input('Needed by','needBy',m?.needBy,'date')}${input('Confirmed delivery','deliveryDate',m?.deliveryDate,'date')}
       </div>` +
       check('Quantity pending · set a follow-up date','qtyPending',m?.qtyPending)+
       input('Quantity follow-up','qtyDue',m?.qtyDue,'date')+
       '<div id="wkDeliveryHint"></div>' +
-      select(m ? 'Order status · corrections':'Order status','status',statuses,m?.status || 'order') +
       `<details class="wk-detail" ${m?.status === 'delivered' || m?.installedProduct ? 'open':''}>
         <summary>Installation &amp; warranty</summary>
         <div class="wk-fields">
@@ -118,6 +127,8 @@
           ${input('Installation date','installedDate',m?.installedDate,'date')}${input('Model','model',m?.model)}
           ${input('Serial number','serial',m?.serial)}${input('Lot number','lot',m?.lot)}
         </div></details>` + area('Order notes','notes',m?.notes), 'Save material', data => {
+        const selectedId = j?.id || data.jobId;
+        ensure(selectedId,'Choose an open job.');
         ensure(data.name,'Enter a product name.');
         data.qtyPending=data.status!=='order'&&!P.completeQty(data)&&!!data.qtyPending;
         ensure(data.status==='order'||P.completeQty(data)||data.qtyPending&&data.qtyDue>=P.ymd(),
@@ -126,19 +137,25 @@
         ensure(data.status !== 'order' || !data.deliveryDate, 'Mark the material Ordered before confirming a delivery.');
         ensure(!data.installedDate || data.installedProduct,'Enter the installed product for this date.');
         ensure(!data.installedDate || data.status === 'delivered','Mark the product On site before recording installation.');
-        return P.commit(m ? 'Material updated':'Material added',s => {
-          const job = current(s,j.id,true);
-          const row = m ? materials(job,s).find(x => x.id === id) : {id:P.uid(),jobId:j.id,status:'order'};
+        const saved = P.commit(m ? 'Material updated':'Material added',s => {
+          const job = current(s,selectedId,true);
+          const row = m ? materials(job,s).find(x => x.id === id) : {id:P.uid(),jobId:job.id,status:'order'};
           ensure(row && (!data.taskId || tasks(job,s).some(t => t.id===data.taskId)));
-          const {status,...detail} = data;
+          const {status,jobId,...detail} = data;
           mark(row,status);
           Object.assign(row,detail,{needsReview:false});
           if (!m) s.materials.push(row);
-        },{jobId:j.id,detail:materialText(data),undo:true,close:true});
+        },{jobId:selectedId,detail:materialText(data),undo:true,close:true});
+        if (saved && pickJob && P.route[1]!=='all') {
+          const received = data.status==='delivered';
+          if (received !== (P.route[1]==='received')) P.go(received?'materials/received':'materials',true);
+        }
+        return saved;
       }, m && m.status === 'order' && !m.quoteId ? btn('Remove item','removeMaterial',m.id,'danger sm') : '');
     const fields = f.elements;
     const showHint = () => {
-      const a = fields.taskId.value && W.visits(j).find(v => v.taskId === fields.taskId.value);
+      const job = j || P.job(fields.jobId.value);
+      const a = job && fields.taskId.value && W.visits(job).find(v => v.taskId === fields.taskId.value);
       const box = f.querySelector('#wkDeliveryHint');
       box.hidden = !a;
       if (!a) return;
@@ -146,6 +163,12 @@
       before.setDate(before.getDate()-1);
       box.innerHTML = muted('Scheduled for '+date(a.date)) + '<button type="button" class="wk-link">Use previous day for needed by</button>';
       box.querySelector('button').onclick = () => { fields.needBy.value = P.ymd(before); };
+    };
+    if (pickJob) fields.jobId.onchange = () => {
+      const job = P.job(fields.jobId.value);
+      fields.taskId.innerHTML = W.options(steps(job));
+      fields.taskId.disabled = !job;
+      showHint();
     };
     fields.taskId.onchange = showHint;
     showHint();

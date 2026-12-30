@@ -16,8 +16,8 @@ after(async()=>{
   server?.close();
 });
 
-async function office(t){
-  const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'});
+async function office(t,mobile=false){
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1366,height:900},reducedMotion:'reduce',isMobile:mobile,hasTouch:mobile});
   const errors=[];
   page.setDefaultTimeout(4500);
   page.on('pageerror',err=>errors.push(err.message));
@@ -109,6 +109,55 @@ test('Compact sidebar preference leaves the phone tab bar usable',async t=>{
   await button(page,'Expand sidebar').waitFor();
 });
 
+test('Phone office navigation keeps five tabs and opens every More destination',async t=>{
+  const page=await office(t,true);
+  const nav=page.locator('#chrome nav'),more=button(page,'More'),sheet=page.getByRole('dialog',{name:'More'});
+  const destinations=['Dispatch','Materials','Customers','Crew members','Settings'];
+  const tabs=nav.locator('a,button');
+  assert.deepEqual(await tabs.locator('span').allTextContents(),['Dashboard','Jobs','Calendar','Messages','More']);
+  assert.equal(await nav.locator('[data-go=settings]').count(),0);
+  assert.equal(await more.getAttribute('aria-current'),'page');
+  await page.locator('[data-session=switch]').tap();
+  await button(page,'Cancel').tap();
+  for(const [width,height] of [[320,568],[390,844],[844,390]]){
+    await page.setViewportSize({width,height});
+    assert.ok(await tabs.evaluateAll(els=>els.every(el=>el.clientWidth>=44&&el.clientHeight>=44&&el.scrollWidth<=el.clientWidth)));
+    await more.tap();
+    assert.deepEqual(await sheet.getByRole('link').allInnerTexts(),destinations);
+    assert.ok(await sheet.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth));
+    assert.equal(await sheet.locator('[aria-current]').innerText(),'Settings');
+    await page.keyboard.press('Escape');
+    assert.equal(await more.getAttribute('aria-expanded'),'false');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await page.setViewportSize({width:390,height:844});
+  await more.tap();
+  await page.touchscreen.tap(120,60);
+  assert.ok(await sheet.isHidden());
+  await more.tap();
+  await sheet.getByRole('button',{name:'Close'}).tap();
+  assert.ok(await sheet.isHidden());
+  for(const name of destinations){
+    await more.tap();
+    await sheet.getByRole('link',{name,exact:true}).tap();
+    assert.equal(await page.locator('main h1').first().innerText(),name);
+    assert.equal(await more.getAttribute('aria-current'),'page');
+    assert.ok(await sheet.isHidden());
+  }
+  const messages=nav.locator('[data-go=log]');
+  assert.equal(await messages.locator('b').innerText(),String(await page.evaluate(()=>Pools.badges().log)));
+  await messages.tap();
+  assert.equal(await messages.getAttribute('aria-current'),'page');
+  assert.equal(await more.getAttribute('aria-current'),null);
+  await page.evaluate(()=>Pools.commit('Handle all',s=>s.dms.forEach(m=>m.handledAt=Date.now()),{quiet:true}));
+  assert.equal(await messages.locator('b').count(),0);
+  await more.tap();
+  await page.setViewportSize({width:1280,height:720});
+  await tab(page,'Settings').waitFor();
+  assert.ok(await sheet.isHidden());
+  assert.equal(await more.count(),0);
+});
+
 test('Quick search opens a job without activating the previous toolbar control',async t=>{
   const page=await office(t);
   await button(page,'Use dark mode').click();
@@ -127,8 +176,11 @@ test('The seven-day schedule and calendar link follow the selected day',async t=
   const days=page.locator('.schedule-week button');
   assert.equal(await days.count(),7);
   assert.equal(await days.first().getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('.day-stops button').count(),3);
-  const delivery=await page.evaluate(()=>Pools.state.appts.find(a=>a.title==='Tile drop-off').date);
+  const {today,delivery}=await page.evaluate(()=>({
+    today:Pools.state.appts.filter(a=>a.date===Pools.ymd()).length,
+    delivery:Pools.state.appts.find(a=>a.title==='Tile drop-off').date
+  }));
+  assert.equal(await page.locator('.day-stops button').count(),today);
   const target=page.locator('.schedule-week [data-id="'+delivery+'"]');
   await target.click();
   assert.equal(await target.getAttribute('aria-pressed'),'true');
@@ -137,12 +189,13 @@ test('The seven-day schedule and calendar link follow the selected day',async t=
   assert.equal(new URL(page.url()).hash,'#/cal/'+delivery);
 });
 
-test('Compact rows explain step readiness and pulse only on a changed status',async t=>{
+test('In-progress jobs pulse continuously and status changes pulse twice with motion enabled',async t=>{
   const page=await office(t);
   await tab(page,'Dashboard').click();
   const signals=page.locator('.active-job .step-signal');
   assert.deepEqual(await signals.allTextContents(),['Delivery due','Ready','Blocked','In progress']);
   assert.equal(await page.locator('.step-signal.changed').count(),0);
+  assert.equal(await signals.nth(3).locator('i').evaluate(el=>getComputedStyle(el).animationName),'none');
   await signals.nth(2).click();
   assert.match(await page.locator('dialog').innerText(),/inspection/i);
   await page.keyboard.press('Escape');
@@ -154,6 +207,7 @@ test('Compact rows explain step readiness and pulse only on a changed status',as
   assert.equal(await signals.nth(1).innerText(),'Blocked');
   assert.equal(await signals.nth(1).locator('i').evaluate(el=>getComputedStyle(el).animationName),'none');
   await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.equal(await signals.nth(3).locator('i').evaluate(el=>getComputedStyle(el).animationIterationCount),'infinite');
   await block(3);
   assert.equal(await page.locator('.step-signal.changed').count(),1);
   assert.equal(await signals.nth(3).locator('i').evaluate(el=>getComputedStyle(el).animationIterationCount),'2');

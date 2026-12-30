@@ -79,11 +79,25 @@
   popup.setAttribute('aria-label','Previous entries');
   popup.setAttribute('popover','manual');
   let active, index=-1, applying=false;
+  // Job assignment can include new people staged in this dialog. Keep their
+  // IDs through selection so two people with the same name stay distinct.
+  const crewPickers=new WeakMap();
+  P.bindCrewPicker=(field,people,toggle)=>{
+    crewPickers.set(field,people);
+    field.addEventListener('input',()=>{if(!applying)delete field.dataset.memberId});
+    toggle.onmousedown=ev=>ev.preventDefault();
+    toggle.onclick=()=>{
+      if(active===field)return hide();
+      field.focus();
+      show(field,true);
+    };
+  };
   function hide(){
     if(!active) return;
     active.removeAttribute('aria-controls');
     active.removeAttribute('aria-activedescendant');
-    active.removeAttribute('aria-autocomplete');
+    if(crewPickers.has(active))active.setAttribute('aria-expanded','false');
+    else active.removeAttribute('aria-autocomplete');
     popup.remove();
     popup.replaceChildren();
     active=null;
@@ -110,8 +124,14 @@
     if(field.disabled || field.readOnly || document.activeElement!==field) return;
     const current=field.value.trim().toLowerCase(), query=all?'':current;
     if(!all && !query) return;
+    const crew=crewPickers.get(field);
     const seen=new Set([current,'']), matches=[];
-    for(const value of candidates(field)){
+    if(crew){
+      for(const person of crew){
+        if(person.name.toLowerCase().includes(query))matches.push(person);
+      }
+      matches.sort((a,b)=>a.name.localeCompare(b.name));
+    }else for(const value of candidates(field)){
       if(typeof value!=='string' && typeof value!=='number') continue;
       const text=String(value).trim(), lower=text.toLowerCase();
       if(seen.has(lower) || !lower.includes(query) || (field.maxLength>0 && text.length>field.maxLength)) continue;
@@ -119,14 +139,16 @@
       matches.push(text);
     }
     if(!matches.length) return;
-    matches.sort((a,b)=>a.toLowerCase().indexOf(query)-b.toLowerCase().indexOf(query));
+    if(!crew)matches.sort((a,b)=>a.toLowerCase().indexOf(query)-b.toLowerCase().indexOf(query));
     active=field;
-    matches.slice(0,12).forEach((text,i)=>{
+    if(crew)field.setAttribute('aria-expanded','true');
+    matches.slice(0,crew?matches.length:12).forEach((item,i)=>{
       const option=document.createElement('div');
       option.id=popup.id+'-'+i;
       option.setAttribute('role','option');
       option.setAttribute('aria-selected','false');
-      option.textContent=text;
+      option.textContent=crew?item.name:item;
+      if(crew)option.dataset.memberId=item.id;
       popup.append(option);
     });
     field.setAttribute('aria-autocomplete','list');
@@ -144,6 +166,7 @@
     applying=true;
     try{
       field.value=value;
+      if(option.dataset.memberId)field.dataset.memberId=option.dataset.memberId;
       field.dispatchEvent(new Event('input',{bubbles:true}));
       field.dispatchEvent(new Event('change',{bubbles:true}));
       field.focus({preventScroll:true});
@@ -165,14 +188,14 @@
   });
   document.addEventListener('input',({target,isComposing})=>{
     if(target.type==='search') return hide();
-    if(!applying && !isComposing && eligible(target)) show(target);
+    if(!applying && !isComposing && eligible(target)) show(target,!target.value&&crewPickers.has(target));
   });
   document.addEventListener('click',({target})=>{
     if(eligible(target) && target.type!=='search' && !target.value) show(target,true);
   });
   document.addEventListener('keydown',ev=>{
     if(ev.isComposing || !eligible(ev.target)) return;
-    if(ev.altKey && ev.key==='ArrowDown'){
+    if(ev.key==='ArrowDown' && (ev.altKey || active!==ev.target && crewPickers.has(ev.target))){
       show(ev.target,true);
     }else if(active!==ev.target) return;
     else if(ev.key==='Escape') hide();
@@ -189,7 +212,9 @@
     ev.preventDefault();
     ev.stopPropagation();
   },true);
-  document.addEventListener('scroll',ev=>{ if(ev.target!==popup) hide(); },true);
+  // Only scrolling a container of the field can move it away from the popup.
+  // The conversation scrolls to the latest message independently of the reply.
+  document.addEventListener('scroll',ev=>{ if(active && ev.target.contains(active)) hide(); },true);
   window.addEventListener('resize',position);
   window.visualViewport?.addEventListener('resize',position);
 })();

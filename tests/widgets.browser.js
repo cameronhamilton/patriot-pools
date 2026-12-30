@@ -30,7 +30,7 @@ async function dashboard(t,width=1440,platform){
   await page.evaluate(()=>document.fonts.ready);
   return page;
 }
-const defaults=['stats','active','schedule','available','lobby'];
+const defaults=['stats','active','schedule','attention','available','lobby'];
 const widgets=p=>p.locator('.board-home [data-widget]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
 const records=p=>p.evaluate(()=>localStorage.getItem(Pools.KEY));
 const customize=p=>p.getByRole('button',{name:'Customize dashboard',exact:true});
@@ -61,25 +61,106 @@ test('Hide, add, move and reset widgets without changing job records or board pr
   const p=await dashboard(t),saved=await records(p);
   assert.deepEqual(await widgets(p),defaults);
   await customize(p).click();
+  await action(p,'options').click();
   await checkbox(p,'lobby').uncheck();
+  await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
   assert.deepEqual(await widgets(p),defaults);
   await customize(p).click();
+  await action(p,'options').click();
   assert.equal(await checkbox(p,'lobby').isChecked(),true);
   await checkbox(p,'available').uncheck();
   await checkbox(p,'replies').check();
   await action(row(p,'schedule'),'up').click();
   await action(p,'save').click();
-  const changed=['stats','schedule','active','lobby','replies'];
+  const changed=['stats','schedule','active','attention','lobby','replies'];
   assert.deepEqual(await widgets(p),changed);
   await p.reload();
   assert.deepEqual(await widgets(p),changed);
   assert.equal(await records(p),saved);
   await customize(p).click();
+  await action(p,'options').click();
   await action(p,'reset').click();
   await action(p,'save').click();
   await p.reload();
   assert.deepEqual(await widgets(p),defaults);
+  assert.equal(await records(p),saved);
+});
+
+test('Live dashboard editing resizes the actual widgets, reflows neighbors and saves the mobile order',async t=>{
+  const p=await dashboard(t),saved=await records(p);
+  const slot=id=>p.locator('[data-slot="'+id+'"]');
+  const size=(id,key)=>row(p,id).locator('[data-size="'+key+'"]');
+  const original=await slot('active').boundingBox();
+  await p.evaluate(()=>window.originalGrid=document.querySelector('.active-grid'));
+  await customize(p).click();
+  assert.equal(await p.locator('dialog[open]').count(),0);
+  const handle=await slot('active').locator('[data-edge=se]').boundingBox();
+  const x=handle.x+handle.width/2,y=handle.y+handle.height/2;
+  await p.mouse.move(x,y);
+  await p.mouse.down();
+  await p.mouse.move(x+original.width/2,y,{steps:7});
+  const expanded=await slot('active').boundingBox();
+  assert.ok(expanded.width>original.width);
+  assert.ok((await slot('schedule').boundingBox()).y>=expanded.y+expanded.height);
+  await p.mouse.move(x-original.width/4,y+68,{steps:8});
+  assert.equal(await size('schedule','w').inputValue(),'3');
+  assert.ok(await p.evaluate(()=>window.originalGrid===document.querySelector('.active-grid')));
+  await p.mouse.up();
+  assert.equal(await size('active','w').inputValue(),'3');
+  assert.equal(await size('active','h').inputValue(),'7');
+  await action(p,'options').click();
+  await size('schedule','h').selectOption('7');
+  await action(p,'options').click();
+  await slot('active').dragTo(slot('schedule'));
+  await action(p,'save').click();
+  await p.reload();
+  assert.deepEqual(await widgets(p),['stats','schedule','active','attention','available','lobby']);
+  const changed=await slot('active').boundingBox();
+  assert.ok(changed.width<original.width && changed.height>original.height);
+  assert.ok(Math.abs(changed.width-(await slot('schedule').boundingBox()).width)<1);
+  await customize(p).click();
+  await action(p,'options').click();
+  await size('active','w').selectOption('6');
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');
+  assert.equal((await slot('active').boundingBox()).width,changed.width);
+  for(const width of [1280,1024,800,390,320]){
+    await p.setViewportSize({width,height:844});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+      [...document.querySelectorAll('[data-widget],.active-grid')].every(el=>el.scrollWidth<=el.clientWidth+1)),String(width));
+  }
+  assert.ok((await slot('active').boundingBox()).y>(await slot('schedule').boundingBox()).y);
+  assert.equal(await records(p),saved);
+});
+
+test('Touch editing changes height and order without moving jobs, and a canceled hide restores the widget',async t=>{
+  const p=await dashboard(t,390),saved=await records(p);
+  const session=await p.context().newCDPSession(p);
+  const touch=(type,x,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+  const drag=async(handle,dy)=>{
+    const box=await handle.boundingBox();
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    await touch('touchStart',x,y);
+    for(let i=1;i<=6;i++)await touch('touchMove',x,y+dy*i/6);
+    await touch('touchEnd');
+  };
+  const active=p.locator('[data-slot=active]');
+  await customize(p).tap();
+  const before=await active.boundingBox();
+  await drag(active.locator('[data-edge=s]'),-68);
+  assert.ok((await active.boundingBox()).height<before.height);
+  await drag(active.locator('.widget-grab'),-75);
+  assert.deepEqual((await widgets(p)).slice(0,2),['active','stats']);
+  await action(p,'save').tap();
+  await p.reload();
+  assert.equal((await widgets(p))[0],'active');
+  assert.ok((await active.boundingBox()).height<before.height);
+  await customize(p).tap();
+  await active.getByRole('button',{name:'Hide Active jobs'}).tap();
+  assert.equal(await active.count(),0);
+  await action(p,'cancel').tap();
+  assert.equal((await widgets(p))[0],'active');
   assert.equal(await records(p),saved);
 });
 
@@ -94,10 +175,12 @@ test('On a phone an empty dashboard can be rebuilt and visits edited with the ot
   await fits();
   await customize(p).tap();
   await fits();
+  await action(p,'options').tap();
   for(const key of defaults)await checkbox(p,key).uncheck();
   await action(p,'save').tap();
   assert.deepEqual(await widgets(p),[]);
   await customize(p).tap();
+  await action(p,'options').tap();
   await checkbox(p,'schedule').check();
   await action(p,'save').tap();
   await p.reload();
@@ -197,7 +280,10 @@ test('An unknown platform falls back to Windows and both mobile previews reopen 
   const p=await dashboard(t,320,'X11; Linux x86_64');
   for(const width of [320,390]){
     await p.setViewportSize({width,height:680});
-    if(width===390)await p.locator('nav [data-go=settings]').tap();
+    if(width===390){
+      await p.locator('[data-more]').tap();
+      await p.locator('dialog [data-go=settings]').tap();
+    }
     await p.locator('[data-board=preview]').click();
     await p.frameLocator('.lobby-frame').locator('#lobby').waitFor();
     const dialog=await guide(p,p.locator('.preview-window'));

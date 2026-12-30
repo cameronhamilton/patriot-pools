@@ -58,8 +58,6 @@ html[data-theme="dark"] .metric.chosen svg{color:var(--on-accent)}
 .metric.chosen{background:#f6faff;box-shadow:inset 0 -2px var(--pool)}
 .metric.chosen svg{background:var(--action);color:white}
 #attention{scroll-margin-top:98px}
-.crew-choices label{border-radius:9px;padding:9px;background:var(--bg);font-size:14px;display:flex;align-items:center;gap:5px}
-.crew-choices label:has(:checked){background:var(--wash);color:var(--action-dark)}
 dialog.preview-window{width:min(96vw,max(560px,calc(160dvh - 268px)))}
 .preview-window .dlg-main{padding:0}
 .screen-wrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}

@@ -19,6 +19,7 @@
     dash:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     jobs:'M3 7h18v13H3zM9 7V4h6v3M3 12h18M10 12v2h4v-2',
     cust:'M14 19v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M11.5 7A3.5 3.5 0 114.5 7a3.5 3.5 0 017 0M16 4a3 3 0 010 6M17 13q5 0 5 6',
+    crew:'M3 15v-1a9 9 0 0 1 6-8.5M21 15v-1a9 9 0 0 0-6-8.5M9 11V4h6v7M2 15h20v4H2z',
     cal:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h3M14 14h2M8 17h2',
     log:'M21 12a9 9 0 01-13 8l-5 1 1-5A9 9 0 1121 12zM8 10h8M8 14h5',
     settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 014 0M17 17a2 2 0 11-4 0 2 2 0 014 0',
@@ -63,6 +64,7 @@
     P.hideSuggestions?.();
     if(dialog.contains(alert))document.body.append(alert);
     if(dialog.open)dialog.close();
+    chrome.querySelector('[data-more]')?.setAttribute('aria-expanded','false');
     dialog.replaceChildren();
     dialog.className='';
     if(outdated)refreshRecords();
@@ -76,7 +78,12 @@
     return dialog;
   }
   dialog.addEventListener('cancel',ev=>{ev.preventDefault();close()});
-  dialog.onclick=ev=>{ if(ev.target===dialog && ev.target.getBoundingClientRect().top>ev.clientY)close() };
+  dialog.onclick=ev=>{
+    if(ev.target!==dialog)return;
+    const rect=dialog.getBoundingClientRect();
+    if(ev.clientY<rect.top || (dialog.classList.contains('office-more-sheet') &&
+      (ev.clientX<rect.left || ev.clientX>rect.right)))close();
+  };
   function commit(label,mutate,opts={}){
     if(outdated){toast('This form is out of date. Close it and reopen the latest record.');return false}
     if(P.preview||damaged||!canWrite()) {toast('This view is read-only.');return false}
@@ -118,6 +125,24 @@
     return true;
   }
   const sidebarKey='pp.office.sidebar';
+  const phone=matchMedia('(max-width:900px)');
+  const moreLinks=['dash/dispatch','materials','cust','crew','settings'];
+  function officeSection(){
+    const [key,sub]=P.route;
+    return key==='dash'&&sub&&!['board','attention'].includes(sub)?'dash/dispatch':key;
+  }
+  function showMore(){
+    const current=officeSection();
+    const links=moreLinks.map(key=>{
+      const dispatch=key==='dash/dispatch';
+      return `<a href="#/${key}" data-go="${key}" ${key===current?'aria-current="page"':''}>
+        ${icon(dispatch?'route':key)}<span>${dispatch?'Dispatch':P.views.admin[key]}</span>${icon('chevron')}
+      </a>`;
+    });
+    const sheet=modal('More',`<nav aria-label="More office pages">${links.join('')}</nav>`);
+    sheet.classList.add('office-more-sheet');
+    chrome.querySelector('[data-more]').setAttribute('aria-expanded','true');
+  }
   let compact=false;
   try{compact=localStorage.getItem(sidebarKey)==='compact'}catch{}
   function setSidebar(){
@@ -162,6 +187,7 @@
     update();
   }
   chrome.addEventListener('click',ev=>{
+    if(ev.target.closest('[data-more]'))showMore();
     if(ev.target.closest('[data-sidebar]')){
       compact=!compact;
       setSidebar();
@@ -193,11 +219,15 @@
     const switcher=P.portal!==null?'':P.preview?'<button class="btn ghost sm" data-session="return">Return to office</button>':
       `<button class="view-as" data-session="switch"><span class="user-dot">${e(P.actorName().slice(0,1))}</span><span>${e(P.actorName())}</span>${icon('down')}</button>`;
     const office=P.role==='admin';
-    const dispatch=office&&current==='dash'&&P.route[1]&&!['board','attention'].includes(P.route[1]);
+    const mobile=office&&phone.matches;
+    const active=office?officeSection():current;
+    const more=mobile?`<button type="button" data-more aria-haspopup="dialog" aria-controls="dialog" aria-expanded="${dialog.classList.contains('office-more-sheet')}"
+      ${moreLinks.includes(active)?'aria-current="page"':''}>${icon('dots')}<span>More</span></button>`:'';
     const menu=`<nav aria-label="Main navigation">${Object.entries(nav).map(([key,title])=>{
-      const shortcut=office&&key==='cal'?`<button class="dispatch-link" data-go="dash/dispatch" title="Dispatch" ${dispatch?'aria-current="page"':''}>${icon('route')}<span>Dispatch</span></button>`:'';
-      return shortcut+`<a data-go="${key}" title="${title}" href="#/${key}" ${current===key&&!dispatch?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`;
-    }).join('')}</nav>`;
+      if(mobile&&moreLinks.includes(key))return '';
+      const shortcut=office&&!mobile&&key==='cal'?`<button class="dispatch-link" data-go="dash/dispatch" title="Dispatch" ${active==='dash/dispatch'?'aria-current="page"':''}>${icon('route')}<span>Dispatch</span></button>`:'';
+      return shortcut+`<a data-go="${key}" title="${title}" href="#/${key}" ${active===key?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${badges[key]?`<b>${badges[key]}</b>`:''}</a>`;
+    }).join('')}${more}</nav>`;
     const restoreFocus=chrome.querySelector('[data-theme-toggle]')===document.activeElement;
     chrome.innerHTML=office?officeChrome(brand,menu,switcher):brand+menu+switcher;
     if(office)setSidebar();
@@ -217,7 +247,7 @@
       page.innerHTML='<section class="panel empty"><h1>Project unavailable</h1><p>This demo link only works in the browser holding the project. Contact the office for help.</p></section>';
       return;
     }
-    const pages={dash:P.dashboard,materials:()=>P.operations([]),jobs:P.jobsPage,cust:P.customersPage,cal:P.calendarPage,log:P.inboxPage,settings:P.settingsPage,today:P.todayPage};
+    const pages={dash:P.dashboard,materials:()=>P.operations([]),jobs:P.jobsPage,cust:P.customersPage,crew:P.crewPage,cal:P.calendarPage,log:P.inboxPage,settings:P.settingsPage,today:P.todayPage};
     page.innerHTML=P.role==='customer'?P.portalPage(P.job(P.actor)):pages[key]();
     header();
     P.hydrate(page);
@@ -323,6 +353,11 @@
   // Acquire the lease before the first render can acknowledge a notice.
   try{if(P.portal===null||P.job(P.portal))own()}catch{P.readOnly=true}
   P.startNavigation();
+  phone.addEventListener('change',()=>{
+    if(P.role!=='admin')return;
+    if(dialog.classList.contains('office-more-sheet'))close();
+    header();
+  });
   window.addEventListener('storage',onData);
   window.addEventListener('pagehide',()=>{
     if(editor()?.id===tab)localStorage.removeItem(leaseKey);

@@ -86,6 +86,56 @@ test('Job route ignores the prior filter. Changes preserve proposals and a singl
   },detached),true);
 });
 
+test('Materials creates an order from the main page with only the selected job’s steps', async t => {
+  const {page,click,link,field,noOverflow}=await office(t,320);
+  const [maple,bramble]=await page.evaluate(()=>Pools.state.jobs);
+  await page.evaluate(()=>Pools.go('materials/received'));
+  await noOverflow();
+  await click('+ Add material');
+  assert.equal(await field('jobId').inputValue(),'');
+  assert.ok(await field('taskId').isDisabled());
+  assert.doesNotMatch(await field('jobId').innerText(),/Juniper Trace/);
+  await field('jobId').selectOption(maple.id);
+  await field('taskId').selectOption({label:'Drop off tile'});
+  assert.ok(await page.locator('#wkDeliveryHint').isVisible());
+  await field('jobId').selectOption(bramble.id);
+  assert.equal(await field('taskId').inputValue(),'');
+  assert.doesNotMatch(await field('taskId').innerText(),/Drop off tile/);
+  assert.ok(await page.locator('#wkDeliveryHint').isHidden());
+  await field('name').fill('Glass water');
+  await page.getByRole('option',{name:'Glass waterline tile',exact:true}).click();
+  await field('qty').fill('4');
+  await field('unit').fill('boxes');
+  await field('orderRef').fill('PO-41');
+  await field('status').selectOption('ordered');
+  await noOverflow();
+  await click('Save material');
+  const saved=await page.evaluate(()=>Pools.state.materials.at(-1));
+  assert.equal(saved.jobId,bramble.id);
+  assert.equal(saved.taskId,'');
+  assert.equal(saved.status,'ordered');
+  assert.equal(saved.name,'Glass waterline tile');
+  assert.ok(saved.orderedAt);
+  assert.ok(await page.locator('.op-orders [data-w-id="'+saved.id+'"]').first().isVisible());
+  await click('Undo');
+  assert.ok(await page.evaluate(()=>!Pools.state.materials.some(m=>m.orderRef==='PO-41')));
+  await link('All');
+  await click('+ Add material');
+  await field('jobId').selectOption(maple.id);
+  await field('taskId').selectOption({label:'Drop off tile'});
+  await field('name').fill('Sample sealant');
+  await click('Save material');
+  await page.reload();
+  const entry=await page.evaluate(()=>Pools.state.materials.at(-1));
+  assert.equal(entry.jobId,maple.id);
+  assert.equal(entry.status,'order');
+  assert.equal(entry.taskId,maple.tasks.find(t=>t.title==='Drop off tile').id);
+  await page.evaluate(()=>{Pools.replaceData(Pools.migrate({jobs:[]}));Pools.go('materials')});
+  await click('+ Add material');
+  await click('+ New job');
+  assert.ok(await field('address').isVisible());
+});
+
 test('Record installation, archive and retrieve the original warranty record after reopening', async t => {
   const {page,click,link,field,noOverflow}=await office(t,390);
   await noOverflow();
@@ -122,7 +172,7 @@ test('Record installation, archive and retrieve the original warranty record aft
 
 test('Create a contact and job, then schedule, move and undo field work on a phone', async t => {
   const {page,click,link,field,noOverflow}=await office(t,390);
-  await click('+ New job');
+  await click('+ Add job');
   await field('address').fill('101 Test Lane');
   await field('client').fill('Sample Customer');
   await field('template').uncheck();

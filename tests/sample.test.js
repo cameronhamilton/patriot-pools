@@ -10,6 +10,91 @@ require('../app/features/work');
 require('../app/features/materials');
 const P = globalThis.Pools;
 
+test('Every demo job has a named crew, job roles and individual owners for all steps and visits',()=>{
+  const s=P.resetData();
+  assert.equal(new Set(s.people.map(p=>p.email)).size,s.people.length);
+  assert.equal(new Set(s.people.map(p=>p.phone)).size,s.people.length);
+  for(const p of s.people){
+    assert.ok(P.isCrewMember(p)&&p.lastCrewRole);
+    assert.match(p.email,/@example\.com$/);
+    assert.match(p.phone,/^\(919\) 555-01\d\d$/);
+    assert.ok(s.jobs.every(j=>j.phone!==p.phone&&j.email!==p.email));
+  }
+  for(const j of s.jobs){
+    assert.ok(j.memberIds.length>=2&&j.leadId===j.memberIds[0]);
+    assert.equal(new Set(j.memberIds).size,j.memberIds.length);
+    assert.deepEqual(new Set(Object.keys(j.memberRoles)),new Set(j.memberIds));
+    for(const id of j.memberIds){
+      assert.ok(P.crewMember(id,s)&&j.memberRoles[id]);
+      assert.ok(j.tasks.some(t=>t.ownerId===id&&P.committed(t,s)));
+    }
+    for(const t of j.tasks){
+      assert.ok(j.memberIds.includes(t.ownerId));
+      assert.equal(t.who,P.crewMember(t.ownerId,s).name);
+    }
+    for(const a of s.appts.filter(a=>a.jobId===j.id)){
+      assert.ok(j.memberIds.includes(a.crewId));
+      assert.deepEqual(P.conflicts(a,s),[]);
+    }
+  }
+  assert.deepEqual(P.fillSampleAssignments(s),[]);
+});
+
+test('Filling an older demo only completes missing assignments on unchanged examples',()=>{
+  const s=P.resetData();
+  const oak=s.jobs.find(j=>j.number===2429);
+  const [dig,plumbing,pavers,school]=oak.tasks.slice(2);
+  const expected=dig.ownerId;
+  oak.memberIds=[oak.leadId];
+  oak.memberRoles={[oak.leadId]:''};
+  delete P.crewMember(expected,s).lastCrewRole;
+  for(const task of [dig,plumbing,pavers])Object.assign(task,{ownerId:'',who:''});
+  plumbing.description='Custom scope';
+  pavers.quoteId=s.quotes.find(q=>q.status==='sent').id;
+  Object.assign(school,{ownerId:expected,who:P.crewMember(expected,s).name});
+  const original=structuredClone(oak.tasks.slice(3));
+  const unrelated=s.jobs[0];
+  unrelated.client='Another customer';
+  delete unrelated.memberRoles;
+  const untouched=structuredClone(unrelated);
+  const before=structuredClone(s.appts);
+  assert.ok(P.fillSampleAssignments(s).some(c=>c.address===oak.address));
+  assert.equal(P.crewMember(expected,s).lastCrewRole,'Equipment operator');
+  assert.equal(oak.memberRoles[oak.leadId],'');
+  assert.equal(oak.memberRoles[expected],'Equipment operator');
+  assert.equal(dig.ownerId,expected);
+  assert.equal(dig.who,'Casey Morgan');
+  assert.deepEqual(oak.tasks.slice(3),original);
+  assert.deepEqual(unrelated,untouched);
+  assert.deepEqual(s.appts,before);
+  assert.deepEqual(P.fillSampleAssignments(s),[]);
+  Object.assign(dig,{ownerId:'',who:''});
+  oak.history.push({label:'Assignment updated · '+dig.title});
+  assert.deepEqual(P.fillSampleAssignments(s),[]);
+  assert.equal(dig.ownerId,'');
+});
+
+test('Sample assignments can restore a missing person but skip ambiguous names and duplicate jobs',()=>{
+  const s=P.resetData();
+  const only=s.jobs.find(j=>j.number===2429);
+  const lead=P.crewMember(only.leadId,s);
+  s.jobs=[only];
+  s.people=[lead,{...lead,id:P.uid()}];
+  only.memberIds=[];
+  only.leadId='';
+  delete only.memberRoles;
+  for(const task of only.tasks)Object.assign(task,{ownerId:'',who:''});
+  s.jobs.push({...only,id:P.uid()});
+  assert.deepEqual(P.fillSampleAssignments(s),[]);
+  s.jobs.pop();
+  P.fillSampleAssignments(s);
+  assert.equal(only.leadId,'');
+  assert.equal(only.memberIds.length,3);
+  assert.equal(s.people.filter(p=>p.name==='Casey Morgan').length,1);
+  assert.ok(only.tasks.find(t=>t.who==='Casey Morgan').ownerId);
+  assert.deepEqual(P.fillSampleAssignments(s),[]);
+});
+
 test('demo visits, assignments and delivery dates agree across the winter holidays', t => {
   t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,23,6).getTime()});
   const s = P.resetData();
@@ -22,8 +107,10 @@ test('demo visits, assignments and delivery dates agree across the winter holida
     assert.ok(!stops.has(slot),slot);
     stops.add(slot);
     if (a.taskId) assert.equal(j.tasks.find(t => t.id===a.taskId).ownerId,a.crewId);
-    assert.ok(!['2026-11-26','2026-12-25','2027-01-01'].includes(a.date));
-    assert.ok(![0,6].includes(new Date(a.date+'T12:00').getDay()));
+    if(!a.dispatchKey){
+      assert.ok(!['2026-11-26','2026-12-25','2027-01-01'].includes(a.date));
+      assert.ok(![0,6].includes(new Date(a.date+'T12:00').getDay()));
+    }
   }
   for (const j of s.jobs) {
     assert.match(j.email,/@example\.com$/);
@@ -45,6 +132,52 @@ test('demo visits, assignments and delivery dates agree across the winter holida
   const sms = s.log.find(m => m.kind==='text' && m.jobId===tile.jobId);
   assert.ok(sms.body.includes(P.date(visit.date)));
   assert.equal(sms.to,s.jobs.find(j => j.id===tile.jobId).phone);
+});
+
+test('Dispatch has at least three timed job stops every day for nine weeks, including weekends',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,30,9).getTime()});
+  const s=P.resetData();
+  const rounds=s.appts.filter(a=>a.dispatchKey);
+  assert.equal(new Set(rounds.map(a=>a.dispatchKey)).size,rounds.length);
+  assert.equal(new Set(rounds.map(a=>a.jobId)).size,7);
+  for(let d=0;d<63;d++){
+    const day=P.dayOffset(d);
+    const stops=s.appts.filter(a=>a.jobId&&a.date===day&&a.time&&!a.outcome&&P.committed(a,s));
+    assert.ok(stops.length>=3,day);
+    assert.equal(stops.filter(a=>a.dispatchKey).length,Math.max(0,3-stops.filter(a=>!a.dispatchKey).length),day);
+  }
+  for(const a of rounds){
+    const j=s.jobs.find(j=>j.id===a.jobId);
+    assert.ok(!j.archived&&j.memberIds.includes(a.crewId)&&P.crewMember(a.crewId,s));
+    assert.ok(a.internal&&a.time&&a.duration>0&&!a.taskId);
+    assert.ok(!P.publicVisits(j,s).includes(a));
+    assert.deepEqual(P.conflicts(a,s),[]);
+  }
+  assert.deepEqual(P.sampleDispatch(s),[]);
+});
+
+test('Dispatch samples respect existing bookings and only match known demo jobs and owners',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2027,0,9,9).getTime()});
+  const s=P.resetData();
+  s.appts=s.appts.filter(a=>!a.time);
+  const [maple,bramble,lark]=s.jobs;
+  maple.email='another@example.com';
+  bramble.memberIds=[];
+  lark.archived=true;
+  const first=P.sampleDispatch(s)[0];
+  s.appts.push({id:P.uid(),jobId:'',internal:true,date:first.date,time:'07:00',duration:180,
+    title:'Office training',crewId:first.crewId});
+  const before=structuredClone(s);
+  const extra=P.sampleDispatch(s);
+  assert.deepEqual(s,before);
+  assert.equal(extra.filter(a=>a.date===P.ymd()).length,3);
+  assert.ok(extra.every(a=>![maple.id,bramble.id,lark.id].includes(a.jobId)));
+  s.appts.push(...extra);
+  for(const a of extra)assert.deepEqual(P.conflicts(a,s),[]);
+  extra[0].date=P.dayOffset(80);
+  assert.ok(P.sampleDispatch(s).every(a=>a.dispatchKey!==extra[0].dispatchKey));
+  for(const j of s.jobs)j.client='Different customer';
+  assert.deepEqual(P.sampleDispatch(s),[]);
 });
 
 test('office queues include actionable work, with private notes held out of customer updates', () => {

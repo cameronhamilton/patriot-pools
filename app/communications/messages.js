@@ -25,7 +25,9 @@
     P.go('cmsg');
   }
   const channels = [['app','App'],['sms','SMS'],['email','Email']];
-  const channelName = m => m.kind === 'email' ? 'Email' : m.kind === 'text' ? 'SMS' : 'App';
+  // Older saved emails have html and text but no kind. Only render the text.
+  const channelName = m => m.kind==='text' || m.kind==='sms' ? 'SMS' :
+    m.kind==='email' || m.html ? 'Email' : 'App';
   const sendLabel = mode => mode === 'app' ? 'Send reply' : 'Simulate '+(mode === 'email' ? 'email' : 'SMS');
   function reply(s,j,mode,body,subject,answerIds) {
     C.require(body.trim(),'Enter a message.');
@@ -35,13 +37,13 @@
     if (mode === 'app') s.dms.push(client?entry:{...entry,senderName:C.sender(s)});
     else {
       C.require(mode === 'email' ? C.validEmail(j.email) : !!j.phone,'Save a valid recipient on the contact first.');
-      s.log.unshift({...entry,...C.outgoing(s,mode,body),replyText:body,simulated:true,kind:mode === 'sms' ? 'text':'email',to:mode === 'email' ? j.email:j.phone,
-        toName:j.client,address:j.address,subject:mode === 'email' ? subject : ''});
+      s.log.unshift({...entry,...C.notification(s,j,mode,body,mode==='email'?subject:''),replyText:body});
     }
     if (!client) for (const m of P.waiting(j,s)) if (answerIds.includes(m.id)) {
       m.handledAt = at;
       m.replyId = entry.id;
     }
+    if(mode!=='app')return entry.id;
   }
   function messageCard(m,j,client) {
     const mine = client === (m.from === 'client');
@@ -52,10 +54,13 @@
     const link = update ? go(client ? `cupd/${update.id}`:`cust/${j.id}/upd/${update.id}`,`View update${update.photos.length ? ' and photos':''}`) :
       m.quoteId ? go(client ? `cquo/${m.quoteId}`:`cust/${j.id}/quo/${m.quoteId}`,'Review quote') :
       m.milestoneId && client ? go('home/milestone/'+m.milestoneId,'View milestone') : '';
+    const channel=channelName(m);
+    const replay = !client && channel!=='App' ? b('sent',channel==='SMS'?'View SMS':'View email',m.id,'','cm-text') : '';
     return `<article class="cm-bubble cm-tight ${mine ? 'mine':''}">
-      <small>${e(mine ? 'You':label)} · ${channelName(m)}${m.kind ? ' · Simulated':''} · ${C.date(m.at,true)}</small>
+      <small>${e(mine ? 'You':label)} · ${channel}${channel!=='App' ? ' · Simulated':''} · ${C.date(m.at,true)}</small>
       ${name ? `<strong>${e(name)}</strong>`:''}
-      <p class="cm-copy">${e(update ? update.text : m.body || m.text || '')}</p>${link}
+      <p class="cm-copy">${e(update ? update.text : m.body || m.text || '')}</p>
+      ${link||replay?`<div class="cm-row">${link}${replay}</div>`:''}
     </article>`;
   }
   function conversation(j,client=false) {
@@ -143,13 +148,13 @@
   };
   submits.reply = (id,v,form) => {
     const d = Object.fromEntries(new FormData(form));
-    const ok = P.commit('Message saved',s => {
+    const ok = commitMessage('Message saved',s => {
       const j = getJob(s,id,['admin','customer']);
-      reply(s,j,form.dataset.mode || 'app',d.body.trim(),d.subject || '',JSON.parse(form.dataset.answers));
+      return reply(s,j,form.dataset.mode || 'app',d.body.trim(),d.subject || '',JSON.parse(form.dataset.answers));
     },{quiet:true,render:false});
     if (ok) {
       keep(id,{}); P.render();
-      P.toast(form.dataset.mode && form.dataset.mode !== 'app' ? 'Simulated message saved' : 'Message sent in the app');
+      if (!form.dataset.mode || form.dataset.mode==='app') P.toast('Message sent in the app');
     }
   };
   actions.handled = id => P.commit('Marked handled',s=>{
@@ -167,7 +172,7 @@
       .map(m=>({j:P.job(m.jobId),last:m,count:0})).filter(r=>r.j) : tab==='wait' ? active:rows;
     const short={all:'All',crew:'Crew'};
     return `<div class="cm cm-stack cm-messages">
-      <div class="cm-row cm-between"><h1>Messages</h1>${b('new-message','New message','','','btn accent')}</div>
+      <div class="cm-row cm-between"><h1>Messages</h1>${b('new-message','Compose','','','btn accent')}</div>
       <div class="tabs" role="group" aria-label="Message folders">${tabs.map(([k,label])=>`<button type="button" data-cm="go" data-id="log/${k}" aria-label="${e(label)}" aria-pressed="${k===tab}" class="${k===tab?'on':''}">${short[k]?`<span class="cm-full">${e(label)}</span><span class="cm-short">${short[k]}</span>`:e(label)}</button>`).join('')}</div>
       ${s.outbox.length?`<details class="cm-box"><summary>Milestone email delivery · ${s.outbox.filter(o=>o.status!=='sent').length} pending</summary>
       ${s.outbox.map(o=>`<div class="cm-row">${go('cust/'+o.jobId+'/msgs',P.job(o.jobId)?.address)} ${pill(mailLabel[o.status]||'Pending')} ${e(P.job(o.jobId)?.milestones.find(m=>m.id===o.milestoneId)?.name)}</div>`).join('')}</details>`:''}
@@ -178,17 +183,31 @@
         const search = [title,j.address,m.body,m.text,m.subject].join(' ').toLowerCase();
         return `<button type="button" class="cm-linkrow" data-search-row="${e(search)}" data-cm="${sent ? 'sent':'go'}" data-id="${e(sent ? m.id : `cust/${j.id}/msgs`)}">
           <span class="cm-grow cm-inbox-row">
-            <span class="cm-row"><strong>${e(title)}</strong>${count ? pill('Needs reply','warn'):m.kind ? pill('Simulated'):''}</span>
+            <span class="cm-row"><strong>${e(title)}</strong>${count ? pill('Needs reply','warn'):channelName(m)!=='App' ? pill('Simulated'):''}</span>
             <small>${e(j.address)}</small><small class="cm-when">${channelName(m)} · ${C.date(m.at,true)}</small>
             <span class="cm-truncate">${e(m.subject || m.body || m.text)}</span>
           </span></button>`;
       }).join('') || `<p class="cm-quiet">${tab==='wait'?'Everyone has a reply.':'Nothing here yet.'}</p>`}</div></div></div>`;
   }
+  // Only explicit customer sends open a preview. Background deliveries stay in Sent.
+  function commitMessage(label,send,options) {
+    let messageId;
+    const ok=P.commit(label,s=>{ messageId=send(s); },options);
+    if(ok && messageId) actions.sent(messageId);
+    return ok;
+  }
   actions.sent = id => {
     C.require(P.role==='admin');
     const m=[...P.state.log,...P.state.dms].find(x=>x.id===id);
     C.require(m && m.from!=='client');
-    modal(m.subject || channelName(m),`<small>${e(m.to)} · ${C.date(m.at,true)}${m.kind?' · Simulated':''}</small>`+deliveryPreview(m));
+    if(channelName(m)!=='App' && !m.crew) {
+      const dialog=modal(channelName(m)+' preview',deliveryPreview(m)+
+        '<small class="cm-simulation">Simulation only. No message was sent.</small>');
+      if(channelName(m)==='SMS')dialog.classList.add('cm-sms-dialog');
+    } else {
+      modal(m.subject || channelName(m),`<small>${e(m.to)} · ${C.date(m.at,true)}${m.kind?' · Simulated':''}</small>`+
+        (m.senderName?`<strong>From ${e(m.senderName)}</strong>`:'')+`<p class="cm-copy">${e(m.body || m.text)}</p>`);
+    }
   };
   actions['new-message'] = () => {
     C.require(P.role === 'admin');
@@ -216,11 +235,38 @@
   },{jobId:id,close:true});
   const mailLabel = {sent:'Simulated',queued:'Queued',missing:'Missing address',paused:'Paused',held:'Check milestone',failed:'Retry needed'};
   function deliveryPreview(record) {
-    const accent=/^#[\da-f]{6}$/i.test(record.accent)?record.accent:'var(--cm-brand)';
-    return `<div class="cm-tight cm-delivery" style="border-color:${accent}">
-      ${record.senderName?`<strong>From ${e(record.senderName)}</strong>`:''}
-      ${record.replyTo?`<small>Reply to ${e(record.replyTo)}</small>`:''}
-      <p class="cm-copy">${e(record.body || record.text)}</p></div>`;
+    const {toName,to,senderName,replyTo,subject,attach}=record;
+    const when=record.at || record.sentAt;
+    const stamp=when?`<small>${C.date(when,true)}</small>`:'';
+    const copy=e(record.body || record.text).replace(/\bhttps?:\/\/[^\s<]+/gi,url=>
+      `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+    const body=`<p class="cm-copy">${copy}</p>`;
+    const photos=Array.isArray(record.photos)?record.photos:[];
+    const files=(photos.length?`<div class="cm-row">${photos.map((id,i)=>
+      `<img class="cm-thumb" data-file="${e(id)}:t" alt="Shared photo ${i+1}">`).join('')}</div>`:'')+
+      (attach?`<small class="cm-attachment">Attachment · ${e(attach)}</small>`:'');
+    if(channelName(record)==='SMS'){
+      const initials=String(toName||'').trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
+      return `<section class="cm-delivery cm-sms" aria-label="SMS">
+        <div class="cm-sms-contact">
+          <span aria-hidden="true">${e(initials)||P.icon('cust')}</span>
+          <strong>${e(toName||to)}</strong>${toName&&to?`<small>${e(to)}</small>`:''}
+        </div>
+        <div class="cm-sms-content">${stamp}${files}${body}</div>
+      </section>`;
+    }
+    const accent=/^#[\da-f]{6}$/i.test(record.accent)?record.accent:'var(--navy)';
+    const company=record.company || senderName || P.defaults.company;
+    return `<section class="cm-delivery cm-email" aria-label="Email" style="--mail-accent:${accent}">
+      <div class="cm-email-brand">${company==='Patriot Pools'?'<img src="assets/patriot-pools-logo.webp" alt="">':''}${e(company)}</div>
+      <div class="cm-email-envelope">
+        <strong>${e(subject||'(No subject)')}</strong>
+        ${senderName?`<small>From ${e(senderName)}</small>`:''}
+        <small>To ${e([toName,to].filter(Boolean).join(' · '))}</small>
+        ${replyTo?`<small>Reply to ${e(replyTo)}</small>`:''}${stamp}
+      </div>
+      <div class="cm-stack cm-email-content">${body}${files}</div>
+    </section>`;
   }
   function template(s,j,name,kind) {
     const visit=P.publicSchedule(j,s)[0];
@@ -245,7 +291,7 @@
       quoteId=q.id;
       body=C.quoteMessage({...q,previousCents:q.previousCents??C.baseTotal(s,q)})+'\n'+C.portalUrl(j,'cquo/'+q.id);
     }
-    return {...C.outgoing(s,kind,body),subject:kind==='email'?subject:'',...(quoteId?{quoteId}:{})};
+    return {...C.notification(s,j,kind,body,kind==='email'?subject:''),...(quoteId?{quoteId}:{})};
   }
   function summaries(j) {
     const out = P.state.outbox.filter(o=>o.jobId===j.id);
@@ -277,8 +323,10 @@
     if(P.publicSchedule(j).length) options.push(['remind','Appointment reminder']);
     for(const q of C.visibleQuotes(P.state,j).filter(q=>q.status==='sent'&&!q.reviewLink))
       options.push(['quote/'+q.id,'Quote ready · '+q.title+' · revision '+q.version]);
-    const record=o?.sentAt ? o : C.outgoing(P.state,sms?'sms':'email',C.summary(P.state,j,o?.milestoneId));
-    const html=`<small>Simulated ${sms?'SMS':'email'} · ${e(ready?to:'Save a valid recipient on this contact first.')}</small>
+    const record=!o ? template(P.state,j,'progress',mode) : o.sentAt ?
+      P.state.log.find(m=>m.deliveryKey===o.key) || {...o,subject:'Milestone complete'} :
+      C.notification(P.state,j,'email',C.summary(P.state,j,o.milestoneId),'Milestone complete');
+    const html=`<small>Simulated ${sms?'SMS':'email'}${ready?'':' · Save a valid recipient on this contact first.'}</small>
       ${o?'':choice('Message template','template',options,'progress')}
       <div data-delivery>${deliveryPreview(record)}</div>`;
     const dialog=o?.status==='sent'||o&&j.pauseEmail||!ready ? modal('Progress summary',html)
@@ -287,21 +335,22 @@
       dialog.querySelector('[data-delivery]').innerHTML=deliveryPreview(template(P.state,j,ev.target.value,mode));
     };
   };
-  submits.summary=(id,mode,form)=>P.commit('Progress summary simulated',s=>{
+  submits.summary=(id,mode,form)=>commitMessage('Progress summary simulated',s=>{
     const j=getJob(s,id);
     if(mode!=='email'&&mode!=='sms') {
       C.require(s.outbox.some(x=>x.jobId===id&&x.key===mode));
       C.sendQueued(s,mode);
       C.require(s.outbox.find(x=>x.key===mode).status==='sent','Review the milestone and contact before sending.');
-      return;
+      return s.log.find(m=>m.deliveryKey===mode)?.id;
     }
     const sms=mode==='sms';
     C.require(sms?!!j.phone:C.validEmail(j.email),'Missing recipient.');
     const record=template(s,j,form.elements.template.value,mode);
     C.require(form.querySelector('.cm-copy').textContent===record.body,'The project changed. Reopen the preview.');
-    s.log.unshift({id:P.uid(),at:Date.now(),jobId:id,kind:sms?'text':'email',to:sms?j.phone:j.email,address:j.address,toName:j.client,
-      ...record,simulated:true});
-  },{close:true});
+    const messageId=P.uid();
+    s.log.unshift({id:messageId,at:Date.now(),jobId:id,...record});
+    return messageId;
+  },{close:true,quiet:true});
   let timer;
   function schedule() {
     clearTimeout(timer);
@@ -356,6 +405,6 @@
     }
     schedule();
   }
-  Object.assign(C,{conversation,summaries,afterMessages,ask,reply,template,deliveryPreview});
+  Object.assign(C,{conversation,summaries,afterMessages,ask,reply,template,deliveryPreview,commitMessage});
   Object.assign(P,{sendCrew,inboxPage});
 })();
