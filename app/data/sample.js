@@ -459,12 +459,6 @@ function assignment(workspace,source,name) {
   if(owners.length===1)return {jobId:job.id,crewId:owners[0].id};
 }
 
-// Resolve the sample tour against this browser's records, without resetting edits.
-P.sampleTour=workspace=>{
-  const {maple,jordan}=demoData();
-  return {jobId:matchingJob(workspace,maple)?.id,crewId:assignment(workspace,maple,jordan.name)?.crewId};
-};
-
 // Run on a copy for the Settings preview, then on the pending save after approval.
 P.fillSampleAssignments=s=>{
   const {s:demo}=demoData();
@@ -602,7 +596,9 @@ P.extendSampleDispatch=s=>{
   return visits.length;
 };
 P.sampleData=settings=>{
-  const {s,rounds}=demoData(settings);
+  const {s,rounds,maple,jordan}=demoData(settings);
+  // Keep links working after a walkthrough edit, including renames and reassignments.
+  if(globalThis.PoolWorkspace?.tour)s.tour={jobId:maple.id,crewId:jordan.id};
   s.appts.push(...sampleDispatch(s,rounds));
   s.demoDispatchThrough=P.dayOffset(62);
   return s;

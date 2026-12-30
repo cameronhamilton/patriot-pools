@@ -205,7 +205,8 @@
   }
   Object.assign(C,{esc,publicSteps,published,visibleQuotes,baseTotal,thread,summary,milestoneSteps,sendQueued,decide,
     crewName,sender,senderFields,signature,outgoing,notification,
-    portalUrl:(j,route) => (typeof location === 'undefined' ? '' : location.href.split(/[?#]/)[0]) + '?c='+encodeURIComponent(j.id)+'#/'+route});
+    portalUrl:(j,route) => (typeof location === 'undefined' ? '' : location.href.split(/[?#]/)[0]) +
+      (globalThis.PoolWorkspace?.tour?'?tour=1&c=':'?c=')+encodeURIComponent(j.id)+'#/'+route});
   Object.assign(P,{initComms,waiting,badges,queueMilestones});
 })();
 (()=>{

@@ -1,7 +1,7 @@
 // Use the public snapshot for first paint so the TV never reads the private workspace.
 (() => {
   'use strict';
-  const displayKey='pp.lobby.1';
+  const displayKey=PoolWorkspace.key('pp.lobby.1');
   const chromeColor=document.querySelector('meta[name="theme-color"]');
   const lightColor=chromeColor.content;
   // The TV sets a permanent theme in its HTML, including in preview and before a snapshot arrives.

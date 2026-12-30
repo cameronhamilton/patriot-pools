@@ -2,6 +2,7 @@
   'use strict';
   const P=globalThis.Pools;
   const portal=new URLSearchParams(location.search).get('c');
+  const viewKey=PoolWorkspace.key('pp.view');
   const views={
     admin:{dash:'Dashboard',jobs:'Jobs',cal:'Calendar',materials:'Materials',cust:'Customers',crew:'Crew members',log:'Messages',settings:'Settings'},
     worker:{today:'Today',jobs:'My jobs',cal:'Calendar'},
@@ -10,7 +11,7 @@
   const home=()=>Object.keys(views[P.role])[0];
   function session() {
     let stored;
-    try { stored=JSON.parse(sessionStorage.getItem('pp.view')); }catch{}
+    try { stored=JSON.parse(sessionStorage.getItem(viewKey)); }catch{}
     if(portal!==null)return {role:'customer',actor:portal,preview:false};
     if(stored?.role==='worker'&&P.person(stored.actor) || stored?.role==='customer'&&P.job(stored.actor))return stored;
     return {role:'admin',actor:'',preview:false};
@@ -20,7 +21,7 @@
     const info={role,actor,preview};
     if(preview) info.returnTo=P.route.join('/');
     Object.assign(P,info);
-    sessionStorage.setItem('pp.view',JSON.stringify(info));
+    sessionStorage.setItem(viewKey,JSON.stringify(info));
     P.close();
     P.dismissToast();
     history.replaceState({depth:0},'','#/'+(route||home()));
@@ -53,22 +54,24 @@
     else go(fallback||home(),true);
   }
   function openDemo() {
-    const url=new URL(location.href);
-    const screen=url.searchParams.get('demo');
-    if(portal!==null||!['homeowner','dashboard','job','dispatch','crew'].includes(screen))return false;
+    const {screen}=PoolWorkspace;
+    if(!screen)return false;
     // Consume the shortcut once so reloads keep subsequent view changes.
+    const url=new URL(location.href);
     url.searchParams.delete('demo');
+    url.searchParams.set('tour','1');
     history.replaceState(null,'',url);
     if(screen==='dashboard'||screen==='dispatch'){
       switchView('admin','',false,screen==='dispatch'?'dash/dispatch':'dash');
     }else{
-      const {jobId,crewId}=P.sampleTour(P.state);
-      if(screen==='homeowner'&&jobId)switchView('customer',jobId);
-      else if(screen==='job'&&jobId)switchView('admin','',false,'jobs/'+jobId+'/steps/dates');
-      else if(screen==='crew'&&crewId)switchView('worker',crewId);
+      const {jobId,crewId}=P.state.tour||{};
+      if(screen==='homeowner'&&P.job(jobId))switchView('customer',jobId);
+      else if(screen==='job'&&P.job(jobId))switchView('admin','',false,'jobs/'+jobId+'/steps/dates');
+      else if(screen==='crew'&&P.crewMember(crewId))switchView('worker',crewId);
       else{
-        navigate();
-        P.toast('This sample is unavailable in this browser. Use Switch view to choose a different example.');
+        // A backup restored inside the tour may have replaced its sample records.
+        switchView('admin','',false,screen==='crew'?'crew':'jobs');
+        P.toast('This walkthrough was replaced with a backup. Choose a record to explore.');
       }
     }
     return true;

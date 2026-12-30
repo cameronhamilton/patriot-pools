@@ -9,7 +9,8 @@
   function database() {
     if (!opening) {
       opening = new Promise((resolve, reject) => {
-        const request = indexedDB.open('pools-and-spa-files', 1);
+        const name='pools-and-spa-files';
+        const request = indexedDB.open(globalThis.PoolWorkspace?.key(name) ?? name, 1);
         request.onupgradeneeded = () => request.result.createObjectStore('files');
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);

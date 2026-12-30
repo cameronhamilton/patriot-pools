@@ -282,7 +282,7 @@
       }).join('')||`<p class="empty">${replies?'All caught up.':'No urgent items.'}</p>`}</div>
     </section>`;
   }
-  const openLobby=(label='Open lobby display')=>`<a class="btn" href="lobby.html" target="_blank" rel="noopener">${label} <span aria-hidden="true">↗</span></a>`;
+  const openLobby=(label='Open lobby display')=>`<a class="btn" href="${PoolWorkspace.lobbyURL}" target="_blank" rel="noopener">${label} <span aria-hidden="true">↗</span></a>`;
   const addressControl=()=>`<label class="address-control"><input type="checkbox" data-lobby-addresses
     ${P.state.settings.showJobAddresses!==false?'checked':''} ${P.readOnly?'disabled':''}>Show job addresses</label>`;
   document.addEventListener('change',ev=>{
@@ -292,7 +292,14 @@
       s=>{s.settings.showJobAddresses=show},{render:false});
     for(const field of document.querySelectorAll('[data-lobby-addresses]'))field.checked=P.state.settings.showJobAddresses!==false;
   });
-  const castHelp=()=>btn('','cast-help','How to cast','How to cast','cast-help');
+  const castHelp=()=>btn('','cast-help','How to cast',icon('cast')+'<span>How to cast</span>','cast-help');
+  // Both previews use the public TV page. Only a separate top-level tab can
+  // acknowledge that the lobby is open.
+  const lobbyScreen=(thumbnail=false)=>`<div class="screen-wrap">
+    <iframe class="${thumbnail?'lobby-thumb':'lobby-frame'}" src="${PoolWorkspace.lobbyURL}" title="Lobby display"
+      ${thumbnail?'tabindex="-1" aria-hidden="true" inert':''}></iframe>
+    ${thumbnail?btn('','preview','Preview lobby display',icon('eye'),'expand-preview','aria-haspopup="dialog"'):''}
+  </div>`;
   function castGuide(fromPreview){
     const back=fromPreview?btn('','preview','Back to preview','Back to preview','btn ghost'):'';
     P.castGuide(addressControl(),back+openLobby('Open TV display'));
@@ -346,12 +353,12 @@
           <p class="empty" id="no-matches" hidden>${list.length?'No matching jobs.':'All open jobs are on the board.'}</p>
         </section>`,
         lobby:()=>`<section class="lobby-control" data-widget="lobby">
-          <div class="spread"><h2>${icon('tv')} Lobby display</h2>${btn('','preview','Preview lobby display','Preview','preview-link')}</div>
-          <span id="lobbyAck"></span>
-          ${addressControl()}
+          <div class="spread"><h2>${icon('tv')} Lobby display</h2><span id="lobbyAck"></span></div>
+          <div class="lobby-stage">${lobbyScreen(true)}</div>
           <div class="lobby-actions">
-            <a href="lobby.html" target="_blank" rel="noopener">Open lobby display ${icon('arrow')}</a>
+            ${addressControl()}
             ${castHelp()}
+            <a href="${PoolWorkspace.lobbyURL}" target="_blank" rel="noopener" aria-label="Open lobby display">Open display ${icon('arrow')}</a>
           </div>
         </section>`,
         attention:()=>inboxWidget(alerts,false),
@@ -414,13 +421,9 @@
       case 'cast-help':return castGuide(!!target.closest('.preview-window'));
       case 'preview':{
         publishBoard();
-        const dlg=P.modal('Lobby preview','<div class="screen-wrap"><iframe class="lobby-frame" src="lobby.html" title="Lobby display"></iframe></div>',
+        const dlg=P.modal('Lobby preview',lobbyScreen(),
           `<div class="grow">${addressControl()}<p class="sub">Share only the separate lobby tab or window. Keep this preview private.</p></div>${castHelp()}${openLobby()}`);
         dlg.classList.add('preview-window');
-        const wrap=dlg.querySelector('.screen-wrap');
-        const fit=new ResizeObserver(()=>{wrap.firstElementChild.style.transform='scale('+wrap.clientWidth/1280+')'});
-        fit.observe(wrap);
-        dlg.addEventListener('close',()=>fit.disconnect(),{once:true});
         break;
       }
       case 'all-alerts':activeFilter='';return;

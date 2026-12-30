@@ -253,6 +253,67 @@ test('On a phone an empty dashboard can be rebuilt and visits edited with the ot
   await fits();
 });
 
+test('Lobby thumbnail tracks the public board without claiming a separate TV tab',async t=>{
+  const p=await dashboard(t);
+  const widget=p.locator('.lobby-control');
+  const thumb=p.frameLocator('.lobby-thumb');
+  const first=thumb.locator('article').first();
+  const addresses=await p.locator('.active-job .board-link').allTextContents();
+  await first.getByText(addresses[0],{exact:true}).waitFor();
+  assert.deepEqual(await thumb.locator('article h2').allTextContents(),addresses);
+  assert.equal(await thumb.locator('html').getAttribute('data-theme'),'dark');
+  assert.equal(await p.locator('#lobbyAck').innerText(),'Lobby tab unconfirmed');
+  await p.locator('.active-job').last().locator('.grip').dragTo(p.locator('.active-job').first(),{targetPosition:{x:32,y:10}});
+  await first.getByText(addresses.at(-1),{exact:true}).waitFor();
+  await p.evaluate(()=>Pools.commit('Change the assigned crew',s=>{
+    const job=s.jobs.find(j=>j.id===s.board.jobIds[0]);
+    job.leadId=s.people[0].id;
+    job.memberIds=[job.leadId];
+    job.memberRoles={};
+  },{quiet:true}));
+  await first.locator('.crew').getByText('Jordan Lee',{exact:true}).waitFor();
+  assert.equal(await first.locator('.roster span').count(),1);
+  await widget.getByRole('checkbox').uncheck();
+  const label=await p.evaluate(()=>Pools.publicSnapshot().cards[0].label);
+  await first.getByText(label,{exact:true}).waitFor();
+  const text=await thumb.locator('#lobby').innerText();
+  for(const address of addresses)assert.ok(!text.includes(address));
+  await widget.getByRole('button',{name:'Preview lobby display'}).press('Enter');
+  await p.frameLocator('.lobby-frame').getByText(label,{exact:true}).waitFor();
+  assert.equal(await p.locator('#lobbyAck').innerText(),'Lobby tab unconfirmed');
+  await p.keyboard.press('Escape');
+});
+
+test('Lobby thumbnail fits the widget at phone, desktop and live edit sizes',async t=>{
+  const p=await dashboard(t);
+  const thumb=p.locator('.lobby-thumb');
+  const fits=async()=>{
+    const {width,height}=await thumb.boundingBox();
+    assert.ok(width>100&&Math.abs(width-height*16/9)<1);
+    const button=await p.locator('.expand-preview').boundingBox();
+    assert.ok(Math.abs(width-button.width)<1&&Math.abs(height-button.height)<1);
+    assert.ok(await p.locator('.lobby-control').evaluate(el=>
+      el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+    return width;
+  };
+  const initial=await fits();
+  await customize(p).click();
+  await action(p,'options').click();
+  await row(p,'lobby').locator('[data-size=w]').selectOption('6');
+  await row(p,'lobby').locator('[data-size=h]').selectOption('8');
+  assert.ok(await fits()>initial*2);
+  await checkbox(p,'lobby').uncheck();
+  assert.equal(await thumb.count(),0);
+  await checkbox(p,'lobby').check();
+  await p.frameLocator('.lobby-thumb').locator('article').first().waitFor();
+  await row(p,'lobby').locator('[data-size=h]').selectOption('3');
+  await action(p,'save').click();
+  for(const width of [1440,1024,390,320]){
+    await p.setViewportSize({width,height:740});
+    assert.ok(await fits()<initial);
+  }
+});
+
 async function guide(p,scope=p.locator('.lobby-control')){
   await scope.getByRole('button',{name:'How to cast',exact:true}).click();
   const dialog=p.getByRole('dialog',{name:'How to cast',exact:true});

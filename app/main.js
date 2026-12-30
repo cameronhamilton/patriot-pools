@@ -124,7 +124,7 @@
     P.go('settings',true);
     return true;
   }
-  const sidebarKey='pp.office.sidebar';
+  const sidebarKey=PoolWorkspace.key('pp.office.sidebar');
   const phone=matchMedia('(max-width:900px)');
   const moreLinks=['dash/dispatch','materials','cust','crew','settings'];
   function officeSection(){
@@ -264,7 +264,7 @@
   }
   // A single editing lease prevents stale whole-snapshot writes. Portal and office
   // tabs may explicitly transfer editing. No customer records travel over this key.
-  const tab=P.uid(),leaseKey='pp.editor';
+  const tab=P.uid(),leaseKey=PoolWorkspace.key('pp.editor');
   function editor(){
     try{return JSON.parse(localStorage.getItem(leaseKey))}catch{return null}
   }

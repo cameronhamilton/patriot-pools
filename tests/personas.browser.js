@@ -122,7 +122,7 @@ test('Walkthrough links resolve local sample IDs, select the matching view and a
   await page.goto(url+'crew');
   await expectPage(page,'worker','today',/Today/);
   assert.match(await page.locator('main').innerText(),/Jordan Lee/);
-  assert.equal(new URL(page.url()).search,'');
+  assert.equal(new URL(page.url()).search,'?tour=1');
   await page.reload();
   await expectPage(page,'worker','today',/Today/);
   await page.locator('[data-session=switch]').click();
@@ -132,18 +132,71 @@ test('Walkthrough links resolve local sample IDs, select the matching view and a
   await expectPage(page,'admin','dash',/Active jobs/);
 });
 
-test('Walkthrough links respect portal restrictions and leave changed sample records alone',async t=>{
+test('Walkthrough links respect portal restrictions and follow renamed records',async t=>{
   const page=await open(t,origin+'?demo=crew',390);
   await expectPage(page,'worker','today',/Today/);
   await page.goto(origin+'?demo=dispatch&c=missing-project');
   await expectPage(page,'customer',undefined,/Project unavailable/);
   assert.equal(await page.locator('[data-session=switch]').count(),0);
   await page.goto(origin+'?demo=dashboard');
-  await page.evaluate(()=>Pools.commit('Rename',s=>{s.jobs[0].address='Changed address'}));
+  await page.evaluate(()=>Pools.commit('Rename',s=>{
+    s.jobs[0].address='Changed address';
+    s.people[0].name='New name';
+  }));
   await page.goto(origin+'?demo=homeowner');
-  await expectPage(page,'admin','dash',/Active jobs/);
-  assert.match(await page.locator('#toast').innerText(),/sample is unavailable/);
-  assert.equal(await page.evaluate(()=>Pools.state.jobs[0].address),'Changed address');
+  await expectPage(page,'customer','home',/Decking & finishes/);
+  assert.equal(await page.evaluate(()=>Pools.job(Pools.actor).address),'Changed address');
+  await page.goto(origin+'?demo=crew');
+  await expectPage(page,'worker','today',/Today/);
+  assert.match(await page.locator('main').innerText(),/New name/);
+});
+
+test('Linked screenshots work alongside older and customized office records without touching their TV board',async t=>{
+  const context=await browser.newContext();
+  t.after(()=>context.close());
+  const page=await context.newPage();
+  await page.goto(origin);
+  const original=await page.evaluate(()=>{
+    Pools.commit('Change office records',s=>{
+      s.jobs[0].address='Office only';
+      s.people[0].name='Office crew';
+      s.board.jobIds=[];
+      s.settings.showJobAddresses=false;
+    });
+    localStorage.setItem('pp.office.widgets',JSON.stringify({order:['stats','active','available','attention','schedule','lobby'],hidden:['lobby']}));
+    return localStorage.getItem(Pools.KEY);
+  });
+  const tour=await context.newPage();
+  await tour.goto(origin+'?demo=homeowner');
+  await expectPage(tour,'customer','home',/Decking & finishes/);
+  assert.equal(await tour.evaluate(()=>Pools.job(Pools.actor).client),'Delia Fairmont');
+  assert.equal(await tour.evaluate(()=>Pools.readOnly),false);
+  await tour.goto(origin+'?demo=crew');
+  await expectPage(tour,'worker','today',/Today/);
+  assert.match(await tour.locator('main').innerText(),/Jordan Lee/);
+  await tour.goto(origin+'?demo=job');
+  await expectPage(tour,'admin','jobs',/740 Maple Fern Way/);
+  await tour.goto(origin+'?demo=dispatch');
+  assert.match(await tour.locator('.op-list h2').innerText(),/Stops/);
+  await tour.goto(origin+'?demo=dashboard');
+  await tour.frameLocator('.lobby-thumb').getByText('740 Maple Fern Way',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await tour.locator('.lobby-actions a').getAttribute('href'),'lobby.html?tour=1');
+  assert.equal(await page.evaluate(()=>localStorage.getItem(Pools.KEY)),original);
+  assert.equal(await page.evaluate(()=>Pools.readOnly),false);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(Pools.displayKey)).cards),[]);
+  await tour.goto(origin);
+  assert.equal(await tour.evaluate(()=>Pools.state.jobs[0].address),'Office only');
+});
+
+test('An existing v4 workspace is not migrated or replaced by a walkthrough link',async t=>{
+  const page=await open(t,origin+'lobby.html');
+  const legacy=JSON.stringify(require('./fixtures/v4-backup.json'));
+  await page.evaluate(raw=>localStorage.setItem('pools-and-spa.v4',raw),legacy);
+  await page.goto(origin+'?demo=homeowner');
+  await expectPage(page,'customer','home',/Decking & finishes/);
+  assert.match(await page.locator('main').innerText(),/7 of 13 steps complete/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('pools-and-spa.v4')),legacy);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('pools-and-spa.v5')),null);
 });
 
 test('The company logo returns to the right home screen for each persona',async t=>{

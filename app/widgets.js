@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const P=globalThis.Pools, W=P.work, e=P.esc;
-  const key='pp.office.widgets';
+  const key=PoolWorkspace.key('pp.office.widgets');
   const titles={
     stats:'Job overview',active:'Active jobs',available:'Available jobs',attention:'Needs attention',
     schedule:'Schedule',lobby:'Lobby display',replies:'Customer replies',

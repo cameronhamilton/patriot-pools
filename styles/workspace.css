@@ -61,7 +61,6 @@
 .card-foot button:hover,.step-pick:hover{text-decoration:underline;color:var(--action)}
 .lobby-control{border-radius:17px;padding:22px;background:linear-gradient(125deg,#15294a,#164e74);color:white}
 .lobby-control h2{font-size:16px}
-.lobby-control .preview-link{color:#b4efff;font-size:13px;font-weight:600}
 .lobby-control a{margin-top:18px;justify-content:space-between;border-top:1px solid #ffffff28;padding-top:13px;color:white;text-decoration:none;font-size:14px}
 .lobby-control #lobbyAck{display:block;color:#bdd6e7;font-size:13px;margin-top:8px}
 .attention-page{max-width:960px;margin:auto}

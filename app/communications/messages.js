@@ -2,7 +2,7 @@
   'use strict';
   const P = globalThis.Pools, C = P.comm;
   const {esc:e,button:b,go,back,pill,actions,submits,getJob,modal,editor,field,area,choice} = C;
-  const draftKey = id => `patriot.draft.${P.role}.${id}`;
+  const draftKey = id => PoolWorkspace.key(`patriot.draft.${P.role}.${id}`);
   const drafts = new Map(), searches = new Map();
   const draft = id => {
     const k = draftKey(id);

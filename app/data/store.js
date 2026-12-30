@@ -2,7 +2,8 @@
 (() => {
   'use strict';
   const P = globalThis.Pools;
-  const SCHEMA = 5, KEY = 'pools-and-spa.v5', LEGACY_KEY = 'pools-and-spa.v4';
+  const key = globalThis.PoolWorkspace?.key ?? (name=>name);
+  const SCHEMA = 5, KEY = key('pools-and-spa.v5'), LEGACY_KEY = key('pools-and-spa.v4');
   const collections = ['jobs', 'contacts', 'people', 'materials', 'appts', 'updates', 'quotes', 'publications', 'dms', 'log', 'outbox'];
   const record = x => x && typeof x === 'object' && !Array.isArray(x);
   const validId = x => typeof x === 'string' && /^[a-zA-Z0-9_.:-]+$/.test(x);

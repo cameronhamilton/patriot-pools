@@ -175,7 +175,7 @@
     update();
     document.fonts.ready.then(fitTitles);
   }
-  const ack=typeof BroadcastChannel==='function'?new BroadcastChannel('pp.lobby.ack'):null;
+  const ack=typeof BroadcastChannel==='function'?new BroadcastChannel(PoolWorkspace.key('pp.lobby.ack')):null;
   const root=document.getElementById('lobby');
   if(!root&&globalThis.Pools){
     let last=0;
