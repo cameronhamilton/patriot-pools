@@ -477,6 +477,43 @@ test('Mobile contact creation and explicit merge keep jobs distinct and preserve
   assert.equal(await p.evaluate(()=>Pools.state.jobs[0].customerId===Pools.state.jobs[1].customerId),false);
 });
 
+test('TV shows the latest dated public completion or falls back to checklist order for older jobs',async t=>{
+  const {p,context,url}=await workspace(t);
+  await p.evaluate(()=>Pools.commit('Older checklist',s=>{
+    const job=s.jobs[0];
+    s.board.jobIds=[job.id];
+    for(const task of Pools.visibleTasks(job,s))delete task.doneAt;
+    Object.assign(job.tasks.find(t=>t.internal),{
+      title:'Confidential purchase',lobbyActivity:'gate',status:'done',doneAt:Date.now()
+    });
+  }));
+  const tv=await context.newPage();
+  await tv.goto(url+'lobby.html');
+  const card=tv.locator('article');
+  assert.equal(await card.locator('.done b').innerText(),'Concrete work');
+  assert.equal(await card.locator('.next b').innerText(),'Material delivery');
+  assert.doesNotMatch(await card.innerText(),/Confidential purchase|Gate layout/);
+  assert.doesNotMatch(await p.evaluate(()=>localStorage.getItem(Pools.displayKey)),/Confidential purchase|"gate"/);
+  await p.evaluate(()=>Pools.commit('Restore partial completion dates',s=>{
+    const job=s.jobs[0], [design,permit,dig]=Pools.visibleTasks(job,s);
+    const internalTime=job.tasks.find(t=>t.internal).doneAt;
+    design.doneAt=internalTime-3000;
+    permit.doneAt=internalTime-1000;
+    dig.doneAt=internalTime-2000;
+    Pools.progress(job,true,s).next.status='blocked';
+  }));
+  await card.locator('.waiting').waitFor();
+  assert.equal(await card.locator('.done b').innerText(),'Permitting');
+  assert.equal(await card.locator('.waiting b').innerText(),'Material delivery');
+  await p.evaluate(()=>Pools.commit('Reopen public steps',s=>{
+    for(const task of Pools.visibleTasks(s.jobs[0],s)){
+      if(task.status==='done')Object.assign(task,{status:'todo',doneAt:null});
+    }
+  }));
+  await card.locator('.done').waitFor({state:'detached'});
+  assert.equal(await card.locator('.waiting b').innerText(),'Material delivery');
+});
+
 test('Lobby activity and step counts follow public progress without copying job text',async t=>{
   const {p,context,click,url}=await workspace(t,{lobbyWidget:true});
   await p.locator('.lobby-control [data-lobby-addresses]').uncheck();

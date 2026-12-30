@@ -50,10 +50,21 @@
     if(P.state.settings.showJobAddresses!==false && j.address.trim())return j.address.trim().slice(0,180);
     return P.lobbyLabelAllowed(j.displayLabel)?j.displayLabel.slice(0,32):'Pool '+Number(j.number);
   }
+  // Imports and older checklists can mark a step done without recording a date.
+  // Prefer the newest timestamp, using checklist order for missing or tied dates.
+  function lastCompleted(j){
+    let last,latest=0;
+    for(const task of P.visibleTasks(j)){
+      if(task.status!=='done')continue;
+      const at=Number(task.doneAt)||0;
+      if(at>=latest){last=task;latest=at}
+    }
+    return last;
+  }
   function snapshot(){
     const cards=P.state.board.jobIds.map(P.job).filter(j=>j&&!j.archived).map(j=>{
       const {done,total,next,pct}=P.progress(j,true);
-      const last=P.visibleTasks(j).filter(t=>t.status==='done'&&t.doneAt).sort((a,b)=>b.doneAt-a.doneAt)[0];
+      const last=lastCompleted(j);
       const status=!total?'planning':!next?(j.handoverAt?'complete':'handover'):
         next.status==='blocked'?'waiting':next.status==='doing'?'doing':'next';
       return {

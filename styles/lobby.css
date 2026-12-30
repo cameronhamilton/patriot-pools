@@ -52,14 +52,18 @@ h2{font-size:1.5em;letter-spacing:-.035em;line-height:1.13;overflow-wrap:anywher
 h2,.event b,.progress b{font-weight:650}
 .heading p{margin-top:.3em;color:var(--muted);text-transform:capitalize}
 .activity{display:grid;align-content:center;gap:.58em;flex:1;padding:.5em 0}
-.event{display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:baseline}
+.event{display:grid;grid-template-columns:1.85em 6.5em minmax(0,1fr);align-items:center}
+.event svg,.crew svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.event svg{width:1.3em;height:1.3em;padding:.18em;border-radius:50%;stroke-width:2.25;background:#203f61;color:var(--action)}
 .event.next span{color:var(--action)}
 .event.done{color:var(--muted)}
-.event.done b{font-weight:inherit}
+.event.done svg{color:#71e4cc;background:#124243}
+.event.done b{font-weight:inherit;color:var(--ink)}
 .event.waiting{color:var(--hold)}
+.event.waiting svg{color:inherit;background:#48273b}
 .bottom{padding-top:.65em;border-top:1px solid var(--line);display:grid;gap:.5em}
 .crew{gap:.55em;min-width:0}
-.crew svg{width:1.2em;height:1.2em;color:var(--muted);flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.crew svg{width:1.2em;height:1.2em;color:var(--muted);flex:none;stroke-width:1.9}
 .roster{
   display:flex;flex-wrap:wrap;column-gap:1.35em;align-content:start;
   height:1.33em;line-height:1.33;overflow:hidden;min-width:0;
