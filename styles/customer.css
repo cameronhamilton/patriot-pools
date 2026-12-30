@@ -81,6 +81,9 @@ html[data-theme="dark"] .cm-bubble.mine{background:#1c3b5b}
 .cm-channels .btn.ghost{background:none;border-color:transparent;color:var(--cm-quiet)}
 .cm-channels .btn.ghost:hover{background:var(--cm-tint);color:var(--cm-brand)}
 .cm-channels .btn.sm{min-width:60px;min-height:30px;padding:4px 10px}
+.cm-short{display:none}
+.cm-reply-actions [data-signature]{flex-basis:100%;font-size:13px;color:var(--cm-quiet)}
+.cm-reply-actions summary{cursor:pointer;color:var(--cm-brand);font-weight:560}
 .cm-quote{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,21%) minmax(90px,14%) 132px;gap:12px;align-items:center}
 .cm-quotes{border-top:1px solid var(--cm-line)}
 .cm-quotes .cm-quote{padding-top:14px}
@@ -142,3 +145,92 @@ html[data-theme="dark"] .cm-bubble.mine{background:#1c3b5b}
 .op-compare button{border:1px solid var(--line);background:var(--inset);color:var(--ink);border-radius:10px;padding:6px;cursor:zoom-in}
 .op-compare button:disabled{opacity:1;cursor:default}
 .op-compare img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;margin-bottom:5px}
+
+/* Keep the customer and reply controls in view. The message history takes
+   the remaining room. A short screen can scroll the whole page as well. */
+@media(max-width:900px){
+  .contact-chat,.contact-chat>.cm,.contact-chat .cm-conversation{display:flex;flex-direction:column}
+  .contact-chat{gap:0;min-height:calc(100dvh - 150px - env(safe-area-inset-bottom))}
+  .contact-chat+.cm{margin-top:10px}
+  .contact-chat>.cm,.contact-chat .cm-conversation{flex:1 0 auto}
+  .contact-chat .cm-conversation{gap:8px;padding:0;border:0;box-shadow:none}
+  .contact-chat .cm-thread-heading h2,.contact-chat .cm-thread-heading:not(:has(.cm-status)){display:none}
+  .contact-chat .cm-thread-heading>.cm-row{width:100%;justify-content:space-between;padding-top:6px}
+  .contact-chat .cm-thread{flex:1 0 108px;min-height:0;max-height:none;margin-top:5px;padding:5px 0 2px;gap:10px}
+  .cm-thread.cm-has-earlier{mask-image:linear-gradient(transparent,#000 16px)}
+  .contact-chat .cm-bubble{padding:9px 12px;max-width:min(92%,62ch);font-size:14px}
+  .contact-chat .cm-bubble .cm-text{min-height:36px;font-size:14px}
+  .contact-chat .cm-conversation form{padding-top:9px;gap:8px}
+  .contact-chat .cm-reply-channel{gap:6px 10px}
+  .contact-chat .cm-channels{flex:1 0 220px;max-width:360px;min-width:0}
+  .contact-chat .cm-channels .btn{flex:1;min-height:38px}
+  .contact-chat [data-recipient]{flex:1 1 250px;font-size:13px;line-height:1.35}
+  .contact-chat [data-subject] .field{display:flex;gap:10px;align-items:center}
+  .contact-chat [data-subject] input{flex:1;min-width:0;padding-block:8px}
+  .contact-chat .cm-reply span{display:none}
+  .contact-chat textarea{height:clamp(60px,9dvh,100px);min-height:52px;scroll-margin-bottom:58px}
+  .contact-chat .cm-reply-actions .btn{min-height:44px}
+  .contact-chat .cm-reply-actions small{flex:1}
+  .contact-chat .cm-reply-actions [data-signature]:not([open]){flex:1}
+  .contact-chat [data-signature] summary{line-height:1.35;padding-block:12px}
+  .contact-chat [data-signature]:not([hidden],[open])+small{display:none}
+  .contact-detail .cm-box:not(.cm-conversation){padding:14px}
+  .contact-detail .cm-progress-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cm-progress-actions [data-cm=pause]{grid-column:1/-1}
+  .contact-detail .cm-progress-actions .btn{min-height:44px;padding-inline:6px}
+  .contact-detail .cm-versions>.cm-tight{padding:12px}
+  .contact-detail .cm-submission>.cm-row .btn{flex:1}
+  .cm-messages .cm-inbox{padding:12px 12px 2px}
+}
+@media(max-width:550px){
+  .contact-chat [data-mode=app] [data-recipient]{display:none}
+  .contact-chat .cm-channels{max-width:none}
+  .contact-chat .cm-bubble{font-size:15px}
+  .cm-messages .cm-full{display:none}
+  .cm-messages .cm-short{display:inline}
+  .cm-messages .tabs{flex-wrap:nowrap;gap:0;border-bottom:1px solid var(--cm-line)}
+  .cm-messages .tabs button{flex:1 0 auto;min-height:44px;font-size:13px;border-radius:0;border-bottom:3px solid transparent;padding:9px 3px}
+  .cm-messages .tabs button.on{background:none;color:var(--ink);border-color:var(--flag-red)}
+  .cm-messages .cm-inbox{padding:0;border:0;box-shadow:none}
+  .cm-messages .cm-inbox-row .cm-row{gap:4px}
+  .cm-messages .cm-linkrow::after{display:none}
+  .cm-messages .cm-linkrow{padding-block:12px}
+  .cm-messages .cm-inbox-row strong{flex:1}
+  .cm-messages .cm-truncate{color:var(--cm-ink)}
+  .contact-detail .cm-quote{grid-template-columns:minmax(0,1fr) auto}
+  .contact-detail .cm-quote>.btn{padding-inline:8px;min-height:42px}
+}
+@media(max-width:360px){
+  .contact-chat .cm-reply-actions summary{font-size:12px}
+  .contact-chat .cm-reply-actions .btn,.cm-messages .btn{padding-inline:10px}
+  .contact-detail .cm-box:not(.cm-conversation){padding:11px}
+  .contact-detail .cm-quote .cm-status{font-size:12px}
+  .contact-detail .cm-submission>.cm-row:first-child strong{flex:1}
+}
+@media(max-width:900px) and (max-height:670px){
+  .contact-chat .cm-thread{flex-basis:92px;margin-top:0;padding-top:2px}
+  .contact-chat .cm-conversation,.contact-chat .cm-conversation form{gap:6px}
+  .contact-chat .cm-bubble{font-size:14px;padding:7px 10px}
+  .contact-chat [data-recipient]{font-size:12px}
+  .contact-chat .cm-thread-heading>.cm-row{padding-top:4px}
+  .contact-chat textarea{height:54px}
+}
+@media(min-width:540px) and (max-width:900px) and (max-height:520px){
+  .contact-chat .cm-conversation{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows:auto minmax(90px,1fr);padding-top:6px;gap:4px 12px
+  }
+  .contact-chat .cm-thread-heading{grid-area:1/1}
+  .contact-chat .cm-thread{grid-area:2/1;contain:size}
+  .contact-chat .cm-conversation form{grid-area:1/2/3/3;padding:0 0 0 12px;border:0;border-left:1px solid var(--line)}
+  .contact-chat [data-mode=app] [data-recipient]{display:none}
+  .contact-chat .cm-channels{max-width:none}
+  .contact-chat .cm-reply-actions .btn{padding-inline:9px}
+  .contact-chat .cm-reply-actions summary{font-size:12px}
+}
+@media(min-width:650px) and (max-width:900px) and (max-height:520px){
+  .contact-chat{min-height:calc(100dvh - 126px - env(safe-area-inset-bottom))}
+  .contact-chat .cm-conversation form{gap:4px}
+  .contact-chat textarea{min-height:48px;height:48px}
+  .contact-chat [data-subject] input{padding-block:5px}
+}

@@ -278,15 +278,34 @@ test('contact import reads mapped CSV and adds no jobs, exports updated fields a
   assert.throws(()=>P.parseTable('"unfinished'),/incomplete/);
 });
 
+test('Roster additions use individual names and reuse existing people across imports', () => {
+  const s=P.resetData(), count=s.people.length;
+  const person=P.addMember(s.people,'  Róisín   O’Keefe ');
+  assert.equal(person.name,'Róisín O’Keefe');
+  assert.equal(person.type,'person');
+  assert.equal(P.addMember(s.people,'RÓISÍN O’Keefe'),person);
+  for(const value of ['  ','In-house crew','555-555-0199','test@example.com'])assert.throws(()=>P.addMember(s.people,value));
+  assert.equal(s.people.length,count+1);
+  const team={id:P.uid(),type:'crew',name:'Original group'};
+  s.people.push(team);
+  const sheet=P.readSheet('Address\tStep\tAssigned to\n100 Test Lane\tDig\tróisín  o’keefe\n100 Test Lane\tTile\tOriginal group','jobs');
+  const {next,count:rows}=P.planImport(s,sheet);
+  assert.equal(rows,1);
+  assert.equal(next.jobs.at(-1).tasks[0].ownerId,person.id);
+  assert.equal(next.people.length,s.people.length);
+  assert.equal(P.crewMember(team.id,next),undefined);
+});
+
 test('explicitly confirmed import follows a task reassignment without overwriting a separate appointment owner', () => {
   const state = P.resetData();
   const job = state.jobs[2], task = job.tasks.find(t => t.title==='Backfill trenches');
   const linked = state.appts.find(a => a.taskId===task.id);
   const other = state.people.find(p => p.id !== task.ownerId);
   state.appts.push({...linked,id:'independent',crewId:other.id});
-  const sheet = P.readSheet(job.address+'\t'+task.title+'\tNew crew\tComplete','jobs');
+  const sheet = P.readSheet(job.address+'\t'+task.title+'\tJamie   Cole\tComplete','jobs');
   const {next} = P.planImport(state,sheet);
-  const assigned = next.people.find(p => p.name==='New crew');
+  const assigned = next.people.find(p => p.name==='Jamie Cole');
+  assert.ok(P.isCrewMember(assigned));
   assert.equal(next.appts.find(a => a.id===linked.id).crewId,assigned.id);
   assert.equal(next.appts.find(a => a.id==='independent').crewId,other.id);
   assert.deepEqual(next.outbox,[]);

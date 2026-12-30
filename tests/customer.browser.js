@@ -5,14 +5,15 @@ const {chromium}=require('playwright');
 const serve=require('../scripts/serve.js');
 const path=require('node:path');
 const photo=path.resolve(__dirname,'../sample/concrete-pad.jpg');
-async function launch(t,width=390) {
+async function launch(t,width=390,mobile=false) {
   const app=serve();
   t.after(()=>app.close());
   await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
   const chrome=await chromium.launch({channel:'chrome',headless:true});
   t.after(()=>chrome.close());
-  const page=await chrome.newPage({viewport:{width,height:840}}),errors=[];
+  const page=await chrome.newPage({viewport:{width,height:840},isMobile:mobile,hasTouch:mobile}),errors=[];
   page.setDefaultTimeout(4500);
+  page.setDefaultNavigationTimeout(15000);
   page.on('pageerror',error=>errors.push(error.message));
   t.after(()=>assert.deepEqual(errors,[]));
   await page.goto(`http://127.0.0.1:${app.address().port}/patriot-pools/`);
@@ -28,6 +29,84 @@ async function launch(t,width=390) {
   const body=()=>page.locator('#page').innerText();
   return {page,ids,button,go,role,body};
 }
+async function checkComposer(page) {
+  // Wait for the thread to resize after a channel or orientation change.
+  await page.waitForFunction(()=>{
+    const thread=document.querySelector('.cm-thread');
+    const send=document.querySelector('.cm-reply-actions button');
+    const nav=document.querySelector('#chrome nav');
+    return thread && thread.scrollHeight-thread.clientHeight-thread.scrollTop<3 &&
+      send.getBoundingClientRect().bottom<=nav.getBoundingClientRect().top;
+  });
+  const layout=await page.evaluate(()=>{
+    const rect=css=>document.querySelector(css).getBoundingClientRect();
+    const send=rect('.cm-reply-actions button'), body=rect('textarea[name=body]');
+    const nav=rect('#chrome nav'),chrome=rect('.app-header');
+    return {overflow:document.body.scrollWidth-innerWidth,
+      top:body.top-chrome.bottom, bottom:nav.top-send.bottom, height:send.height,
+      clear:document.elementFromPoint(send.left+send.width/2,send.top+send.height/2)?.type==='submit'};
+  });
+  assert.ok(layout.overflow<=0 && layout.top>=0 && layout.bottom>=0 && layout.height>=42 && layout.clear,JSON.stringify(layout));
+}
+
+test('Mobile office replies keep the latest message and Send visible across channels',async t=>{
+  const {page,button,go,ids}=await launch(t,390,true);
+  await page.evaluate(()=>Pools.commit('Customer questions',s=>{
+    for(let i=0;i<9;i++)s.dms.push({id:Pools.uid(),jobId:s.jobs[0].id,at:Date.now()+i,from:'client',body:'Question about the next visit '+i});
+  },{quiet:true}));
+  await go('cust/'+ids.job+'/msgs');
+  const reply=page.locator('textarea[name=body]');
+  await reply.fill('The tile is ready.');
+  for(const [width,height] of [[390,844],[320,568],[360,640],[844,390],[768,1024]]){
+    await page.setViewportSize({width,height});
+    for(const mode of ['App','SMS','Email']){
+      await button(mode).tap();
+      await checkComposer(page);
+      assert.equal(await reply.inputValue(),'The tile is ready.');
+      assert.equal(await page.locator('input[name=subject]').isVisible(),mode==='Email');
+      assert.equal(await button(mode).getAttribute('aria-pressed'),'true');
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await reply.tap();
+  await page.setViewportSize({width:390,height:450});
+  await checkComposer(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>scrollY===0);
+  await page.locator('[data-signature] summary').tap();
+  assert.ok(await page.locator('[data-signature] small').isVisible());
+  await page.locator('[data-signature] summary').tap();
+  await button('Simulate email').tap();
+  assert.equal(await page.evaluate(()=>Pools.state.log[0].replyText),'The tile is ready.');
+});
+
+test('The phone inbox, contact actions and homeowner composer work in portrait and landscape',async t=>{
+  const {page,ids,button,go,role}=await launch(t,320,true);
+  await go('log');
+  const tabs=page.locator('.cm-messages .tabs button');
+  assert.equal(await tabs.evaluateAll(items=>new Set(items.map(x=>x.offsetTop)).size),1);
+  await button('Crew job sheets').tap();
+  await button('Sent').tap();
+  assert.equal(await button('Sent').getAttribute('aria-pressed'),'true');
+  await go('cust/'+ids.job+'/msgs');
+  await button('Edit contact').tap();
+  await page.locator('dialog [data-close]').last().tap();
+  await button('Preview project').tap();
+  await button('Return to office').tap();
+  await role('customer',ids.job);
+  await go('cmsg');
+  for(const [width,height] of [[320,568],[390,844],[844,390]]){
+    await page.setViewportSize({width,height});
+    await checkComposer(page);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('textarea[name=body]').fill('Is the gate wide enough?');
+  await page.setViewportSize({width:390,height:450});
+  await checkComposer(page);
+  await button('Send message').tap();
+  assert.equal(await page.evaluate(()=>Pools.state.dms.at(-1).body),'Is the gate wide enough?');
+});
+
 test('homeowner timeline, photo, Back, saved question and independent unread receipts',async t=>{
   const {page,ids,button,go,role,body}=await launch(t);
   await role('customer',ids.job);
@@ -111,7 +190,7 @@ test('manual progress previews use saved settings and simulated notices preserve
   await go(`cust/${ids.job}/msgs`);
   await button('Preview email').click();
   const content=page.locator('dialog [data-delivery] .cm-copy');
-  assert.match(await content.innerText(),/Summit Concrete Co/);
+  assert.match(await content.innerText(),/Diego Ramirez/);
   assert.match(await content.innerText(),/Thanks,\nAvery/);
   assert.match(await content.innerText(),/office@example.com/);
   await page.locator('dialog select[name=template]').selectOption('remind');

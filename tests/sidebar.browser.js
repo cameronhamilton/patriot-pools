@@ -32,6 +32,27 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const tab=(page,name)=>page.locator('nav').getByRole('link',{name,exact:true});
 const records=page=>page.evaluate(()=>localStorage.getItem(Pools.KEY));
 
+test('Long job addresses and customer names stay above dashboard actions on phones',async t=>{
+  const page=await office(t);
+  await page.evaluate(()=>{
+    Pools.commit('Long project',s=>{
+      const j=s.jobs.find(j=>j.id===s.board.jobIds[0]);
+      j.address='193 South Heritage Meadows Avenue, Unit 204, Charlotte NC 28000';
+      j.client='Alexandria and Hannah Lovelace';
+      Pools.progress(j).next.title='Check all plumbing valves before water startup';
+    },{quiet:true});
+    Pools.go('dash');
+  });
+  for(const width of [320,390,600]){
+    await page.setViewportSize({width,height:750});
+    assert.ok(await page.locator('.active-job').first().evaluate(card=>{
+      const name=card.querySelector('.job-address .grow').getBoundingClientRect();
+      const status=card.querySelector('.step-signal').getBoundingClientRect();
+      return name.top>=card.getBoundingClientRect().top && name.bottom<=status.top && document.body.scrollWidth<=innerWidth;
+    }));
+  }
+});
+
 test('Sidebar width persists independently of office records and unsaved fields',async t=>{
   const page=await office(t);
   const collapse=button(page,'Collapse sidebar'), expand=button(page,'Expand sidebar');

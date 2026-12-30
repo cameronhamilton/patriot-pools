@@ -16,8 +16,8 @@ Use **one ordered board with two views**. The owner clicks **Open lobby display*
 
 | Laptop dashboard | Lobby TV |
 | --- | --- |
-| Search **Available jobs** on the left by customer, address or job number. Drag a card into the large **Active Jobs** area on the right. | The new card appears in the chosen position with a public project label, phase, progress and crew label. |
-| Click **Assign crew** on the card. Select one or more people, a saved crew or a subcontractor. Mark the lead, remove a member or change the next task’s assignee in place. | The crew label updates when saved. The picker and individual names stay on the laptop. |
+| Search **Available jobs** by customer, address or job number. Drag a card into **Active Jobs**. | The new card appears in the chosen position with the job heading, phase, progress and assigned names. |
+| Click **Assign crew** on the card. Select people by name or enter a new name. Mark the lead, remove a member or change the next task’s assignee in place. | The assigned names update on the dashboard and TV when saved, with the lead first. |
 | Drag a card higher to raise its priority. Update the next task or mark it complete without opening the job. | The TV follows the saved order and progress. It stays on the board while the owner opens a job, views a quote or answers a message. |
 | Drag a card back to Available or choose **Remove from board**. Offer **Undo**. | The card disappears. The job, assignments, dates and history remain intact. |
 
@@ -30,7 +30,7 @@ Use **one ordered board with two views**. The owner clicks **Open lobby display*
 **Design for a TV that stays on all day**
 
 - Use a full-screen 16∶9 layout with large, high-contrast text, clear status labels and no menus or editing controls. Start with six cards per page. Rotate additional pages automatically, show the page count and keep the text large. Test readability from across the lobby.
-- Show only approved display fields. For example, **Pool 024 · Tile & coping · 75% · Crew A**. Default to a job number and a crew alias. Keep customer names, addresses, contact details, prices, free-text notes, messages, photos and private tasks off the TV. Let the owner preview the exact display on the laptop.
+- Show the address or an anonymous project label, phase, progress and assigned crew members, with the lead first. Keep customer names, contact details, prices, free-text notes, messages, photos and private tasks off the TV. Let the owner preview the exact display on the laptop.
 - For the prototype, serve both tabs from the same local web address in the same browser profile. Refresh the display on saved changes and reconnect. Keep the display tab read-only and separate from persona changes. Show the last successful refresh and a clear warning if updates stop. Reload directly into the lobby view without showing office screens.
 
 **First walkthrough** — Use the sample jobs and the owner’s actual TV. Aim to add a job and assign two people in under 10 seconds without leaving the dashboard. Verify the cast reflects a saved change within two seconds. Reorder, remove and undo, then open a private message on the laptop. Verify the TV stays on the public board. Reload both tabs, try seven jobs and check that every card is readable and appears once per rotation.
@@ -43,7 +43,7 @@ Use **one ordered board with two views**. The owner clicks **Open lobby display*
 | Assignments | Reuse the board’s crew picker and show the lead, all assigned members and any unassigned tasks. Seed a reusable roster from existing names. Changing the job crew preserves explicit task assignments and flags any mismatches for review. |
 | Dates | Keep **Proposed start**, **Proposed end** and **Scheduled start** separate. Reject an end before the proposed start. Let the office confirm a different start date. Create or update one linked calendar entry and flag affected visits or deliveries for review. Keep the original proposal visible. |
 
-**Demo check** — At 740 Maple Fern Way, assign a lead and give “Drop off tile” to a different crew. Propose June 3–14, then confirm June 6. Reload and verify both assignments, the original dates and a single June 6 start on Calendar. The TV should still show the public project label.
+**Demo check** — At 740 Maple Fern Way, assign a lead and give “Drop off tile” to a different person. Propose June 3–14, then confirm June 6. Reload and verify both assignments, the original dates and a single June 6 start on Calendar. The TV should still show the selected job heading.
 
 ## 2. Connect crew updates to warranty history
 

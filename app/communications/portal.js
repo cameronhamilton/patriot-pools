@@ -175,10 +175,15 @@
     if(key==='cquo') return `<div class="cm cm-page"><h1>Quotes</h1>${C.quotes(j,true,id)}</div>`;
     return `<div class="cm cm-page"><h1>Messages</h1>${C.conversation(j,true)}</div>`;
   }
-  function customerTab(j,tab) {
+  function customerTab(j,tab,head) {
     const target=P.route[3];
-    return `<div class="cm cm-stack">${tab==='upd'?C.officeUpdates(j,target):tab==='quo'?C.quotes(j,false,target):
-      C.conversation(j)+C.summaries(j)}</div>`;
+    if(tab==='upd'||tab==='quo'){
+      const detail=tab==='upd'?C.officeUpdates(j,target):C.quotes(j,false,target);
+      return `<div class="stack contact-detail">${head}<div class="cm cm-stack">${detail}</div></div>`;
+    }
+    return `<div class="stack contact-detail">
+      <div class="stack contact-chat">${head}<div class="cm">${C.conversation(j)}</div></div>
+      <div class="cm">${C.summaries(j)}</div></div>`;
   }
   function afterComms() {
     C.afterMessages();

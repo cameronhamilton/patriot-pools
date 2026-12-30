@@ -78,7 +78,7 @@
       const client = get('client') || [get('first'), get('last')].filter(Boolean).join(' ');
       const address = [get('address'), get('city'), [get('region'),get('zip')].filter(Boolean).join(' ')].filter(Boolean).join(', ')
         || (jobsMode ? previousAddress : '');
-      const step = get('step'), who = get('who'), status = norm(get('status')), visible = norm(get('visible'));
+      const step = get('step'), who = P.cleanMemberName(get('who')), status = norm(get('status')), visible = norm(get('visible'));
       const target = jobsMode ? [address,step].filter(Boolean).join(' · ') : client || address;
       const line = i + (sheet.hasHeader ? 2 : 1);
       const skipped = reason => changes.push({line,target,reason,skip:true});
@@ -107,8 +107,10 @@
       const existing = job?.tasks.filter(t => norm(t.title) === norm(step)) || [];
       if (existing.length > 1) return skipped('Multiple steps match');
       if (existing[0] && !P.committed(existing[0],next)) return skipped('Scope still needs approval');
-      const crew = who ? next.people.filter(p => norm(p.name) === norm(who)) : [];
+      const matchesByName = who ? next.people.filter(p => norm(p.name) === norm(who)) : [];
+      const crew = matchesByName.filter(P.isCrewMember);
       if (crew.length > 1) return skipped('Multiple matching crew names');
+      if (who && (P.memberNameError(who) || (matchesByName.length && !crew.length))) return skipped('Enter an individual crew member’s name');
       const newContact = !contact;
       if (!contact) {
         contact = {id:P.uid(), ...fields};
@@ -137,8 +139,9 @@
       } else reason = 'Update step';
       const oldOwner = task.ownerId;
       if (who) {
-        task.who = crew[0]?.name || who;
-        delete task.ownerId;
+        const member = crew[0] || P.addMember(next.people,who);
+        task.who = member.name;
+        task.ownerId = member.id;
       }
       if (status) {
         task.status = statusCodes.get(status);
@@ -197,11 +200,12 @@
   }
   function dataPanel(recovery = false) {
     if (recovery || !P.state) return action('restore','Restore backup');
-    const names = P.state.people.map(person => norm(person.name));
-    const ambiguous = P.state.people.filter((person,i) => names.indexOf(names[i]) !== names.lastIndexOf(names[i]));
+    const roster = P.state.people.filter(P.isCrewMember);
+    const names = roster.map(person => norm(person.name));
+    const ambiguous = roster.filter((person,i) => names.indexOf(names[i]) !== names.lastIndexOf(names[i]));
     return `<section class="panel stack">
       <h2>Import and export</h2>
-      ${ambiguous.length ? '<p>Review similar crew names under People &amp; crews. These assignments were kept separate. ' +
+      ${ambiguous.length ? '<p>Review similar crew names under Crew members. These assignments were kept separate. ' +
         ambiguous.map(person => e(person.name)).join(', ') + '</p>' : ''}
       <p class="sub">Paste rows from a spreadsheet or choose a CSV. Review the changes before saving.</p>
       <div class="row">${action('customers','Import customers')}${action('jobs','Import jobs and steps')}</div>

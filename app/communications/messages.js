@@ -63,16 +63,19 @@
     const d = P.preview ? {} : draft(j.id), mode = client ? 'app' : d.mode || 'app';
     const channelsUI = channels.map(([id,label])=>b('mode',label,j.id,id,'btn sm '+(mode === id ? 'accent':'ghost'))).join('');
     return `<section class="cm-box cm-conversation" aria-label="Messages">
-      ${client?'':`<div class="cm-row cm-between"><h2>Conversation</h2>
-      ${unanswered.length ? `<div class="cm-row">${pill(`${unanswered.length} need${unanswered.length===1?'s':''} a reply`,'warn')}${b('handled','Mark handled',j.id)}</div>`:''}</div>`}
-      <div class="cm-thread" role="log" aria-label="Conversation">${messages.map(m=>messageCard(m,j,client)).join('') || '<p class="cm-quiet">No messages yet.</p>'}</div>
+      ${client?'':`<div class="cm-row cm-between cm-thread-heading"><h2>Conversation</h2>
+      ${unanswered.length ? `<div class="cm-row">${pill(unanswered.length===1?'Needs reply':unanswered.length+' need a reply','warn')}${b('handled','Mark handled',j.id)}</div>`:''}</div>`}
+      <div class="cm-thread" role="log" aria-label="Conversation" tabindex="0">${messages.map(m=>messageCard(m,j,client)).join('') || '<p class="cm-quiet">No messages yet.</p>'}</div>
       ${P.preview ? '<small>Read-only preview</small>' : `<form class="cm-stack" data-cm-form="reply" data-id="${e(j.id)}" data-answers="${e(JSON.stringify(unanswered.map(m=>m.id)))}">
-        ${client ? '' : `<div class="cm-row"><div class="cm-channels" role="group" aria-label="Reply channel">${channelsUI}</div>
-          <small data-recipient></small></div>
-          <div data-subject>${field('Subject','subject',d.subject ?? 'Your project at '+j.address)}</div>`}
-        ${area(client ? 'Message the office':'Reply','body',d.body || '','required maxlength="5000"')}
-        ${client?'':'<small class="cm-copy" data-signature hidden></small>'}
-        <div class="cm-row cm-between"><small>Draft saved in this tab</small><button type="submit" class="btn accent">${client ? 'Send message':sendLabel(mode)}</button></div>
+        ${client ? area('Message the office','body',d.body || '','required maxlength="5000"') : `
+          <div class="cm-row cm-reply-channel"><div class="cm-channels" role="group" aria-label="Reply channel">${channelsUI}</div>
+            <small data-recipient aria-live="polite"></small></div>
+          <div data-subject>${field('Subject','subject',d.subject ?? 'Your project at '+j.address)}</div>
+          <label class="field cm-reply"><span>Reply</span><textarea name="body" rows="3" aria-label="Reply" placeholder="Write a reply…" required maxlength="5000">${e(d.body)}</textarea></label>`}
+        <div class="cm-row cm-between cm-reply-actions">
+          ${client?'':'<details data-signature hidden><summary>Included signature</summary><small class="cm-copy"></small></details>'}
+          <small>Draft saved in this tab</small><button type="submit" class="btn accent">${client ? 'Send message':sendLabel(mode)}</button>
+        </div>
       </form>`}
     </section>`;
   }
@@ -87,12 +90,12 @@
     form.querySelector('[data-subject]').hidden = mode !== 'email';
     const signature=form.querySelector('[data-signature]');
     signature.hidden=mode==='app';
-    signature.textContent='Included signature\n'+C.signature(P.state,mode);
+    signature.querySelector('small').textContent=C.signature(P.state,mode);
     const send = form.querySelector('[type=submit]');
     send.textContent = sendLabel(mode);
     send.disabled = mode !== 'app' && (!to || mode === 'email' && !C.validEmail(to));
     form.querySelector('[data-recipient]').textContent = mode === 'app' ? `In-app reply to ${to || j.address}` :
-      send.disabled ? 'Add a valid recipient in the contact record first.' : `Simulated · To ${to} · No external delivery`;
+      send.disabled ? 'Add a valid recipient in the contact record first.' : `To ${to} · Simulated only`;
   }
   if (typeof document !== 'undefined') document.addEventListener('input',ev => {
     const f = ev.target.closest('[data-cm-form=reply]');
@@ -109,9 +112,33 @@
     const empty = document.querySelector('[data-no-results]');
     if (empty) empty.hidden = !rows.length || rows.some(el=>!el.hidden);
   }
+  // Some phone keyboards shrink only the visual viewport. Reveal the send
+  // action if there is room, while keeping the active input on screen.
+  const replyScroll=new WeakMap();
+  function revealReply(form) {
+    if(!form?.isConnected || !matchMedia('(max-width: 900px)').matches)return;
+    const view=window.visualViewport;
+    const nav=document.querySelector('#chrome nav').getBoundingClientRect();
+    const bottom=Math.min(nav.top,view ? view.offsetTop+view.height : innerHeight)-10;
+    const field=form.querySelector('input:focus,textarea:focus') || form.elements.body;
+    const top=Math.max(view?.offsetTop||0,document.querySelector('.app-header').getBoundingClientRect().bottom)+6;
+    const dy=Math.min(form.getBoundingClientRect().bottom-bottom,field.getBoundingClientRect().top-top);
+    // Restore only scrolling we caused. Leave manual scrolling alone.
+    const prior=replyScroll.get(form);
+    const start=prior?.end===scrollY ? prior.start : scrollY;
+    const next=Math.max(start,scrollY+Math.ceil(dy));
+    if(next!==scrollY)window.scrollTo(0,next);
+    replyScroll.set(form,{start,end:scrollY});
+  }
+  if(typeof window!=='undefined')window.visualViewport?.addEventListener('resize',()=>{
+    const form=document.querySelector('[data-cm-form=reply]');
+    if(form && (form.contains(document.activeElement)||replyScroll.has(form)))requestAnimationFrame(()=>revealReply(form));
+  });
   actions.mode = (id,mode,el) => {
     const j = getJob(P.state,id);
-    setMode(el.closest('form'),j,mode);
+    const form=el.closest('form');
+    setMode(form,j,mode);
+    revealReply(form);
     keep(id,{...draft(id),mode});
   };
   submits.reply = (id,v,form) => {
@@ -138,9 +165,10 @@
     const sent = tab === 'crew' || tab === 'sent';
     const data = sent ? [...s.log,...s.dms.filter(m=>m.from==='office')].filter(m=>tab!=='crew'||m.crew).sort((a,b)=>b.at-a.at)
       .map(m=>({j:P.job(m.jobId),last:m,count:0})).filter(r=>r.j) : tab==='wait' ? active:rows;
-    return `<div class="cm cm-stack">
+    const short={all:'All',crew:'Crew'};
+    return `<div class="cm cm-stack cm-messages">
       <div class="cm-row cm-between"><h1>Messages</h1>${b('new-message','New message','','','btn accent')}</div>
-      <div class="tabs">${tabs.map(([k,label])=>go('log/'+k,label,k===tab?'on':'')).join('')}</div>
+      <div class="tabs" role="group" aria-label="Message folders">${tabs.map(([k,label])=>`<button type="button" data-cm="go" data-id="log/${k}" aria-label="${e(label)}" aria-pressed="${k===tab}" class="${k===tab?'on':''}">${short[k]?`<span class="cm-full">${e(label)}</span><span class="cm-short">${short[k]}</span>`:e(label)}</button>`).join('')}</div>
       ${s.outbox.length?`<details class="cm-box"><summary>Milestone email delivery · ${s.outbox.filter(o=>o.status!=='sent').length} pending</summary>
       ${s.outbox.map(o=>`<div class="cm-row">${go('cust/'+o.jobId+'/msgs',P.job(o.jobId)?.address)} ${pill(mailLabel[o.status]||'Pending')} ${e(P.job(o.jobId)?.milestones.find(m=>m.id===o.milestoneId)?.name)}</div>`).join('')}</details>`:''}
       <div class="cm-box cm-inbox"><input type="search" data-search-conversations aria-label="Search messages" placeholder="Search messages or contacts" value="${e(searches.get(tab))}">
@@ -174,7 +202,7 @@
   };
   function sendCrew(id,body) {
     const j=getJob(P.state,id);
-    const people=[...new Set([...j.memberIds,j.leadId,...j.tasks.filter(t=>P.committed(t)).map(t=>t.ownerId)])].filter(x=>P.person(x));
+    const people=[...new Set([...j.memberIds,j.leadId,...j.tasks.filter(t=>P.committed(t)).map(t=>t.ownerId)])].filter(x=>P.crewMember(x));
     C.require(people.length,'Assign a crew member first.');
     // Add emphasis without changing the text copied to the simulated SMS.
     const sheet=body.split('\n').map((line,i,lines)=>line&&(i===0||!lines[i-1])?`<strong>${e(line)}</strong>`:e(line)).join('\n');
@@ -182,7 +210,7 @@
       `<small>Internal instructions · Simulated SMS</small><p class="cm-copy cm-sheet">${sheet}</p>`,'Simulate SMS').querySelector('select').required=true;
   }
   submits.sheet = (id,v,form) => P.commit('Simulated crew sheet saved',s=>{
-    const j=getJob(s,id), recipient=s.people.find(x=>x.id===form.elements.to.value);
+    const j=getJob(s,id), recipient=P.crewMember(form.elements.to.value,s);
     C.require(recipient && (j.memberIds.includes(recipient.id)||j.leadId===recipient.id||j.tasks.some(t=>P.committed(t,s)&&t.ownerId===recipient.id)), 'Select an assigned crew member.');
     s.log.unshift({id:P.uid(),at:Date.now(),jobId:id,address:j.address,kind:'text',crew:true,simulated:true,to:recipient.name,body:form.querySelector('.cm-copy').textContent});
   },{jobId:id,close:true});
@@ -221,10 +249,10 @@
   }
   function summaries(j) {
     const out = P.state.outbox.filter(o=>o.jobId===j.id);
-    return `<section class="cm-box">
+    return `<section class="cm-box cm-progress">
       <div class="cm-row cm-between"><h2>Progress updates</h2>${pill('Simulated')}</div>
       <p class="cm-quiet">Email a summary when a milestone is complete. Preview a manual update, visit reminder or quote notification without clearing unanswered questions.</p>
-      <div class="cm-row">${b('pause',j.pauseEmail ? 'Resume automatic email':'Pause automatic email',j.id)}
+      <div class="cm-row cm-progress-actions">${b('pause',j.pauseEmail ? 'Resume automatic email':'Pause automatic email',j.id)}
       ${b('summary','Preview email',j.id,'email')}${b('summary','Preview SMS',j.id,'sms')}</div>
       ${out.length ? `<div class="cm-list">${out.map(o=>`<div class="cm-row">
         <div class="cm-grow cm-tight"><strong>${e(j.milestones.find(m=>m.id===o.milestoneId)?.name || 'Project milestone')}</strong>
@@ -294,13 +322,38 @@
       },{quiet:true});
     },Math.max(250,o.queuedAt+10500-Date.now()));
   }
+  let threadObserver;
   function afterMessages() {
     const search=document.querySelector('[data-search-conversations]');
     if(search) filterInbox(search.value);
-    const thread=document.querySelector('.cm-thread');
-    if(thread) thread.scrollTop=thread.scrollHeight;
     const f=document.querySelector('form[data-cm-form=reply]');
-    if(f && P.role==='admin') setMode(f,P.job(f.dataset.id),draft(f.dataset.id).mode||'app');
+    if(f && P.role==='admin') {
+      const signature=f.querySelector('[data-signature]');
+      signature.open=matchMedia('(min-width: 901px)').matches;
+      signature.ontoggle=()=>revealReply(f);
+      setMode(f,P.job(f.dataset.id),draft(f.dataset.id).mode||'app');
+      if(f.dataset.mode!=='app')requestAnimationFrame(()=>{if(!scrollY)revealReply(f)});
+    }
+    // Follow the latest message when changing channel or opening the keyboard.
+    // Keep the reader's place if they have scrolled up to an earlier message.
+    threadObserver?.disconnect();
+    const thread=document.querySelector('.cm-thread');
+    if(thread){
+      let latest=true,width,height;
+      const follow=()=>{
+        width=thread.clientWidth;
+        height=thread.clientHeight;
+        if(latest)thread.scrollTop=thread.scrollHeight;
+      };
+      follow();
+      thread.addEventListener('scroll',()=>{
+        thread.classList.toggle('cm-has-earlier',thread.scrollTop>8);
+        if(width===thread.clientWidth && height===thread.clientHeight)
+          latest=thread.scrollHeight-thread.scrollTop-height<3;
+      });
+      threadObserver=new ResizeObserver(follow);
+      threadObserver.observe(thread);
+    }
     schedule();
   }
   Object.assign(C,{conversation,summaries,afterMessages,ask,reply,template,deliveryPreview});

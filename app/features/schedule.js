@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const P = globalThis.Pools, W = P.work;
-  const {admin,worker,allowed,current,ensure,tasks,people,date,when,byWhen,start,e,btn,link,badge,
+  const {admin,worker,allowed,current,ensure,tasks,date,when,byWhen,start,e,btn,link,badge,
     empty,muted,hint,input,area,select,options,check,req,dialog} = W;
   const types = [['visit','Site visit'],['delivery','Delivery'],['inspection','Inspection'],['install','Install'],['meeting','Meeting']];
   const visits = (j,s=P.state) => s.appts.filter(a => a.jobId === j.id && P.committed(a,s) &&
@@ -36,7 +36,7 @@
     const j = P.job(a.jobId);
     const locked = j?.startApptId === a.id;
     const t = j?.tasks.find(t => t.id === a.taskId);
-    const name = P.person(a.crewId || t?.ownerId)?.name;
+    const name = P.crewMember(a.crewId || t?.ownerId)?.name;
     return `<div class="wk-row visit-row${showAddress?'':' job-visit'}">
       <div class="visit-when"><b>${e(when(a))}</b>${locked ? badge('Locked','sky') : ''}
       ${!mineOnly && worker() && owns(a,j) ? badge('Your visit','good') : ''}
@@ -98,7 +98,7 @@
     const canChange = !j.archived && owns(a,j);
     P.modal('Visit details',`<div class="work wk-stack"><div class="wk-title">${e(a.title)}</div>
       <div><strong>${e(when(a))}</strong> ${locked ? badge('Locked start','sky') : ''}
-      ${muted([j.address,task?.title,P.person(a.crewId || task?.ownerId)?.name].filter(Boolean).join(' · '))}</div>
+      ${muted([j.address,task?.title,P.crewMember(a.crewId || task?.ownerId)?.name].filter(Boolean).join(' · '))}</div>
       ${visibility(a,j)}${a.notes ? hint(a.notes) : ''}${worker() ? W.siteHints(j) : ''}${requestCard(a)}
       <div class="wk-line">${link('Open job','jobs/'+j.id+'/visits')}
       <a class="wk-link" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(j.address)}">Directions</a></div>
@@ -128,7 +128,7 @@
       input('Appointment title','title',values.title,'text',req) +
       select('Job','jobId',[...(admin() ? [['','No job']] : []),...choices],j?.id,false,fixed?'disabled':'') +
       `<div class="wk-fields">${select('Step','taskId',[],'')}
-       ${admin() ? select('Crew','crewId',[['','Unassigned'],...people()],a?.crewId || task?.ownerId || '') : muted('Assigned to you')}
+       ${admin() ? W.memberSelect('Crew member','crewId',a?.crewId || P.crewMember(task?.ownerId)?.id) : muted('Assigned to you')}
        ${select('Type','type',types,values.type)}
        ${select('Visit status','outcome',[['','Scheduled'],['Visited','Visited'],['Cancelled','Cancelled']],a?.outcome)}</div>` +
       dayInput(values) + input('Duration in minutes (optional)','duration',a?.duration||'','number','min="1" max="1440"') +
@@ -150,9 +150,11 @@
           const stepId = (fixedStep ? old.taskId : data.taskId) || '';
           const selected = job && tasks(job,s).find(t => t.id === stepId);
           ensure(!stepId || (selected && (fixedStep || admin() || P.mine(selected))), 'Select a step for this job.');
-          const crewId = worker() ? P.actor : data.crewId || '';
-          ensure(!crewId || s.people.some(p => p.id === crewId));
-          if (job && crewId && !assigned(job,crewId,s)) {
+          const crewId = worker() ? P.actor : W.memberId(s,data.crewId,data);
+          const member=P.crewMember(crewId,s);
+          // A saved visit can reference a former group independently of the job.
+          ensure(!crewId || member || (old?.crewId===crewId && old.jobId===jobId));
+          if (job && member && !assigned(job,crewId,s)) {
             ensure(admin() && data.assignMember, 'Confirm the new crew member before saving.');
             job.memberIds.push(crewId);
           }
@@ -177,21 +179,28 @@
       fields.taskId.innerHTML = options([['','No step'],...steps.map(t => [t.id,t.title])],reset ? '' : task?.id);
       fields.taskId.disabled = !job || fixedStep;
       if (reset) {
-        if (fields.crewId) fields.crewId.value = '';
+        if (fields.crewId) {
+          fields.crewId.innerHTML=options(W.memberOptions('',true));
+          W.syncMemberEntry(f);
+        }
         if (fields.internal) fields.internal.checked = true;
         fields.notes.value = '';
         if (task && fields.title.value === task.title) fields.title.value = '';
       }
       const preview = f.querySelector('#wkVisitSite');
       const refresh = () => {
-        const crew = admin() ? P.person(fields.crewId.value) : P.person(P.actor);
-        const add = admin() && job && crew && !assigned(job,crew.id);
-        preview.innerHTML = (job ? W.siteHints(job) : '') + muted([job?.address || 'No job',crew?.name || 'Unassigned'].join(' · ')) +
-          (add ? check('Add '+crew.name+' to the job crew so they can see this visit','assignMember',false,'required') : '');
+        const adding = fields.crewId?.value===W.newMember;
+        const crew = P.crewMember(admin() ? fields.crewId.value : P.actor);
+        const add = admin() && job && (adding || crew && !assigned(job,crew.id));
+        preview.innerHTML = (job ? W.siteHints(job) : '') + muted([job?.address || 'No job',adding?'New crew member':crew?.name || 'Unassigned'].join(' · ')) +
+          (add ? check('Add '+(crew?.name||'this person')+' to the job crew so they can see this visit','assignMember',false,'required') : '');
       };
       fields.taskId.onchange = () => {
         const step = steps.find(t => t.id === fields.taskId.value);
-        if (fields.crewId) fields.crewId.value = step?.ownerId || '';
+        if (fields.crewId) {
+          fields.crewId.value = P.crewMember(step?.ownerId)?.id || '';
+          W.syncMemberEntry(f);
+        }
         if (step && !fields.title.value) fields.title.value = step.title;
         refresh();
       };

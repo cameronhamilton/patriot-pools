@@ -120,7 +120,7 @@ test('Roster names are separate from material names even though both inputs use 
   const {page,click,field,list,option}=await workspace(t);
   await page.locator('nav [data-go=settings]').click();
   await page.locator('.people-panel summary').click();
-  await click('+ Add');
+  await click('+ Add crew member');
   const name=field('name');
   await name.press('Alt+ArrowDown');
   await list.waitFor();

@@ -151,6 +151,7 @@ dialog #toast{position:static;transform:none;max-width:none;width:auto;flex:none
 .office-back{display:inline-block;font-size:14px;font-weight:600;color:var(--action);justify-self:start}
 @media(max-width:1120px){.shell nav{gap:1px}.shell nav a{font-size:13px;padding:0 8px}.shell nav .sym{display:none}}
 @media(max-width:900px){
+  html{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   .shell{min-height:66px}
   .shell nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:center;gap:1px;background:white;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   .shell nav a{flex:1;justify-content:center;flex-direction:column;padding:9px 0;font-size:clamp(10px,2.5vw,12px);gap:3px}

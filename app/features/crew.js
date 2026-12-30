@@ -42,7 +42,7 @@
   function sendSheet(id) {
     const j = P.job(id);
     if (!admin() || !j || j.archived) return;
-    if (![...j.memberIds,j.leadId,...tasks(j).map(t => t.ownerId)].some(x => P.person(x)))
+    if (![...j.memberIds,j.leadId,...tasks(j).map(t => t.ownerId)].some(x => P.crewMember(x)))
       return P.toast('Assign a crew member before sending the site sheet.',()=>P.assign(id),'Assign crew');
     const block = (name,rows) => rows.length ? name+'\n'+rows.map(row => '• '+row).join('\n') : '';
     const sheet = [j.address,

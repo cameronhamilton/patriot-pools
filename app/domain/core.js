@@ -130,6 +130,28 @@
     s.board.jobIds=ids;
   }
   P.isHouseCrew=name=>/^in[\s-]*house(?:\s+crew)?$/i.test(String(name||'').trim());
+  // Backups can still reference groups. Keep their IDs for history, but only
+  // offer individual people for new assignments.
+  P.isCrewMember=p=>!!p && (!p.type || p.type==='person') && !P.isHouseCrew(p.name);
+  P.crewMember=(id,s=P.state)=>id?s.people.find(p=>p.id===id && P.isCrewMember(p)):undefined;
+  P.cleanMemberName=value=>String(value||'').trim().replace(/\s+/g,' ');
+  P.memberNameError=name=>{
+    if(!name || P.isHouseCrew(name))return 'Enter the crew member’s name.';
+    if(name.length>80)return 'Use a name of 80 characters or fewer.';
+    if(/@|https?:|(?:\d\D*){7}/i.test(name))return 'Enter a name without contact details.';
+    return '';
+  };
+  // The caller supplies either the assignment draft or the pending save.
+  P.addMember=(people,value)=>{
+    const name=P.cleanMemberName(value),error=P.memberNameError(name);
+    if(error)throw Error(error);
+    const matches=people.filter(p=>P.isCrewMember(p)&&P.cleanMemberName(p.name).toLowerCase()===name.toLowerCase());
+    if(matches.length>1)throw Error('Several people have this name. Select one from the list.');
+    if(matches.length)return matches[0];
+    const member={id:uid(),name,type:'person'};
+    people.push(member);
+    return member;
+  };
   P.lobbyLabelAllowed=(label,s=P.state)=>{
     if(!label || typeof label!=='string' || /@|https?:|(?:\d\D*){7}/i.test(label))return false;
     const normalize=str=>String(str||'').trim().replace(/\s+/g,' ').toLowerCase();
@@ -212,7 +234,7 @@
         return ['At risk',m.name+' · '+(m.status==='order'?'Not ordered':m.deliveryDate?'Check delivery '+P.date(m.deliveryDate):'Delivery unconfirmed')];
     }
     if(materials.length)return ['Delivery due','Confirm receipt of '+materials[0].name];
-    if(!t.ownerId&&!visit?.crewId)return ['Unassigned','Choose a worker.'];
+    if(!P.crewMember(visit?.crewId||t.ownerId,s))return ['Unassigned','Choose a crew member.'];
     return ['Ready','No recorded blockers.'];
   }
   Object.assign(P,{dayOffset,bySlot,upcoming,publicSchedule,crewFor,conflicts,confirmBookings,completeQty,readiness});

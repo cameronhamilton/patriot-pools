@@ -56,11 +56,11 @@
     for(const {j,future,gaps:hasGap} of records){
       if(!hasGap)continue;
       const tasks=W.tasks(j).filter(t=>t.status!=='done');
-      const unowned=tasks.filter(t=>!t.ownerId);
-      const visits=future.filter(a=>!P.crewFor(a)&&a.id!==j.startApptId);
+      const unowned=tasks.filter(t=>!P.crewMember(t.ownerId));
+      const visits=future.filter(a=>!P.crewMember(P.crewFor(a))&&a.id!==j.startApptId);
       const add=(title,status,a,action)=>rows.push({j,title,status,date:a?.date,
         detail:a&&W.when(a),action});
-      if(!j.leadId && (tasks.length||future.length)){
+      if(!P.crewMember(j.leadId) && (tasks.length||future.length)){
         add('Job lead',future.length?'Next visit':'No visit scheduled',future[0],W.btn('Assign','assign'));
       }
       for(const t of unowned){

@@ -17,6 +17,7 @@
     const {suggest,cmForm,id,mode='app'}=f.dataset;
     const scope=suggest || cmForm || f.id;
     const admin=W.admin(), worker=W.worker(), customer=P.role==='customer';
+    if(admin && key==='memberName')return values(s.people.filter(P.isCrewMember),'name');
     if(scope==='reply' && (admin || (customer && id===P.actor))){
       if(mode==='app'){
         const sender=customer?'client':'office';
@@ -44,7 +45,7 @@
     if(scope==='delay') return values(jobs.flatMap(j=>W.tasks(j)).filter(t=>admin || P.mine(t)),key);
     if(!admin) return [];
     switch(scope){
-      case 'off-form': return values(f.elements.namedItem('client')?s.contacts:s.people,key);
+      case 'off-form': return values(f.elements.namedItem('client')?s.contacts:s.people.filter(P.isCrewMember),key);
       case 'prefs': return [s.settings[key],...(s.previousSettings?.[key] || [])];
       case 'labels': return values(jobs,'displayLabel').filter(label=>label && P.lobbyLabelAllowed(label));
       case 'job':

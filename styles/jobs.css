@@ -107,7 +107,8 @@
   .job-heading,.job-links{gap:8px}
   .job-heading .wk-label{font-size:10.5px}
   .job-links .wk-line{gap:10px}
-  .job-links .btn,.job-links .wk-link{min-height:34px;font-size:12px}
+  .job-links .btn,.work .job-links .wk-link{display:inline-flex;align-items:center;min-height:38px;font-size:13px}
+  .job-heading .btn{min-height:40px}
   .job-summary{grid-template-columns:1fr auto;gap:8px 12px;padding:10px 12px}
   .job-glance{grid-column:1/-1;gap:4px 13px}
   .job-glance .wk-line{flex-basis:100%}
@@ -115,7 +116,7 @@
   .job-summary-meter{min-width:0}
   .job-facts[open] .wk-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .job-page .wk-tabs{gap:0;justify-content:space-between}
-  .job-page .wk-tabs a{font-size:clamp(11.5px,3.25vw,14px);padding:10px 1px}
+  .job-page .wk-tabs a{flex:1 1 auto;text-align:center;font-size:clamp(12px,3.4vw,14px);padding:11px 1px}
   .step-bar,.step-bar .wk-line{gap:3px}
   .step-bar .btn.sm,.step-bar .wk-check{padding-inline:6px;min-height:38px;font-size:12.5px}
   .step-bar .wk-check{padding-left:0}
@@ -134,13 +135,15 @@
   .job-filters{gap:8px}
   .job-filters .wk-input{font-size:16px}
   .job-filters .wk-switch button{font-size:13px;padding:7px 11px}
-  #workResults .wk-job-link{padding:12px 14px;gap:8px}
+  #workResults .wk-job-link{padding:12px 14px;gap:8px;align-items:start}
   #workResults .wk-count{display:flex;gap:10px;align-items:center}
   #workResults .wk-count .wk-meter{flex:1;height:5px}
   .wk-task .step-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .wk-task .step-actions .btn{padding-inline:4px}
 }
 @media(max-width:375px){
+  .job-filters:has(#workFilter) .wk-fill{flex-basis:140px}
+  .job-filters #workFilter{padding-inline:7px}
   .job-links .wk-line{gap:7px}
   .step-bar .wk-check,.step-bar .btn.sm{font-size:12px;padding-inline:3px}
   .step-bar .wk-check input{margin-right:1px}

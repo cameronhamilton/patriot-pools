@@ -30,6 +30,8 @@ test('Drag, assign, prioritize and undo while the lobby shows assigned crew and 
   const {maple,bramble,lead,owner}=await p.evaluate(()=>{
     Pools.commit('Clear Maple assignment',s=>{
       const j=s.jobs[0];
+      s.people[0].alias='Old crew alias 1';
+      s.people[1].alias='Old crew alias 2';
       Object.assign(j,{leadId:'',memberIds:[],crewAlias:''});
       Object.assign(Pools.progress(j).next,{ownerId:'',who:''});
     },{quiet:true});
@@ -117,7 +119,8 @@ test('The TV shows addresses by default and the preview can switch all displays 
   const {addresses,projects,lead}=await p.evaluate(address=>{
     Pools.commit('Test TV headings and crews',s=>{
       const [mixed,generic,empty]=s.board.jobIds.map(id=>s.jobs.find(j=>j.id===id));
-      const house=s.people.find(person=>person.name==='In-house crew').id;
+      const house=Pools.uid();
+      s.people.push({id:house,name:'In-house crew',type:'crew'});
       const person=s.people[0].id;
       Object.assign(mixed,{address,leadId:house,memberIds:[house,person]});
       Object.assign(generic,{leadId:house,memberIds:[house]});

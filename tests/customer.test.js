@@ -77,12 +77,16 @@ test('customer step links skip private work and suppress internal reasons in eve
   j.tasks.splice(j.tasks.indexOf(step),0,{...privateStep,id:P.uid(),title:'Private scheduling detail',milestoneId:'finishes'});
   s.settings.showCrew=false;
   P.route=['home',pad.id];
-  assert.doesNotMatch(P.portalPage(j),/Summit Concrete Co/);
+  assert.doesNotMatch(P.portalPage(j),/Diego Ramirez/);
   const source={senderName:'Avery',replyTo:'office@example.com',company:'Sample Pools',signoff:'Thanks,',phone:'555-0100',showCrew:true};
   Object.assign(s.settings,source);
-  assert.equal(C.crewName(s,j.tasks.find(t=>t.who==='In-house crew')),'');
+  for(const [type,name] of [['crew','In-house crew'],['subcontractor','Summit Concrete Co.']]){
+    const member={id:P.uid(),type,name};
+    s.people.push(member);
+    assert.equal(C.crewName(s,{...pad,ownerId:member.id,who:name}),'');
+  }
   const html=P.portalPage(j);
-  assert.match(html,/Summit Concrete Co/);
+  assert.match(html,/Diego Ramirez/);
   assert.match(html,/Previous step/);
   assert.match(html,/Structure &amp; utilities/);
   assert.match(html,/Drop off tile/);
@@ -92,7 +96,7 @@ test('customer step links skip private work and suppress internal reasons in eve
   assert.equal(email.senderName,'Avery');
   assert.equal(email.replyTo,'office@example.com');
   assert.match(email.body,/Thanks,\nAvery\nSample Pools/);
-  assert.match(email.body,/Summit Concrete Co/);
+  assert.match(email.body,/Diego Ramirez/);
   assert.match(C.template(s,j,'quote/'+q.id,'email').body,/70,850/);
   for(const content of [html,P.portalPage(j),email.body,C.template(s,j,'progress','sms').body,C.template(s,j,'remind','sms').body]){
     assert.doesNotMatch(content,/Internal planning|private dispatch notes|Private scheduling detail|Gate code/);

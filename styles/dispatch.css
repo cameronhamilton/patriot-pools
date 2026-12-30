@@ -78,7 +78,11 @@
  .op-row .op-state .wk-badge{text-align:center}
  .op-list .op-row>div:nth-child(2){grid-column:1/-1}
  .op-list .op-row>div:nth-child(3){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;align-items:center}
- .op-list .op-row .op-pick{width:auto;min-height:36px;font-size:14px}
+ .op-list .op-row .op-pick{flex:1 1 145px;min-width:0;min-height:41px;border-color:var(--line-strong);background:var(--field);padding-inline:8px;font-size:16px}
+ .op-list .op-row>div:nth-child(3) .wk-muted{max-width:45%}
+ .op-week .op-head .wk-link,.op-bottom .wk-link,.op-detail .wk-link{display:inline-flex;align-items:center;min-height:36px}
+ .op-week .op-head .row{justify-content:space-between;flex:1 1 auto;row-gap:6px}
+ .board-page .order-switch a{display:inline-flex;align-items:center;min-height:36px}
  .op-row.op-label,.op-counts svg,#lobbyAck{display:none}
  .op-head{padding:12px}
  .op-head h2{font-size:16px}
@@ -171,9 +175,15 @@
   .calendar-toolbar [data-work=newVisit]{font-size:13px;padding-inline:10px;min-height:38px}
   .wk-cal .month-head{padding-inline:11px}
   .wk-cal .month-head h2{font-size:15px}
-  .month-head .btn[aria-label]{width:30px}
+  .month-head .btn[aria-label]{width:36px}
+  .wk-cal .month-head .wk-line{gap:4px}
+  .wk-cal .month-head .btn:not([aria-label]){padding-inline:7px}
+  .work .calendar-toolbar a.wk-link,.work .visit-title a.wk-link{display:inline-flex;align-items:center;min-height:34px}
 }
 #workForm[data-suggest=visit] .wk-field{min-width:0}
 @media(min-width:370px){
   #workForm[data-suggest=visit] .wk-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+@media(max-width:500px){
+  #workForm[data-suggest=visit] :is(.wk-field:has([name=taskId]),.member-picker){grid-column:1/-1}
 }

@@ -155,8 +155,8 @@ html[data-theme="dark"] .wk-mini-action:enabled:hover { color: var(--action); ba
   .wk-day .wk-day-number { width: 100%; line-height: 24px; }
   .wk-day[aria-current] .wk-day-number { border-radius: 6px; }
   .wk-day .wk-event { width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0; background: currentColor; }
-  .wk-day .wk-more { font-size: 0; width: 4px; height: 4px; }
-  .wk-day .wk-more::before { content: "+"; font-size: 11px; line-height: 5px; display: block; }
+  .wk-day .wk-more { font-size: 0; width: 7px; height: 6px; }
+  .wk-day .wk-more::before { content: "+"; font-size: 10px; line-height: 6px; display: block; }
   .wk-switch button { padding: 8px 10px; }
   .wk-title { font-size: .99rem; }
   .wk-split { gap: 10px; }

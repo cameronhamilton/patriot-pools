@@ -15,9 +15,28 @@
   };
   const tasks = (j, s = P.state) => j.tasks.filter(t => P.committed(t, s));
   const mine = t => worker() && P.mine(t);
-  const owner = t => P.person(t.ownerId)?.name || t.who || 'Unassigned';
-  const lead = j => P.person(j.leadId)?.name || 'Unassigned';
-  const people = () => [...P.state.people].sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name]);
+  const owner = t => P.crewMember(t.ownerId)?.name || 'Unassigned';
+  const lead = j => P.crewMember(j.leadId)?.name || 'Unassigned';
+  const people = () => P.state.people.filter(P.isCrewMember).sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name]);
+  const newMember = '+';
+  const memberOptions = (current, add=false, empty='Unassigned') => [
+    ['',empty], ...people(),
+    ...(current && !P.crewMember(current) ? [[current,'Keep previous assignment']] : []),
+    ...(add ? [[newMember,'+ Add crew member…']] : [])
+  ];
+  const memberSelect = (title,key,value,empty) => `<div class="member-picker">
+    ${select(title,key,memberOptions(value,true,empty),value)}
+    <label class="wk-field" hidden>New crew member<input name="memberName" maxlength="80" placeholder="Enter a name" disabled></label>
+  </div>`;
+  function syncMemberEntry(f){
+    const picker=f.querySelector('.member-picker');
+    if(!picker)return;
+    const entry=f.elements.memberName, adding=picker.querySelector('select').value===newMember;
+    entry.parentElement.hidden=entry.disabled=!adding;
+    entry.required=adding;
+    if(adding)entry.focus();
+  }
+  const memberId = (s,selected,data) => selected===newMember ? P.addMember(s.people,data.memberName).id : selected || '';
   const date = d => d ? P.date(d) : 'Not set';
   const when = a => [date(a.date), a.time && P.clock(a.time)].filter(Boolean).join(' · ');
   const byWhen = (a, b) => (a.date + (a.time || '~')).localeCompare(b.date + (b.time || '~'));
@@ -47,6 +66,7 @@
     const dlg = P.modal(title, `<form id="workForm" data-suggest="${e(scope)}" class="work wk-stack">${body}<div class="wk-callout wk-alert" role="alert" hidden></div></form>`,
       `${extra}<button class="btn ghost" type="button" data-close>Cancel</button><button form="workForm" class="btn accent" type="submit">${e(label)}</button>`);
     const f = dlg.querySelector('#workForm');
+    f.querySelector('.member-picker select')?.addEventListener('change',()=>syncMemberEntry(f));
     f.onsubmit = ev => {
       ev.preventDefault();
       const alert = f.querySelector('[role="alert"]');
@@ -54,6 +74,10 @@
       try {
         ensure(P.state.revision === revision, 'The records changed. Close and reopen this form to use the latest details.');
         const data = Object.fromEntries([...new FormData(f)].map(([k,v]) => [k, String(v).trim()]));
+        if('memberName' in data){
+          const error=P.memberNameError(P.cleanMemberName(data.memberName));
+          if(error)throw Error(error);
+        }
         const result = submit(data, f);
         if (result === false && f.isConnected) throw Error('Save failed. Check the details and try again.');
       } catch (err) {
@@ -72,7 +96,7 @@
   const instructions = j => visibleNotes(j).filter(n => n.important || n.kind === 'crew');
   Object.assign(W, {admin, worker, allowed, current, ensure, tasks, mine, owner, lead, people, date, when, byWhen,
     start, e, btn, link, badge, empty, muted, hint, field, input, area, select, options, check, req, dialog,
-    statusBadge, nextTask, visibleNotes, instructions});
+    statusBadge, nextTask, visibleNotes, instructions, memberOptions, memberSelect, memberId, newMember, syncMemberEntry});
 
   const listState = {openQuery:'', historyQuery:'', filter:'', hideDone:true, actor:'',
     get query() { return P.route[1] === 'history' ? this.historyQuery : this.openQuery; },
@@ -124,7 +148,7 @@
       .filter(j => !q || W.searchText(j).includes(q))
       .filter(j => {
         if (archive) return true;
-        if (listState.filter === 'unassigned') return !j.leadId || tasks(j).some(t => t.status !== 'done' && !t.ownerId);
+        if (listState.filter === 'unassigned') return !P.crewMember(j.leadId) || tasks(j).some(t => t.status !== 'done' && !P.crewMember(t.ownerId));
         if (listState.filter === 'blocked') return tasks(j).some(t => t.status === 'blocked');
         if (listState.filter === 'handover') return ready(j);
         return true;
@@ -168,8 +192,8 @@
     const j = P.job(id);
     if (!allowed(j)) return `<div class="work">${empty('This job is unavailable.')}${link('All jobs','jobs')}</div>`;
     const canEdit = admin() && !j.archived;
-    const members = [...new Set([j.leadId,...j.memberIds].filter(Boolean))];
-    const mismatched = tasks(j).filter(t => t.status !== 'done' && t.ownerId && !members.includes(t.ownerId));
+    const members = [...new Set([j.leadId,...j.memberIds].filter(id=>P.crewMember(id)))];
+    const mismatched = tasks(j).filter(t => t.status !== 'done' && P.crewMember(t.ownerId) && !members.includes(t.ownerId));
     const next = nextTask(worker() ? personal(j) : tasks(j));
     const visit = visitFor(j);
     const tabs = [['steps','Steps'],['materials','Materials'],['visits','Visits'],['notes','Notes']];
@@ -280,9 +304,9 @@
       const primary = current ? (t.status==='doing'?'done':'doing') : '';
       const prerequisite = t.dependsOn && available.find(other=>other.id===t.dependsOn && other.status!=='done');
       const stepInfo = P.milestone(j,t).name+' · '+(t.internal?'Internal':'Customer visible');
-      const name=owner(t), assigned=(t.ownerId || t.who) && !P.isHouseCrew(name);
+      const name=owner(t), assigned=P.crewMember(t.ownerId);
       const initials=name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
-      const ownerLabel = assigned ? name : P.isHouseCrew(name)?'Assign person':'Unassigned';
+      const ownerLabel = assigned ? name : 'Unassigned';
       const person = assigned?`<span class="step-avatar" aria-hidden="true">${e(initials)}</span>`:P.icon('cust');
       return `<div data-w-job="${e(j.id)}" data-work-step="${e(t.id)}" class="wk-row task-brief ${current?'wk-current':''} status-${e(t.status)}">
         <div class="step-name">
@@ -365,7 +389,7 @@
     if (id && !t) return;
     dialog('step', t ? 'Edit step' : 'Add step', input('Step name','title',t?.title,'text',req) +
       select('Milestone','milestoneId',[['','Match by step name'],...j.milestones.map(m => [m.id,m.name])],t?.milestoneId) +
-      select('Assigned to','ownerId',[['','Unassigned'],...people()],t?.ownerId) +
+      memberSelect('Assigned to','ownerId',t?.ownerId) +
       check('Customer visible','visible',!t?.internal) +
       select('Wait for step','dependsOn',[['','No prerequisite'],...tasks(j).filter(x=>x.id!==id).map(x=>[x.id,x.title])],t?.dependsOn)+
       area('Customer description','description',t?.description) + area('Homeowner preparation','preparation',t?.preparation) +
@@ -377,7 +401,8 @@
           const item = t ? tasks(job,s).find(x => x.id === id) :
             {id:P.uid(),status: !tasks(job,s).some(t => t.status !== 'done') ? 'next' : 'todo',createdAt:Date.now()};
           ensure(item);
-          const {title,description,preparation,ownerId} = data;
+          const {title,description,preparation} = data;
+          const ownerId = memberId(s,data.ownerId,data);
           const person = s.people.find(p => p.id === ownerId);
           ensure(!ownerId || person);
           const milestoneId = data.milestoneId || P.phaseFor(title);

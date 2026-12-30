@@ -27,7 +27,7 @@
 .board-home .active-grid{display:flex;flex-direction:column;flex:1;gap:0}
 .board-home .active-grid .active-job{flex:1}
 .board-home .active-grid .active-job,.board-home .job-columns{
-  display:grid;align-items:center;grid-template-columns:minmax(0,1.55fr) minmax(96px,.8fr) minmax(0,1.12fr) minmax(0,1.22fr) 56px 26px;
+  display:grid;align-items:center;grid-template-columns:minmax(0,1.55fr) minmax(96px,.8fr) minmax(0,1.12fr) minmax(0,1.22fr) minmax(94px,.86fr) 26px;
   gap:10px;padding:9px 12px;min-height:68px;
 }
 .board-home .job-columns{background:var(--inset);color:var(--muted);font-size:12px;min-height:36px;font-weight:540;border-radius:var(--radius) var(--radius) 0 0}
@@ -49,13 +49,11 @@
 .job-meter i{display:block;height:100%;background:var(--pool);border-radius:5px}
 .board-home .job-phase,.board-home .job-action{font-size:12.5px}
 .job-action .step-pick{color:var(--muted);margin-top:2px;display:flex;justify-content:flex-start;text-align:left;min-height:19px;max-width:100%;font-size:12px}
-.job-crew .crew-pick{min-height:32px;color:var(--action);font-size:12px}
-.job-crew .crew-pick:hover{color:var(--action);text-decoration:underline}
-
-.job-crew .crew-pick span{font-size:10px;width:28px;height:28px;font-weight:620}
-[data-theme=dark] .job-crew .crew-pick span{color:#b2d9ff;background:#224776}
-[data-theme=dark] .job-crew .crew-pick span+span{color:#9ce7ed;background:#184757}
-[data-theme=dark] .job-crew .crew-pick span:nth-child(3){color:#ffcfda;background:#653146}
+.job-crew{min-width:0}
+.job-crew .crew-pick{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:2px;min-height:34px;color:var(--action);font-size:12px;font-weight:550}
+.job-crew .crew-pick span,.job-action .step-pick span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.job-crew .crew-pick span+span{color:var(--muted);font-weight:450}
+.job-crew .crew-pick:hover{text-decoration:underline}
 .board-home .card-menu{align-self:center}
 .board-home .card-menu summary{padding:7px 4px;opacity:.68}
 
@@ -153,7 +151,7 @@
   .board-grid:has(.widget-pair>.active-area:last-child) .widget-pair{grid-template-columns:minmax(282px,1fr) minmax(0,2.24fr)}
 }
 @container board (max-width:1070px){
-  .board-home .active-grid .active-job,.board-home .job-columns{grid-template-columns:minmax(0,1.4fr) 87px 1fr 1.1fr 49px 25px;gap:8px;padding-inline:8px}
+  .board-home .active-grid .active-job,.board-home .job-columns{grid-template-columns:minmax(0,1.4fr) 87px minmax(0,1fr) minmax(0,1.1fr) 90px 25px;gap:8px;padding-inline:8px}
   .step-signal{font-size:11.5px;gap:5px}
   .board-stats button{font-size:12px;padding-inline:11px}
   .board-home #available{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -174,7 +172,7 @@
 @container board (max-width:690px){
   .widget-pair{grid-template-columns:minmax(0,1fr)}
   .board-home .board-heading>.row{width:auto;gap:6px}
-  .board-home .board-heading .btn{padding-inline:9px;font-size:12px}
+  .board-home .board-heading .btn{padding-inline:9px;font-size:12px;min-height:39px}
   .board-home .board-heading h1{font-size:20px;gap:7px}
   .board-home .board-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .board-stats button{min-height:42px;padding:6px 9px;gap:5px}
@@ -182,15 +180,19 @@
   .board-stats button:nth-child(n+3){border-top:1px solid var(--line)}
   .board-home .job-columns{display:none}
   .board-home .active-grid .active-job:first-of-type{border-top:0;border-radius:var(--radius) var(--radius) 0 0}
-  .board-home .active-grid .active-job{grid-template-columns:minmax(0,1fr) 82px 29px;gap:6px;padding:12px}
-  .job-address{grid-column:1;grid-row:1}
+  .board-home .active-grid .active-job{flex:1 0 auto;grid-template-columns:minmax(0,1fr) max(90px,30%) 36px;gap:2px 6px;padding:10px 7px 10px 12px}
+  .job-address{grid-column:1;grid-row:1;align-self:stretch;position:relative}
+  .job-address .board-link::after{content:"";position:absolute;inset:0}
   .board-home .job-address .grip{display:none}
-  .job-crew{grid-column:2;grid-row:1;justify-self:end}
-  .job-crew .crew-pick{margin-left:auto}
-  .step-signal{grid-column:1;grid-row:2;min-height:22px}
+  .board-home .card-menu summary{display:grid;place-items:center;width:36px;min-height:40px}
+  .job-crew{grid-column:2;grid-row:1}
+  .job-crew .crew-pick{width:100%;min-height:40px;text-align:right}
+  .step-signal{grid-column:1;grid-row:2;min-height:32px}
   .job-phase{grid-column:1;grid-row:3}
-  .job-action{grid-column:2/4;grid-row:2/4;text-align:right}
-  .job-action .step-pick{margin-left:auto}
+  .job-action{grid-column:2/4;grid-row:2/4;text-align:right;padding-right:5px}
+  .job-action .step-pick{margin-left:auto;min-height:36px;justify-content:flex-end;width:100%;margin-top:0}
+  .board-home .quick-add{min-width:39px;min-height:39px}
+  .board-home .pool-rail .all-jobs,.lobby-control :is(.preview-link,.cast-help,.address-control,.lobby-actions a){min-height:36px}
   .board-home .customize-board span{display:none}
   .board-home .board-heading .btn.customize-board{width:35px;padding:0}
   .board-home .board-heading .btn.customize-board .sym{display:block}

@@ -174,7 +174,7 @@
         check('Record handover to the homeowner','handover',!open)) +
       check('Archive job and remove from Active Jobs','archive',!!j.handoverAt) +
       (open ? hint('Open work requires a partial handover with an owner and follow-up. For archive only, document how remaining work was resolved or transferred.')+
-        select('Follow-up owner','followOwner',[['','Choose a person'],...W.people()],j.partial?.ownerId||j.leadId)+
+        W.memberSelect('Follow-up owner','followOwner',j.partial?.ownerId||P.crewMember(j.leadId)?.id,'Choose a person')+
         input('Follow-up date','followDate',j.partial?.date,'date')+
         check('For archive only · remaining work resolved or transferred','resolved',false) : '')+
       area('Handover or closeout notes','note')+
@@ -188,7 +188,7 @@
           }
         return P.commit(data.archive ? 'Job archived' : 'Handover recorded',s => {
           const job = current(s,id,true), at = Date.now();
-          if(data.handover && open)job.partial={ownerId:data.followOwner,date:data.followDate,at,note:data.note};
+          if(data.handover && open)job.partial={ownerId:W.memberId(s,data.followOwner,data),date:data.followDate,at,note:data.note};
           else if(data.handover)job.handoverAt=at;
           if(!open||data.archive)delete job.partial;
           if (data.archive) {

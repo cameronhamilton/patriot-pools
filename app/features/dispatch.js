@@ -23,13 +23,13 @@
     const rows=visits.filter(a=>a.date>=day).map(a=>stop(j,a));
     const risks=[next,...rows,...W.tasks(j).filter(t=>t.status==='blocked').map(t=>({j,t,id:t.id,status:'Blocked',reason:t.reason}))].filter(r=>['Blocked','At risk'].includes(r.status));
     const late=W.materials(j).filter(m=>m.status!=='delivered' && (m.deliveryDate&&m.needBy&&m.deliveryDate>m.needBy||m.needBy&&m.needBy<day));
-    const gaps=rows.filter(r=>!P.crewFor(r.a)&&j.startApptId!==r.a.id);
-    const unassigned=W.tasks(j).find(t=>t.status!=='done'&&!t.ownerId);
+    const gaps=rows.filter(r=>!P.crewMember(P.crewFor(r.a))&&j.startApptId!==r.a.id);
+    const unassigned=W.tasks(j).find(t=>t.status!=='done'&&!P.crewMember(t.ownerId));
     const due=W.materials(j).filter(m=>m.qtyPending||m.needsReview||m.status!=='delivered'&&
       (m.status==='order'||!m.needBy||m.needBy<=P.dayOffset(7)||m.deliveryDate&&m.deliveryDate<=P.dayOffset(7)));
     const messages=alerts.filter(x=>x.j===j&&x.type!=='tasks');
     return {j,next,rows,future,due,messages,risk:risks[0]||late.length&&{...next,status:'At risk',reason:'Check delivery · '+late[0].name},
-      gaps:gaps[0]||(!j.leadId?next:unassigned&&{j,id:unassigned.id,t:unassigned,status:'Unassigned',reason:'Assign the step before dispatch.'}),
+      gaps:gaps[0]||(!P.crewMember(j.leadId)?next:unassigned&&{j,id:unassigned.id,t:unassigned,status:'Unassigned',reason:'Assign the step before dispatch.'}),
       review:messages.length>0};
   }
   const recordsFor=alerts=>P.state.jobs.filter(j=>!j.archived).map(j=>collect(j,alerts));
@@ -68,11 +68,11 @@
       <div class="op-facts">
         <div>Job lead <b>${e(W.lead(j))}</b></div>
         ${t?`<div>Step owner ${owner(j,t)}</div>`:''}
-        ${visit?`<div>Visit crew <b>${e(P.person(P.crewFor(visit))?.name||'Unassigned')}</b></div>`:''}
+        ${visit?`<div>Visit owner <b>${e(P.crewMember(P.crewFor(visit))?.name||'Unassigned')}</b></div>`:''}
         <div>Public progress <b>${P.progress(j,true).pct}%</b></div>
       </div>
       ${view==='review'?actions:''}
-      ${j.partial?W.hint('Partial handover · '+P.person(j.partial.ownerId).name+' · '+P.date(j.partial.date),'warn'):''}<div class="op-advice"><b>${e(t?.title||a?.title||'Review job')}</b><p>${e(reason)}</p>
+      ${j.partial?W.hint('Partial handover · '+(P.crewMember(j.partial.ownerId)?.name||'Unassigned')+' · '+P.date(j.partial.date),'warn'):''}<div class="op-advice"><b>${e(t?.title||a?.title||'Review job')}</b><p>${e(reason)}</p>
       ${a?.time&&!P.upcoming(a)?'<p>Start time passed · confirm visit status.</p>':''}
       ${next?`<p>Homeowner sees · ${e(W.when(next))}</p>`:''}</div>
       <div class="row">${btn('Assign crew','assign')}${visit?btn('Edit visit','visit',visit.id):btn('Schedule','schedule',t?.id||'')}</div>
@@ -101,7 +101,7 @@
         return `<div class="op-row ${chosen===row?'picked':''}" data-w-job="${j.id}" data-select="${row.id}">
           <div><button class="op-name" aria-expanded="${chosen===row}">${e(j.address)}</button>${muted(j.client)}</div>
           <div><b>${e(t?.title||a?.title||'Review handover')}</b>${v&&t&&v.taskId!==t.id&&v.title!==t.title?muted('Next visit · '+v.title):''}${v?`<button data-work="visit" data-w-id="${v.id}" class="op-time">${e(W.when(v))}</button>`:muted('Unscheduled')}</div>
-          <div>${t?`<select class="op-pick" data-pick="${t.id}" aria-label="Assign ${e(t.title)} at ${e(j.address)}">${W.options([['','Unassigned'],...W.people()],t.ownerId)}</select>`:e(P.person(a&&P.crewFor(a))?.name||'—')}${muted('Lead · '+lead)}</div>
+          <div>${t?`<select class="op-pick" data-pick="${t.id}" aria-label="Assign ${e(t.title)} at ${e(j.address)}">${W.options(W.memberOptions(t.ownerId,true),t.ownerId)}</select>`:e(P.crewMember(a&&P.crewFor(a))?.name||'—')}${muted('Lead · '+lead)}</div>
           <div class="op-state">${badge(state,state==='Awaiting update'||view==='gaps'?'warn':view==='review'?'sky':tone(status))}${j.partial?muted('Partial handover'):''}${view==='all'?muted('Finish · '+W.date(j.proposedEnd)):''}</div></div>`;
       }).join('')||empty(filter?'No jobs need attention here.':'No stops scheduled. Add an appointment or check Crew week.')}
       <div class="op-bottom">${btn('+ Appointment','newVisit',day)}${link('Open calendar →','cal/'+day)}</div>
@@ -112,20 +112,21 @@
     const first=P.dayOffset(-((new Date(date+'T12:00').getDay()+6)%7),date);
     const days=Array.from({length:7},(_,i)=>P.dayOffset(i,first));
     const visits=P.state.appts.filter(a=>days.includes(a.date)&&!a.outcome&&(!a.jobId||records.some(r=>r.j.id===a.jobId))&&P.committed(a)).sort(P.bySlot);
-    const scheduled=new Set(visits.map(a=>P.crewFor(a)));
+    const visitOwner=a=>P.crewMember(P.crewFor(a))?.id||'';
+    const scheduled=new Set(visits.map(visitOwner));
     const crews=[['','Unassigned'],...W.people()];
-    const free=crews.filter(([id,name])=>id&&!scheduled.has(id)&&!P.isHouseCrew(name));
+    const free=crews.filter(([id])=>id&&!scheduled.has(id));
     const cell=a=>{
       const j=P.job(a.jobId);
       const conflict=P.conflicts(a).length>0;
       const status=a.changeRequest||a.needsReview?badge('Review date','warn'):W.visibility(a,j);
       return `<button data-work="visit" data-w-id="${a.id}" class="op-shift ${conflict?'op-conflict':''}"><b>${e(P.clock(a.time))} ${conflict?'· Conflict':''}</b>
-      ${e(j?.address)}<small>${e(a.title)}<span class="op-week-owner"> · ${e(P.person(P.crewFor(a))?.name||'Unassigned')}</span></small><span class="op-visit-state">${status}</span></button>`;
+      ${e(j?.address)}<small>${e(a.title)}<span class="op-week-owner"> · ${e(P.crewMember(P.crewFor(a))?.name||'Unassigned')}</span></small><span class="op-visit-state">${status}</span></button>`;
     };
     return `<section class="panel op-week"><div class="spread op-head"><h2>Crew week · ${P.date(first)} – ${P.date(days[6])}</h2>
       <div class="row">${link('‹ Previous','cal/week/'+P.dayOffset(-7,first))}${link('This week','cal/week') }${link('Next ›','cal/week/'+P.dayOffset(7,first))}${btn('+ Appointment','newVisit',date)}</div></div>
       <div class="op-week-grid"><table><thead><tr><th scope="col">Crew</th>${days.map(d=>`<th scope="col" ${d===P.ymd()?'aria-current="date"':''}>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short'})} ${Number(d.slice(-2))}</th>`).join('')}</tr></thead>
-      <tbody>${crews.filter(([id])=>scheduled.has(id)).map(([id,name])=>`<tr><th scope="row">${e(name)}</th>${days.map(d=>`<td>${visits.filter(a=>P.crewFor(a)===id&&a.date===d).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <tbody>${crews.filter(([id])=>scheduled.has(id)).map(([id,name])=>`<tr><th scope="row">${e(name)}</th>${days.map(d=>`<td>${visits.filter(a=>visitOwner(a)===id&&a.date===d).map(cell).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>
       ${!visits.length?empty('No visits scheduled this week.'):''}
       ${visits.length&&free.length?`<div class="op-week-free"><b>No visits this week</b> ${e(free.map(([,name])=>name).join(' · '))}</div>`:''}</div>
       <div class="op-agenda">${days.map(d=>`<h3>${P.date(d)}</h3>${visits.filter(a=>a.date===d).map(cell).join('')||muted('No visits')}`).join('')}</div></section>`;
@@ -149,12 +150,17 @@
       ${!due&&filter!=='received'&&held.length?`<h3>On hold · scope not approved</h3>${held.map(m=>`<p class="op-head">${e(m.name)} · ${link(P.job(m.jobId).address,'cust/'+m.jobId+'/quo/'+m.quoteId)}</p>`).join('')}`:''}</section>`;
   }
   document.addEventListener('change',ev=>{
-    const input=ev.target.closest('[data-pick]');
+    const input=ev.target.closest('select.op-pick');
     if(!input||P.role!=='admin')return;
     const id=input.closest('[data-w-job]').dataset.wJob;
     const j=P.job(id),t=W.tasks(j).find(x=>x.id===input.dataset.pick);
     if(!t)return;
     const assigned=input.value;
+    if(assigned===W.newMember){
+      input.value=t.ownerId;
+      P.assign(id,t.id)?.elements.memberName.focus();
+      return;
+    }
     const ok=P.commit('Step assignment saved',s=>{
       const item=W.current(s,id,true).tasks.find(x=>x.id===t.id);
       for(const a of s.appts)if(a.jobId===id&&a.taskId===item.id&&!a.outcome&&(!a.crewId||a.crewId===item.ownerId))a.crewId=assigned;

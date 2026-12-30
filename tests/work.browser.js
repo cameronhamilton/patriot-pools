@@ -130,7 +130,7 @@ test('Create a contact and job, then schedule, move and undo field work on a pho
   await page.getByRole('heading',{name:'101 Test Lane'}).waitFor();
   await click('+ Add step');
   await field('title').fill('Check valves');
-  await field('ownerId').selectOption({label:'In-house crew'});
+  await field('ownerId').selectOption({label:'Casey Morgan'});
   await click('Save step');
   await click('+ Add step');
   await field('title').fill('Test water');

@@ -8,7 +8,7 @@
     // details and contact information, including names from legacy imports.
     const customers={jobs:P.state.jobs,people:[]};
     const crew=assigned(j);
-    const names=crew.filter(p=>!P.isHouseCrew(p.name)).map(person=>{
+    const names=crew.filter(P.isCrewMember).map(person=>{
       const name=person.name.trim();
       return P.lobbyLabelAllowed(name,customers)?name.slice(0,80):'Assigned';
     });
@@ -120,12 +120,12 @@
       'step-signal'+(changed?' changed':''),`data-status="${e(status)}" data-reason="${e(reason)}"`);
   }
   function activeCard(j,index,all,step,previous){
-    const {next:t,done,total,pct}=P.progress(j),people=assigned(j).filter(p=>!P.isHouseCrew(p.name));
+    const {next:t,done,total,pct}=P.progress(j),people=assigned(j).filter(P.isCrewMember);
     const names=people.map(p=>p.name+(p.id===j.leadId?' (lead)':'')).join(', ');
-    const avatars=people.slice(0,3).map(p=>`<span aria-hidden="true">${e(p.name.split(/\s+/).slice(0,2).map(v=>v[0]?.toUpperCase()).join(''))}</span>`).join('');
+    const others=people.length>2?'+'+(people.length-1)+' more':people[1]?.name;
+    const crew=people.length?`<span>${e(people[0].name)}</span>${others?`<span>${e(others)}</span>`:''}`:'Assign crew';
     const phase=t?P.milestone(j,t).name:total?'Ready for handover':'Planning';
-    const name=P.person(t?.ownerId)?.name;
-    const owner=P.isHouseCrew(name)?'Assign person':name||'Assign step';
+    const owner=P.crewMember(t?.ownerId)?.name;
     return `<article class="active-job" draggable="true" data-board-id="${j.id}">
       <div class="job-address">
         ${grip}<div class="grow">${go(j)}<div class="sub">${e(j.client||j.displayLabel)}</div></div>
@@ -140,10 +140,10 @@
       </div>
       <div class="job-action">
         ${e(t?.title||(total?'All steps complete':'No steps yet'))}
-        ${t?btn(j.id,'owner','Assign step',e(owner)+icon('down'),'step-pick'):''}
+        ${t?btn(j.id,'owner',owner?'Assign step · '+owner:'Assign step','<span>'+e(owner||'Assign step')+'</span>'+icon('down'),'step-pick'):''}
       </div>
       <div class="job-crew">
-        ${btn(j.id,'assign',names?'Assign crew · '+names:'Assign crew',avatars||'Assign crew','crew-pick')}
+        ${btn(j.id,'assign',names?'Assign crew · '+names:'Assign crew',crew,'crew-pick')}
       </div>
         <details class="card-menu"><summary aria-label="Options for ${e(j.address)}">${icon('dots')}</summary>
           <div>
@@ -161,7 +161,7 @@
     const add=(j,title,subtitle,action,type='tasks')=>rows.push({j,title,subtitle,action,type});
     for(const j of s.jobs){
       const path='cust/'+j.id+'/';
-      if(j.partial)add(j,'Partial handover',P.person(j.partial.ownerId)?.name+' · '+P.date(j.partial.date),P.work.link('Follow up','jobs/'+j.id+'/history'),'visits');
+      if(j.partial)add(j,'Partial handover',(P.crewMember(j.partial.ownerId)?.name||'Unassigned')+' · '+P.date(j.partial.date),P.work.link('Follow up','jobs/'+j.id+'/history'),'visits');
       for(const m of s.materials.filter(m=>m.jobId===j.id&&m.qtyPending&&P.committed(m)))add(j,m.name,'Confirm amount · '+P.date(m.qtyDue),P.work.btn('Review','material',m.id));
       if(P.waiting(j).length)add(j,'Reply to '+(j.client||j.address),'Customer message',`<a class="btn sm ghost" data-go="${path}msgs" href="#/${path}msgs">Reply</a>`,'replies');
       for(const q of s.quotes.filter(q=>q.jobId===j.id&&q.answeredAt&&(!q.ackAt||q.reviewSchedule)))

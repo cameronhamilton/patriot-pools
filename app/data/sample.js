@@ -34,19 +34,19 @@ function sampleData(settings) {
   const date = offset => P.ymd(day(offset));
   const at = (offset,hour,minute) => day(offset,hour,minute).getTime();
 
-  function person(name,alias,type='person') {
-    const p = {id:uid(),name,alias,type};
+  function person(name) {
+    const p = {id:uid(),name,type:'person'};
     s.people.push(p);
     return p;
   }
-  const jordan = person('Jordan Lee','Crew A');
-  const marcus = person('Marcus Hill','Crew B');
-  const elena = person('Elena Torres','Crew C');
-  const ben = person('Ben Walker','Crew D');
-  const crew = person('In-house crew','Field crew','crew');
-  const concrete = person('Summit Concrete Co.','Concrete crew','subcontractor');
-  const plumbing = person('Brightline Builders','Plumbing crew','subcontractor');
-  const electric = person('Ellison Electric','Electrical crew','subcontractor');
+  const jordan = person('Jordan Lee');
+  const marcus = person('Marcus Hill');
+  const elena = person('Elena Torres');
+  const ben = person('Ben Walker');
+  const casey = person('Casey Morgan');
+  const diego = person('Diego Ramirez');
+  const priya = person('Priya Shah');
+  const theo = person('Theo Nguyen');
 
   function event(j,time,label,detail,actor='Office') {
     j.history.unshift({id:uid(),at:time,actor,label,detail});
@@ -146,11 +146,11 @@ function sampleData(settings) {
   step(maple,'startup','Order equipment',marcus,-13,'','',true);
   step(maple,'planning','Design and finish selections',jordan,-47,'Confirm the pool layout, spa height and finish samples against the signed plan.');
   step(maple,'planning','Permit approval',jordan,-38,'The county reviews the site plan and issues the building permit.');
-  const dig = step(maple,'dig','Layout and excavation',crew,-31,'We mark the waterline and dig the pool, spa and shallow sun shelf.');
-  step(maple,'structure','Steel reinforcement',crew,-28,'Steel follows the shape of the benches, steps and raised spa.');
-  const pipes = step(maple,'structure','Long plumb',plumbing,-26,'Run the underground lines from the pool and spa to the equipment pad, then pressure test each line.');
-  const shell = step(maple,'structure','Shotcrete shell',concrete,-23,'After inspection, the crew sprays concrete over the steel and shapes the steps and benches.');
-  const pad = step(maple,'finishes','Concrete pad',concrete,-3,'Pour the new seating area between the house and pool, keeping the edges clear for the stone border.');
+  const dig = step(maple,'dig','Layout and excavation',casey,-31,'We mark the waterline and dig the pool, spa and shallow sun shelf.');
+  step(maple,'structure','Steel reinforcement',casey,-28,'Steel follows the shape of the benches, steps and raised spa.');
+  const pipes = step(maple,'structure','Long plumb',priya,-26,'Run the underground lines from the pool and spa to the equipment pad, then pressure test each line.');
+  const shell = step(maple,'structure','Shotcrete shell',diego,-23,'After inspection, the crew sprays concrete over the steel and shapes the steps and benches.');
+  const pad = step(maple,'finishes','Concrete pad',diego,-3,'Pour the new seating area between the house and pool, keeping the edges clear for the stone border.');
   const drop = step(maple,'finishes','Drop off tile',jordan,'next',
     'We’ll check the blue glass tile against your sample and stage the coping by the side gate.',
     'Please leave the left side of the driveway clear. You don’t need to be home.');
@@ -174,11 +174,11 @@ function sampleData(settings) {
   material(maple,startup,'Variable-speed pump',1,'unit','Blue Heron Pool Supply',12,'PP-2417-09',-13,10);
   update(maple,dig,jordan,-31,'Dig complete. Sun shelf moved to signed layout.',
     'The pool and spa are dug. The sun shelf faces the kitchen windows, as we marked it out together.');
-  update(maple,pipes,plumbing,-26,'Pool and spa loops held on the second check. Tagged lines at pad.',
+  update(maple,pipes,priya,-26,'Pool and spa loops held on the second check. Tagged lines at pad.',
     'Both sets of underground lines passed the pressure test. The pool and spa will have separate controls.');
   update(maple,shell,marcus,-23,'Shell shot. Steps trimmed, raised wall formed.',
     'The steps and spa bench are in place. We’ll give the shell time to cure before we start the tile.');
-  update(maple,pad,concrete,-3,'Patio pad poured. Forms stay in place until the concrete crew returns.',
+  update(maple,pad,diego,-3,'Patio pad poured. Forms stay in place until the concrete crew returns.',
     'The new patio pad is in place. This view looks back toward the spa from the house. We’ll finish the rest of the deck after the tile and stone border go in.',['asset:concrete-pad.jpg']);
   mail(maple,-3,'Your new patio is taking shape','Hi Delia, the concrete crew finished up this afternoon. You can see the first section of patio in the photo under Concrete pad. I’ll confirm the delivery window once the tile yard calls back.\n\nJordan');
   question(maple,-2,'Can the driver leave the tile outside? I’ll be at work until 3.',
@@ -191,10 +191,10 @@ function sampleData(settings) {
   const gate = quote(bramble,'Add a second walk gate',645,'Install a matching 48-inch gate on the garden side for mower access.',-3,-1,fence,'Install with the original fence. No additional site visit.');
   step(bramble,'planning','Approve fence line and finish',elena,-20);
   step(bramble,'planning','Locate underground utilities',ben,-14);
-  const gas = step(bramble,'structure','Gas line',plumbing,-9);
-  step(bramble,'structure','Backfill trenches',crew,-8);
-  step(bramble,'finishes','Concrete pad',concrete,-6);
-  step(bramble,'structure','Electrical connections',electric,-4);
+  const gas = step(bramble,'structure','Gas line',priya,-9);
+  step(bramble,'structure','Backfill trenches',casey,-8);
+  step(bramble,'finishes','Concrete pad',diego,-6);
+  step(bramble,'structure','Electrical connections',theo,-4);
   const layout = step(bramble,'finishes','Confirm gate locations',elena,'doing','We’ll mark the fence line with you and check the opening for your mower.');
   const build = step(bramble,'finishes','Build fence',ben,'todo');
   const second = step(bramble,'finishes','Fit garden gate',ben,'todo');
@@ -207,7 +207,7 @@ function sampleData(settings) {
   material(bramble,build,'Black aluminum fence','18 panels + gate','','Oakline Fence Supply',3,'PP-2423-03',-6,2);
   material(bramble,second,'48-inch garden gate',1,'kit','Oakline Fence Supply',3,'',null,null,{quoteId:gate.id});
   material(bramble,gas,'Heater connection kit',1,'kit','Capital Pipe & Valve',-9,'PP-2423-01',-15,-10);
-  update(bramble,gas,plumbing,-9,'Heater stub in place. Ready for backfill.',
+  update(bramble,gas,priya,-9,'Heater stub in place. Ready for backfill.',
     'The gas line is in place along the back fence. We’ve marked the path so the fence crew can avoid it.');
   mail(bramble,-3,'Garden gate options','Hi Rowan, I added a separate price for a second gate by the garden. If that spot works, we can set both gates during the same visit.\n\nElena');
   question(bramble,-1,'I approved the second gate. Could we have it swing toward the shed so it clears the roses?');
@@ -215,8 +215,8 @@ function sampleData(settings) {
   const lark = project(2421,'2206 Larkspur Hollow','Lena Okafor','(919) 555-0163','Lap Pool',[marcus,jordan],-21,27,-19);
   quote(lark,'Pool and equipment package',54200,'Build a 10 × 38 ft lap pool with a recessed cover track, cartridge filter and narrow broom-finished deck.',-41,-39);
   step(lark,'planning','Site plan and permits',marcus,-23);
-  step(lark,'dig','Excavation and soil removal',crew,-17);
-  const runs = step(lark,'structure','Long plumb',plumbing,-9);
+  step(lark,'dig','Excavation and soil removal',casey,-17);
+  const runs = step(lark,'structure','Long plumb',priya,-9);
   step(lark,'structure','Pressure test and inspection',marcus,-2);
   const fill = step(lark,'structure','Backfill trenches',jordan,'next','Once the lines have been checked, we’ll fill the trenches and grade the path to the equipment pad.','Please move the trailer off the gravel strip before lunch.');
   step(lark,'structure','Reinforce and shoot the shell',marcus,'todo');
@@ -230,25 +230,25 @@ function sampleData(settings) {
   note(lark,'req','Leave a clear path between the pump and the existing cedar fence.');
   material(lark,fill,'Backfill sand',14,'cu yd','Falls River Sand & Gravel',0,'PP-2421-04',-5,-1);
   material(lark,equip,'Cartridge filter',1,'unit','Blue Heron Pool Supply',18,'PP-2421-05',-7,15);
-  update(lark,runs,plumbing,-9,'Lines capped at the cedar fence.',
+  update(lark,runs,priya,-9,'Lines capped at the cedar fence.',
     'The plumbing now runs along the fence. There’s still room to walk behind the equipment.');
   update(lark,fill,jordan,-1,'Sand arrived by the side gate. Inspection sticker is on the post. Bring the small compactor for the narrow run behind the garage.');
   mail(lark,-1,'','Lena, we’re set for backfill at 1:30 PM on '+P.date(date(0))+'. Could you move the trailer to the street before lunch? Thanks, Jordan','text');
 
-  const ridge = project(2425,'913 Quillan Ridge','Gus Albright','(919) 555-0129','Hillside Pool',[ben,crew],-10,36,-9);
+  const ridge = project(2425,'913 Quillan Ridge','Gus Albright','(919) 555-0129','Hillside Pool',[ben,casey],-10,36,-9);
   quote(ridge,'Pool build',74950,'Build a 16 × 32 ft pool with a deep-end bench, raised bond beam and stone coping on the uphill side.',-35,-31);
   step(ridge,'planning','County permit',ben,-15);
-  step(ridge,'dig','Excavation and grading',crew,-7);
-  const steel = step(ridge,'structure','Tie reinforcing steel',crew,-3);
+  step(ridge,'dig','Excavation and grading',casey,-7);
+  const steel = step(ridge,'structure','Tie reinforcing steel',casey,-3);
   const inspection = step(ridge,'structure','Steel inspection',ben,'blocked','The county inspector checks the reinforcement before we cover it with concrete.');
   inspection.reason = 'County moved the inspection. Hold the concrete truck until sign-off.';
   inspection.publicCheck = date(2);
   inspection.publicReason = 'The county moved our inspection to '+P.date(date(2))+'. We’ll confirm the concrete pour after the inspector signs off.';
-  const shoot = step(ridge,'structure','Shoot pool shell',crew,'todo');
+  const shoot = step(ridge,'structure','Shoot pool shell',casey,'todo');
   shoot.dependsOn=inspection.id;
-  step(ridge,'finishes','Install coping and stone veneer',crew,'todo');
-  step(ridge,'finishes','Pour the deck',crew,'todo');
-  step(ridge,'finishes','Apply interior finish',crew,'todo');
+  step(ridge,'finishes','Install coping and stone veneer',casey,'todo');
+  step(ridge,'finishes','Pour the deck',casey,'todo');
+  step(ridge,'finishes','Apply interior finish',casey,'todo');
   step(ridge,'startup','Start equipment and check water',ben,'todo');
   step(ridge,'startup','Owner walkthrough',ben,'todo');
   visit(ridge,inspection,2,'14:00','Steel inspection','inspection','Meet the inspector by the uphill retaining wall.');
@@ -264,9 +264,9 @@ function sampleData(settings) {
   const garden = project(2409,'163 Windrow Drive','Nina Patel','(984) 555-0116','Garden Plunge',[elena],-52,2,-51);
   quote(garden,'Plunge pool and seating ledge',42650,'Install an 8 × 14 ft plunge pool with a full-width bench, privacy screen and equipment enclosure.',-71,-68);
   step(garden,'planning','Finish selections and permit',elena,-56);
-  step(garden,'dig','Excavate and prepare the base',crew,-48);
-  step(garden,'structure','Set shell and connect plumbing',crew,-34);
-  step(garden,'finishes','Stone surround and privacy screen',crew,-15);
+  step(garden,'dig','Excavate and prepare the base',casey,-48);
+  step(garden,'structure','Set shell and connect plumbing',casey,-34);
+  step(garden,'finishes','Stone surround and privacy screen',casey,-15);
   const heater = step(garden,'startup','Set heat pump',elena,-8);
   const balance = step(garden,'startup','Test controls and balance water',elena,-2);
   visit(garden,null,0,'15:30','Pool school and key handoff','meeting','Bring the filter guide and both enclosure keys.');
@@ -316,7 +316,7 @@ function sampleData(settings) {
   const finish = project(2381,'605 Juniper Trace','Adrienne Walsh','(984) 555-0196','Pool Resurface',[marcus],-112,-91,-110);
   quote(finish,'Resurface pool and replace waterline',13750,'Remove old plaster, replace the waterline tile and apply a quartz finish. Includes startup visits.',-130,-125);
   step(finish,'planning','Approve tile and quartz samples',marcus,-119);
-  step(finish,'finishes','Drain pool and remove old plaster',crew,-109);
+  step(finish,'finishes','Drain pool and remove old plaster',casey,-109);
   const mosaic = step(finish,'finishes','Set ceramic waterline',marcus,-105);
   const quartz = step(finish,'finishes','Apply quartz finish',marcus,-101);
   step(finish,'startup','Check startup chemistry',marcus,-94);
@@ -395,7 +395,7 @@ P.sampleCalendar = workspace => {
     const jobs=workspace.jobs.filter(j=>!j.archived&&j.number===source.number&&
       j.address===source.address&&j.client===source.client&&j.email===source.email);
     const job=jobs.length===1&&jobs[0];
-    const owners=job&&workspace.people.filter(p=>p.name===name&&job.memberIds.includes(p.id));
+    const owners=job&&workspace.people.filter(p=>P.isCrewMember(p)&&p.name===name&&job.memberIds.includes(p.id));
     if(owners?.length===1)return {...a,jobId:job.id,crewId:owners[0].id};
     return {...a,jobId:'',crewId:'',title:'Sample · '+a.title,notes:'Fictional job · '+source.address};
   });

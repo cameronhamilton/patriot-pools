@@ -16,7 +16,7 @@ async function open(t){
   p.on('pageerror',err=>errors.push(err.message));
   p.setDefaultTimeout(3500);
   t.after(async()=>{await p.close();assert.deepEqual(errors,[])});
-  await p.goto('http://127.0.0.1:'+server.address().port+'/');
+  await p.goto('http://127.0.0.1:'+server.address().port+'/',{timeout:15000});
   const go=route=>p.evaluate(r=>Pools.go(r),route);
   const role=(r,i=0)=>p.evaluate(([r,i])=>Pools.switchView(r,r==='admin'?'':r==='worker'?Pools.state.people[i].id:Pools.state.jobs[i].id),[r,i]);
   const click=name=>p.getByRole('button',{name,exact:true}).first().click();
@@ -24,6 +24,158 @@ async function open(t){
   const ids=await p.evaluate(()=>Pools.state.jobs.map(j=>j.id));
   return {p,go,role,click,field,ids};
 }
+test('Job assignment stages individual names, reuses matches and saves the roster with the job',async t=>{
+  const {p,click,field}=await open(t);
+  await p.setViewportSize({width:390,height:844});
+  const crew=p.locator('[data-board=assign]').first();
+  const roster=()=>p.evaluate(()=>Pools.state.people.map(x=>x.name));
+  const initial=await roster();
+  assert.ok(await p.evaluate(()=>Pools.state.people.every(Pools.isCrewMember)));
+  await crew.click();
+  assert.equal(await field('members').count(),initial.length);
+  await field('memberName').fill('  Alex   Porter ');
+  await field('memberName').press('Enter');
+  assert.ok(await p.getByLabel('Alex Porter',{exact:true}).isChecked());
+  await click('Cancel');
+  assert.deepEqual(await roster(),initial);
+  await crew.click();
+  await field('memberName').fill('Alex Porter');
+  await click('+ Add');
+  await field('lead').selectOption({label:'Alex Porter'});
+  await field('owner').selectOption({label:'Alex Porter'});
+  await field('memberName').fill('alex  PORTER');
+  await click('+ Add');
+  assert.equal(await field('members').count(),initial.length+1);
+  await field('memberName').fill('Sam Riley');
+  await click('Save assignment');
+  assert.deepEqual((await roster()).sort(),[...initial,'Alex Porter','Sam Riley'].sort());
+  await p.reload();
+  assert.match(await crew.innerText(),/Alex Porter/);
+  assert.ok(await p.evaluate(()=>{
+    const j=Pools.job(Pools.state.board.jobIds[0]);
+    const lead=Pools.crewMember(j.leadId);
+    return lead.name==='Alex Porter' && Pools.progress(j).next.ownerId===lead.id &&
+      j.memberIds.includes(lead.id) && j.memberIds.some(id=>Pools.crewMember(id)?.name==='Sam Riley');
+  }));
+  await p.locator('[data-board=assign]').nth(1).click();
+  assert.equal(await p.getByLabel('Alex Porter',{exact:true}).count(),1);
+  await field('memberName').fill('Alex');
+  await p.getByRole('listbox',{name:'Previous entries'}).getByRole('option',{name:'Alex Porter',exact:true}).waitFor();
+  await field('memberName').press('ArrowDown');
+  await field('memberName').press('Enter');
+  assert.equal(await field('memberName').inputValue(),'Alex Porter');
+  await click('+ Add');
+  assert.ok(await p.getByLabel('Alex Porter',{exact:true}).isChecked());
+});
+
+test('Dispatch can add a step owner, update linked visits and undo both changes',async t=>{
+  const {p,go,field,click}=await open(t);
+  await go('dash/dispatch');
+  const pick=p.locator('[data-select]').filter({hasText:'Larkspur'}).locator('select');
+  const prior=await pick.inputValue();
+  await pick.selectOption({label:'+ Add crew member…'});
+  await field('memberName').fill('Taylor Kim');
+  await click('Save assignment');
+  assert.deepEqual(await p.evaluate(()=>{
+    const visit=Pools.state.appts.find(a=>a.title==='Backfill trenches');
+    const step=Pools.job(visit.jobId).tasks.find(t=>t.id===visit.taskId);
+    return [Pools.crewMember(visit.crewId).name,step.who,step.ownerId===visit.crewId];
+  }),['Taylor Kim','Taylor Kim',true]);
+  await p.locator('#toast button').click();
+  assert.equal(await pick.inputValue(),prior);
+  assert.equal(await p.evaluate(()=>Pools.state.people.some(x=>x.name==='Taylor Kim')),false);
+});
+
+test('New appointment and step editors share one named roster',async t=>{
+  const {p,go,ids,field,click}=await open(t);
+  await go('cal/week');
+  await click('+ Appointment');
+  await field('jobId').selectOption(ids[0]);
+  await field('title').fill('Confirm gate access');
+  await field('date').fill('2029-04-03');
+  await field('crewId').selectOption({label:'+ Add crew member…'});
+  await field('memberName').fill('Ari  Lee');
+  await field('assignMember').check();
+  await click('Save appointment');
+  assert.ok(await p.evaluate(()=>{
+    const a=Pools.state.appts.find(x=>x.title==='Confirm gate access');
+    return Pools.crewMember(a.crewId).name==='Ari Lee' && Pools.job(a.jobId).memberIds.includes(a.crewId);
+  }));
+  await go('jobs/'+ids[0]+'/steps');
+  await click('+ Add step');
+  await field('title').fill('Final inspection');
+  await field('ownerId').selectOption({label:'Ari Lee'});
+  await field('ownerId').selectOption({label:'+ Add crew member…'});
+  await field('memberName').fill('Dana Green');
+  await click('Save step');
+  assert.equal(await p.evaluate(()=>Pools.state.jobs[0].tasks.at(-1).who),'Dana Green');
+});
+
+test('Old group links survive an unrelated save and stay out of individual choices',async t=>{
+  const {p,click,field}=await open(t);
+  const old=await p.evaluate(()=>{
+    const id=Pools.uid();
+    Pools.commit('Legacy assignment',s=>{
+      s.people.push({id,name:'Former team',type:'crew'});
+      const j=s.jobs.find(j=>j.id===s.board.jobIds[0]);
+      Object.assign(j,{memberIds:[id],leadId:id});
+      Object.assign(Pools.progress(j).next,{ownerId:id,who:'Former team'});
+      s.appts.push({id:'old-visit',title:'Old appointment',date:Pools.ymd(),time:'',type:'visit',internal:true,jobId:j.id,crewId:id});
+    });
+    return id;
+  });
+  const crew=p.locator('[data-board=assign]').first();
+  await crew.click();
+  assert.doesNotMatch(await p.locator('dialog').innerText(),/Former team/);
+  assert.ok(!(await field('members').evaluateAll(boxes=>boxes.map(b=>b.value))).includes(old));
+  assert.equal(await field('lead').inputValue(),old);
+  await p.getByLabel('Jordan Lee',{exact:true}).check();
+  await click('Save assignment');
+  assert.deepEqual(await p.evaluate(()=>{
+    const j=Pools.job(Pools.state.board.jobIds[0]);
+    return [j.leadId,Pools.progress(j).next.ownerId,JSON.parse(localStorage.getItem(Pools.displayKey)).cards[0].crew];
+  }),[old,old,['Jordan Lee']]);
+  await crew.click();
+  await field('removeGroups').check();
+  await field('lead').selectOption({label:'Jordan Lee'});
+  await field('owner').selectOption({label:'Jordan Lee'});
+  await click('Save assignment');
+  assert.equal(await p.evaluate(id=>Pools.job(Pools.state.board.jobIds[0]).memberIds.includes(id),old),false);
+  await p.evaluate(()=>Pools.go('cal/week'));
+  await p.locator('.op-week-grid [data-w-id="old-visit"]').click();
+  await field('notes').fill('Updated site note');
+  await click('Save appointment');
+  assert.deepEqual(await p.evaluate(()=>{
+    const visit=Pools.state.appts.find(a=>a.id==='old-visit');
+    return [visit.crewId,visit.notes,Pools.job(visit.jobId).memberIds.includes(visit.crewId)];
+  }),[old,'Updated site note',false]);
+});
+
+test('A first assignment works with an empty roster and Settings prevents duplicate names',async t=>{
+  const {p,click,go,field}=await open(t);
+  await p.evaluate(()=>Pools.commit('Start empty',s=>{
+    Object.assign(s,Pools.migrate({jobs:[]}));
+    const job=Pools.initJob({id:Pools.uid(),address:'100 First Lane',tasks:[]},s);
+    s.jobs.push(job);
+    s.board.jobIds.push(job.id);
+  }));
+  await p.locator('[data-board=assign]').first().click();
+  await field('memberName').fill('Robin Lewis');
+  await click('+ Add');
+  await field('lead').selectOption({label:'Robin Lewis'});
+  await click('Save assignment');
+  await go('settings');
+  await p.locator('.people-panel summary').click();
+  await click('+ Add crew member');
+  assert.equal(await field('type').count(),0);
+  await field('name').fill('Robin  LEWIS');
+  await click('Save');
+  assert.match(await field('name').evaluate(el=>el.validationMessage),/already/);
+  await field('name').fill('Mia Chen');
+  await click('Save');
+  assert.deepEqual(await p.evaluate(()=>Pools.state.people.map(p=>p.name)),['Robin Lewis','Mia Chen']);
+});
+
 test('dispatch fits three rows, moves linked crew and leaves board priority intact across all views',async t=>{
   const {p,go}=await open(t);
   assert.equal(await p.locator('.active-job').count(),4);
